@@ -209,8 +209,8 @@
                     fetch(`${FIREBASE_URL}/users.json`, { method: 'POST', body: JSON.stringify({id: sid, time: Date.now()}) }).catch(()=>{});
                     if(cName !== "") fetch(`${FIREBASE_URL}/solved_students/${sid}.json`, { method: 'PUT', body: 'true' }).catch(()=>{});
 
-                    // إعلان بيني بعد تسجيل الدخول
-                    if (AndroidBridge && AndroidBridge.showInterstitialAd) AndroidBridge.showInterstitialAd();
+                    // إعلان فيديو بعد تسجيل الدخول
+                    if (AndroidBridge && AndroidBridge.showRewardedAd) AndroidBridge.showRewardedAd();
 
                     await fetchDataAndRender(accData);
                 }, 100);
