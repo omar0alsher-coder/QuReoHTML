@@ -10,14 +10,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
-          distribution: 'zulu'
+          distribution: 'temurin'
           java-version: '17'
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.0'
+          flutter-version: '3.27.0'
           channel: 'stable'
           cache: true
 
@@ -30,6 +30,19 @@ jobs:
       - name: Add dependencies
         working-directory: proxy_king
         run: flutter pub add http shared_preferences flutter_local_notifications intl
+
+      - name: Enable desugaring in build.gradle
+        run: |
+          F=proxy_king/android/app/build.gradle.kts
+          [ -f "$F" ] || F=proxy_king/android/app/build.gradle
+          echo "Using $F"
+          if [[ "$F" == *.kts ]]; then
+            sed -i 's/compileOptions {/compileOptions {\n        isCoreLibraryDesugaringEnabled = true/' "$F"
+            sed -i 's/dependencies {/dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")/' "$F"
+          else
+            sed -i 's/compileOptions {/compileOptions {\n        coreLibraryDesugaringEnabled true/' "$F"
+            sed -i 's/dependencies {/dependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"/' "$F"
+          fi
 
       - name: Add permissions
         run: |
