@@ -9,27 +9,17 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_background_service_android/flutter_background_service_android.dart';
 
-// ============= دالة ذكية للتأكد من وجود إنترنت =============
 Future<bool> hasInternet() async {
   try {
     final result = await InternetAddress.lookup('google.com').timeout(const Duration(seconds: 4));
     return result.isNotEmpty && result[0].rawAddress.isNotEmpty;
-  } catch (_) {
-    return false;
-  }
+  } catch (_) { return false; }
 }
 
-// ============= إعدادات الخلفية =============
 const notificationChannelId = 'proxy_foreground';
-const notificationId = 888;
 
 Future<void> initializeService() async {
   final service = FlutterBackgroundService();
-  const AndroidNotificationDetails androidNotificationDetails = AndroidNotificationDetails(
-    notificationChannelId, 'فحص البروكسيات في الخلفية',
-    importance: Importance.low, priority: Priority.low, ongoing: true,
-  );
-
   await service.configure(
     androidConfiguration: AndroidConfiguration(
       onStart: onStart,
@@ -38,7 +28,7 @@ Future<void> initializeService() async {
       notificationChannelId: notificationChannelId,
       initialNotificationTitle: 'ملك البروكسي يعمل',
       initialNotificationContent: 'بانتظار الاتصال بالإنترنت...',
-      foregroundServiceNotificationId: notificationId,
+      foregroundServiceNotificationId: 888,
       foregroundServiceTypes: [AndroidForegroundType.dataSync],
     ),
     iosConfiguration: IosConfiguration(),
@@ -47,7 +37,9 @@ Future<void> initializeService() async {
 
 @pragma('vm:entry-point')
 void onStart(ServiceInstance service) async {
+  WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
+
   if (service is AndroidServiceInstance) {
     service.on('setAsForeground').listen((event) => service.setAsForegroundService());
     service.on('setAsBackground').listen((event) => service.setAsBackgroundService());
@@ -56,24 +48,18 @@ void onStart(ServiceInstance service) async {
 
   final prefs = await SharedPreferences.getInstance();
   final notifier = ProxyNotifier();
+  await notifier.init();
 
   Timer.periodic(const Duration(minutes: 10), (timer) async {
-    // 1. التأكد من وجود إنترنت أولاً
     if (!await hasInternet()) {
       if (service is AndroidServiceInstance) {
-        service.setForegroundNotificationInfo(
-          title: "لا يوجد إنترنت ❌",
-          content: "بانتظار عودة الشبكة لبدء الفحص...",
-        );
+        service.setForegroundNotificationInfo(title: "لا يوجد إنترنت ❌", content: "بانتظار عودة الشبكة...");
       }
-      return; // إيقاف الفحص مؤقتاً للحفاظ على البطارية والبيانات
+      return;
     }
 
     if (service is AndroidServiceInstance) {
-      service.setForegroundNotificationInfo(
-        title: "جاري فحص البروكسيات... 🔍",
-        content: "يتم فحص البروكسيات في الخلفية الآن",
-      );
+      service.setForegroundNotificationInfo(title: "جاري فحص البروكسيات... 🔍", content: "فحص تلقائي في الخلفية");
     }
 
     final raw = prefs.getStringList('allProxies') ?? [];
@@ -101,7 +87,6 @@ void onStart(ServiceInstance service) async {
   });
 }
 
-// ============= الإشعارات =============
 class ProxyNotifier {
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   Future<void> init() async {
@@ -118,7 +103,6 @@ class ProxyNotifier {
   }
 }
 
-// ============= النموذج =============
 class ProxyItem {
   final String ip, port, protocol, country, countryCode;
   double latency;
@@ -126,7 +110,7 @@ class ProxyItem {
   String get address => '$ip:$port';
   String get flag {
     if (countryCode.length != 2) return '🌐';
-    return String.fromCharCodes(countryCode.toUpperCase().codeUnits.map((c) => c + 127397));
+    try { return String.fromCharCodes(countryCode.toUpperCase().codeUnits.map((c) => c + 127397)); } catch (_) { return '🌐'; }
   }
   Map<String, dynamic> toJson() => {'ip': ip, 'port': port, 'protocol': protocol, 'country': country, 'countryCode': countryCode, 'latency': latency};
   factory ProxyItem.fromJson(Map<String, dynamic> j) => ProxyItem(ip: j['ip'] ?? '', port: j['port'] ?? '', protocol: j['protocol'] ?? 'http', country: j['country'] ?? '', countryCode: j['countryCode'] ?? '', latency: (j['latency'] ?? 0).toDouble());
@@ -249,9 +233,8 @@ class _ProxyAppState extends State<ProxyApp> {
   }
 
   Future<void> _fetchFast() async {
-    // حماية: التأكد من النت قبل التحميل
     if (!await hasInternet()) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لا يوجد اتصال بالإنترنت! سيتم عرض البروكسيات المحفوظة مسبقاً.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لا يوجد اتصال بالإنترنت! سيتم عرض المحفوظ مسبقاً.')));
       return;
     }
 
@@ -268,10 +251,19 @@ class _ProxyAppState extends State<ProxyApp> {
             if (data is List) {
               for (final e in data) {
                 if (e is Map) {
-                  final ip = e['ip']?.toString() ?? e['proxy']?.toString() ?? '';
-                  final port = e['port']?.toString() ?? '';
+                  // إصلاح قراءة البيانات من ProxyScrape (تأتي في حقل proxy كـ IP:Port)
+                  final proxyStr = e['proxy']?.toString() ?? '';
+                  final ip = e['ip']?.toString() ?? (proxyStr.contains(':') ? proxyStr.split(':')[0] : '');
+                  final port = e['port']?.toString() ?? (proxyStr.contains(':') ? proxyStr.split(':')[1] : '');
+                  
                   if (ip.isNotEmpty && port.isNotEmpty && seen.add('$ip:$port')) {
-                    list.add(ProxyItem(ip: ip, port: port, protocol: e['protocol']?.toString() ?? 'http', country: e['country']?.toString() ?? '', countryCode: e['country_code']?.toString() ?? '', latency: (e['latency_ms'] ?? 0).toDouble()));
+                    list.add(ProxyItem(
+                      ip: ip, port: port, 
+                      protocol: e['protocol']?.toString() ?? 'http', 
+                      country: e['country']?.toString() ?? '', 
+                      countryCode: e['country_code']?.toString() ?? e['countryCode']?.toString() ?? '', 
+                      latency: (e['latency_ms'] ?? 0).toDouble()
+                    ));
                   }
                 }
               }
@@ -318,9 +310,8 @@ class _ProxyAppState extends State<ProxyApp> {
   }
 
   Future<void> _checkAllFast() async {
-    // حماية: لو مفيش نت، متفحصش ومتمسحش البروكسيات
     if (!await hasInternet()) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('❌ لا يوجد اتصال بالإنترنت. تم إيقاف الفحص لحماية قائمتك من المسح.'), backgroundColor: Colors.red));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('❌ لا يوجد اتصال بالإنترنت. تم إيقاف الفحص لحماية قائمتك.'), backgroundColor: Colors.red));
       return;
     }
 
@@ -347,23 +338,27 @@ class _ProxyAppState extends State<ProxyApp> {
 
   Future<void> _checkSingle(ProxyItem p) async {
     if (!await hasInternet()) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('❌ لا يوجد إنترنت للفحص')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('❌ لا يوجد إنترنت للفحص')));
       return;
     }
     setState(() => _checking = p.address);
     final ok = await testProxy(p, _testUrl);
     setState(() => _checking = '');
-    if (ok) {
-      if (!_working.any((w) => w.address == p.address)) {
-        _working.add(p);
-        await _saveWorking();
-        widget.notifier.showWorking(p.address, p.latency);
+    
+    if (mounted) {
+      if (ok) {
+        if (!_working.any((w) => w.address == p.address)) {
+          _working.add(p);
+          await _saveWorking();
+          widget.notifier.showWorking(p.address, p.latency);
+        }
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('✅ شغال • ${p.latency.toStringAsFixed(0)}ms'), backgroundColor: Colors.green));
+      } else {
+        _all.removeWhere((x) => x.address == p.address);
+        _apply();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('❌ غير شغال، تم مسحه'), backgroundColor: Colors.red));
       }
-    } else {
-      _all.removeWhere((x) => x.address == p.address);
-      _apply();
     }
-    setState(() {});
   }
 
   void _copy(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم النسخ: $t')));
@@ -388,7 +383,7 @@ class _ProxyAppState extends State<ProxyApp> {
     } else {
       service.startService();
       setState(() => _isBgRunning = true);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تشغيل الفحص في الخلفية، يمكنك إغلاق التطبيق الآن')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تشغيل الفحص في الخلفية، يمكنك إغلاق التطبيق الآن')));
     }
   }
 
@@ -438,10 +433,24 @@ class _ProxyAppState extends State<ProxyApp> {
             final p = _displayed[i];
             final busy = _checking == p.address;
             return Card(margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), child: ListTile(
+              contentPadding: const EdgeInsets.only(left: 12, right: 4),
               leading: Text(p.flag, style: const TextStyle(fontSize: 24)),
-              title: Text('${p.country} • ${p.address}', style: const TextStyle(fontSize: 14)),
-              subtitle: Text('${p.protocol.toUpperCase()} ${p.latency > 0 ? "• ${p.latency.toStringAsFixed(0)}ms" : ""}'),
-              trailing: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : IconButton(icon: const Icon(Icons.network_check), onPressed: () => _checkSingle(p)),
+              title: Text('${p.country.isNotEmpty ? p.country : "غير معروف"} • ${p.address}', style: const TextStyle(fontSize: 13)),
+              subtitle: Text('${p.protocol.toUpperCase()} ${p.latency > 0 ? "• ${p.latency.toStringAsFixed(0)}ms" : ""}', style: const TextStyle(fontSize: 12)),
+              trailing: busy 
+                ? const SizedBox(width: 24, height: 24, child: Padding(padding: EdgeInsets.all(4), child: CircularProgressIndicator(strokeWidth: 2)))
+                : ElevatedButton.icon(
+                    onPressed: () => _checkSingle(p),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(60, 32),
+                      backgroundColor: Colors.teal.withOpacity(0.2),
+                      foregroundColor: Colors.teal,
+                      elevation: 0,
+                    ),
+                    icon: const Icon(Icons.network_check, size: 16),
+                    label: const Text('فحص', style: TextStyle(fontSize: 12)),
+                  ),
               onTap: () => _copy(p.address),
             ));
           })),
@@ -483,7 +492,7 @@ class WorkingPage extends StatelessWidget {
       final p = working[i];
       return Card(margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), child: ListTile(
         leading: Text(p.flag, style: const TextStyle(fontSize: 24)),
-        title: Text('${p.country} • ${p.address}'),
+        title: Text('${p.country.isNotEmpty ? p.country : "غير معروف"} • ${p.address}'),
         subtitle: Text('${p.latency.toStringAsFixed(0)}ms'),
         trailing: IconButton(icon: const Icon(Icons.refresh), onPressed: () async {
           final ok = await onTest(p, testUrl);
@@ -502,7 +511,7 @@ class CustomTestPage extends StatefulWidget {
 
 class _CustomTestPageState extends State<CustomTestPage> {
   final _proxyCtrl = TextEditingController();
-  final _urlCtrl = TextEditingController(text: 'https://httpbin.org/ip');
+  final _urlCtrl = TextEditingController(text: 'https://me-portal.qureo.education/login');
   String _result = '';
   bool _testing = false;
 
