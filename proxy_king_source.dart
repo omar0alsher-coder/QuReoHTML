@@ -8,6 +8,16 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_background_service_android/flutter_background_service_android.dart';
 
+// ============= دالة ذكية للتأكد من وجود إنترنت =============
+Future<bool> hasInternet() async {
+  try {
+    final result = await InternetAddress.lookup('google.com').timeout(const Duration(seconds: 4));
+    return result.isNotEmpty && result[0].rawAddress.isNotEmpty;
+  } catch (_) {
+    return false;
+  }
+}
+
 // ============= إعدادات الخلفية =============
 const notificationChannelId = 'proxy_foreground';
 const notificationId = 888;
@@ -26,7 +36,7 @@ Future<void> initializeService() async {
       isForegroundMode: true,
       notificationChannelId: notificationChannelId,
       initialNotificationTitle: 'ملك البروكسي يعمل',
-      initialNotificationContent: 'جاري فحص البروكسيات...',
+      initialNotificationContent: 'بانتظار الاتصال بالإنترنت...',
       foregroundServiceNotificationId: notificationId,
       foregroundServiceTypes: [AndroidForegroundType.dataSync],
     ),
@@ -47,6 +57,24 @@ void onStart(ServiceInstance service) async {
   final notifier = ProxyNotifier();
 
   Timer.periodic(const Duration(minutes: 10), (timer) async {
+    // 1. التأكد من وجود إنترنت أولاً
+    if (!await hasInternet()) {
+      if (service is AndroidServiceInstance) {
+        service.setForegroundNotificationInfo(
+          title: "لا يوجد إنترنت ❌",
+          content: "بانتظار عودة الشبكة لبدء الفحص...",
+        );
+      }
+      return; // إيقاف الفحص مؤقتاً للحفاظ على البطارية والبيانات
+    }
+
+    if (service is AndroidServiceInstance) {
+      service.setForegroundNotificationInfo(
+        title: "جاري فحص البروكسيات... 🔍",
+        content: "يتم فحص البروكسيات في الخلفية الآن",
+      );
+    }
+
     final raw = prefs.getStringList('allProxies') ?? [];
     final workingRaw = prefs.getStringList('working') ?? [];
     final workingSet = workingRaw.map((e) => jsonDecode(e)['ip'].toString() + ':' + jsonDecode(e)['port'].toString()).toSet();
@@ -55,21 +83,19 @@ void onStart(ServiceInstance service) async {
     List<ProxyItem> proxies = raw.map((e) => ProxyItem.fromJson(jsonDecode(e))).toList();
     proxies.shuffle();
     
-    int successCount = 0;
     for (int i = 0; i < proxies.length; i += 50) {
       final batch = proxies.skip(i).take(50).toList();
       await Future.wait(batch.map((p) async {
         if (workingSet.contains(p.address)) return;
         final ok = await testProxy(p, 'https://httpbin.org/ip');
         if (ok) {
-          successCount++;
           workingSet.add(p.address);
           workingRaw.add(jsonEncode(p.toJson()));
           await prefs.setStringList('working', workingRaw);
           await notifier.showWorking(p.address, p.latency);
         }
       }));
-      if (i > 500) break; // فحص أول 500 بروكسي كل 10 دقائق لتخفيف الحمل
+      if (i > 500) break; 
     }
   });
 }
@@ -105,7 +131,6 @@ class ProxyItem {
   factory ProxyItem.fromJson(Map<String, dynamic> j) => ProxyItem(ip: j['ip'] ?? '', port: j['port'] ?? '', protocol: j['protocol'] ?? 'http', country: j['country'] ?? '', countryCode: j['countryCode'] ?? '', latency: (j['latency'] ?? 0).toDouble());
 }
 
-// ============= دالة الفحص المشتركة =============
 Future<bool> testProxy(ProxyItem p, String url) async {
   final sw = Stopwatch()..start();
   try {
@@ -177,7 +202,6 @@ const List<String> sources = [
   'https://raw.githubusercontent.com/proxy4parsing/proxy-list/main/socks4.txt',
 ];
 
-// ============= الواجهة الرئيسية =============
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeService();
@@ -223,8 +247,13 @@ class _ProxyAppState extends State<ProxyApp> {
     await prefs.setStringList('working', _working.map((p) => jsonEncode(p.toJson())).toList());
   }
 
-  // جلب سريع جداً باستخدام التوازي
   Future<void> _fetchFast() async {
+    // حماية: التأكد من النت قبل التحميل
+    if (!await hasInternet()) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لا يوجد اتصال بالإنترنت! سيتم عرض البروكسيات المحفوظة مسبقاً.')));
+      return;
+    }
+
     setState(() => _loading = true);
     final list = <ProxyItem>[];
     final seen = <String>{};
@@ -263,10 +292,12 @@ class _ProxyAppState extends State<ProxyApp> {
       } catch (_) {}
     }));
 
-    _all = list;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList('allProxies', _all.map((p) => jsonEncode(p.toJson())).toList());
-    _apply();
+    if (list.isNotEmpty) {
+      _all = list;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('allProxies', _all.map((p) => jsonEncode(p.toJson())).toList());
+      _apply();
+    }
     setState(() => _loading = false);
   }
 
@@ -285,8 +316,13 @@ class _ProxyAppState extends State<ProxyApp> {
     setState(() {});
   }
 
-  // فحص دفعات سريع بدون لاج
   Future<void> _checkAllFast() async {
+    // حماية: لو مفيش نت، متفحصش ومتمسحش البروكسيات
+    if (!await hasInternet()) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('❌ لا يوجد اتصال بالإنترنت. تم إيقاف الفحص لحماية قائمتك من المسح.'), backgroundColor: Colors.red));
+      return;
+    }
+
     setState(() => _loading = true);
     final listToCheck = List<ProxyItem>.from(_displayed);
     for (int i = 0; i < listToCheck.length; i += 50) {
@@ -303,12 +339,16 @@ class _ProxyAppState extends State<ProxyApp> {
           _all.removeWhere((x) => x.address == p.address);
         }
       }));
-      _apply(); // تحديث الواجهة كل 50 بروكسي عشان ميهنجش
+      _apply();
     }
     setState(() => _loading = false);
   }
 
   Future<void> _checkSingle(ProxyItem p) async {
+    if (!await hasInternet()) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('❌ لا يوجد إنترنت للفحص')));
+      return;
+    }
     setState(() => _checking = p.address);
     final ok = await testProxy(p, _testUrl);
     setState(() => _checking = '');
@@ -429,7 +469,6 @@ class _ProxyAppState extends State<ProxyApp> {
   }
 }
 
-// ============= صفحة الشغالة =============
 class WorkingPage extends StatelessWidget {
   final List<ProxyItem> working;
   final void Function(String) onCopy;
@@ -455,7 +494,6 @@ class WorkingPage extends StatelessWidget {
   }
 }
 
-// ============= صفحة الاختبار المخصص =============
 class CustomTestPage extends StatefulWidget {
   @override
   _CustomTestPageState createState() => _CustomTestPageState();
@@ -468,6 +506,10 @@ class _CustomTestPageState extends State<CustomTestPage> {
   bool _testing = false;
 
   Future<void> _test() async {
+    if (!await hasInternet()) {
+      setState(() => _result = '❌ لا يوجد اتصال بالإنترنت حالياً.');
+      return;
+    }
     setState(() { _testing = true; _result = 'جاري الفحص...'; });
     final sw = Stopwatch()..start();
     try {
@@ -501,7 +543,7 @@ class _CustomTestPageState extends State<CustomTestPage> {
           FilledButton(onPressed: _testing ? null : _test, child: Text(_testing ? 'جاري الفحص...' : 'اختبر الآن')),
           const SizedBox(height: 16),
           Expanded(child: SingleChildScrollView(child: SelectableText(_result))),
-        ]),
+        ],),
       ),
     );
   }
