@@ -1,0 +1,48 @@
+name: Build Proxy King APK
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: 'stable'
+          cache: true
+
+      - name: Create Flutter project
+        run: flutter create --org com.omar --project-name proxy_king proxy_king
+
+      - name: Copy main.dart
+        run: cp proxy_king_source.dart proxy_king/lib/main.dart
+
+      - name: Add dependencies
+        working-directory: proxy_king
+        run: flutter pub add http shared_preferences flutter_local_notifications intl
+
+      - name: Add permissions
+        run: |
+          M=proxy_king/android/app/src/main/AndroidManifest.xml
+          grep -q 'INTERNET' "$M" || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' "$M"
+          grep -q 'POST_NOTIFICATIONS' "$M" || sed -i '/<application/i\    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>' "$M"
+
+      - name: Build APK
+        working-directory: proxy_king
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: proxy-king-apk
+          path: proxy_king/build/app/outputs/flutter-apk/app-release.apk
