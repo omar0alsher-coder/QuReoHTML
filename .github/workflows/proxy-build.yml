@@ -28,12 +28,10 @@ jobs:
 
       - name: Fix SDK and Kotlin versions
         run: |
-          # حل مشكلة إصدار SDK 35
           sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 35/' proxy_king/android/app/build.gradle
           sed -i 's/compileSdk = 34/compileSdk = 35/' proxy_king/android/app/build.gradle
           sed -i 's/targetSdk = flutter.targetSdkVersion/targetSdk = 35/' proxy_king/android/app/build.gradle
           sed -i 's/targetSdk = 34/targetSdk = 35/' proxy_king/android/app/build.gradle
-          # تحديث إصدار Kotlin
           sed -i 's/org.jetbrains.kotlin.android" version ".*"/org.jetbrains.kotlin.android" version "1.9.22"/' proxy_king/android/settings.gradle
           echo "android.aapt2FromMavenOverride=/usr/local/lib/android/sdk/build-tools/35.0.0/aapt2" >> proxy_king/android/gradle.properties
 
@@ -42,13 +40,15 @@ jobs:
 
       - name: Add dependencies
         working-directory: proxy_king
-        run: flutter pub add http shared_preferences flutter_local_notifications intl
+        run: flutter pub add http shared_preferences flutter_local_notifications intl flutter_background_service flutter_background_service_android
 
-      - name: Add permissions
+      - name: Add permissions and services
         run: |
           M=proxy_king/android/app/src/main/AndroidManifest.xml
           grep -q 'INTERNET' "$M" || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' "$M"
           grep -q 'POST_NOTIFICATIONS' "$M" || sed -i '/<application/i\    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>' "$M"
+          grep -q 'FOREGROUND_SERVICE' "$M" || sed -i '/<application/i\    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>' "$M"
+          grep -q 'flutter_background_service' "$M" || sed -i '/<\/application>/i\        <service android:name="id.flutter.flutter_background_service.BackgroundService" android:foregroundServiceType="dataSync" />\n        <receiver android:name="id.flutter.flutter_background_service.BackgroundServiceReceiver" />' "$M"
 
       - name: Build APK
         working-directory: proxy_king
