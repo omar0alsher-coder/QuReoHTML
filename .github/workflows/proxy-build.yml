@@ -26,11 +26,15 @@ jobs:
       - name: Create Flutter project
         run: flutter create --org com.omar --project-name proxy_king proxy_king
 
-      - name: Fix Kotlin and AAPT2 issues
+      - name: Fix SDK and Kotlin versions
         run: |
-          # تحديث إصدار Kotlin في settings.gradle
+          # حل مشكلة إصدار SDK 35
+          sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 35/' proxy_king/android/app/build.gradle
+          sed -i 's/compileSdk = 34/compileSdk = 35/' proxy_king/android/app/build.gradle
+          sed -i 's/targetSdk = flutter.targetSdkVersion/targetSdk = 35/' proxy_king/android/app/build.gradle
+          sed -i 's/targetSdk = 34/targetSdk = 35/' proxy_king/android/app/build.gradle
+          # تحديث إصدار Kotlin
           sed -i 's/org.jetbrains.kotlin.android" version ".*"/org.jetbrains.kotlin.android" version "1.9.22"/' proxy_king/android/settings.gradle
-          # إضافة AAPT2 override إلى gradle.properties
           echo "android.aapt2FromMavenOverride=/usr/local/lib/android/sdk/build-tools/35.0.0/aapt2" >> proxy_king/android/gradle.properties
 
       - name: Copy main.dart

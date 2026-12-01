@@ -56,7 +56,6 @@ class ProxyItem {
   );
 }
 
-// 50 مصدر للبروكسيات
 const List<String> sources = [
   'https://cdn.jsdelivr.net/gh/proxyscrape/free-proxy-list@main/proxies/all/data.json',
   'https://raw.githubusercontent.com/stormsia/proxy-list/main/data/proxies.json',
@@ -277,9 +276,9 @@ class _ProxyAppState extends State<ProxyApp> {
         ),
         drawer: Drawer(child: ListView(children: [
           DrawerHeader(decoration: BoxDecoration(color: Theme.of(context).colorScheme.primaryContainer), child: const Center(child: Text('القوائم', style: TextStyle(fontSize: 22)))),
-          ListTile(leading: const Icon(Icons.public), title: const Text('كل البروكسيات'), selected: _filter == 'all', onTap: () { setState(() => { _filter = 'all'; _currentPage = 1; }); _apply(); Navigator.pop(context); }),
-          ListTile(leading: const Text('🇪🇬', style: TextStyle(fontSize: 22)), title: const Text('بروكسيات مصرية فقط'), selected: _filter == 'eg', onTap: () { setState(() => { _filter = 'eg'; _currentPage = 1; }); _apply(); Navigator.pop(context); }),
-          ListTile(leading: const Text('🌍', style: TextStyle(fontSize: 22)), title: const Text('بروكسيات عربية'), selected: _filter == 'arab', onTap: () { setState(() => { _filter = 'arab'; _currentPage = 1; }); _apply(); Navigator.pop(context); }),
+          ListTile(leading: const Icon(Icons.public), title: const Text('كل البروكسيات'), selected: _filter == 'all', onTap: () { setState(() { _filter = 'all'; _currentPage = 1; }); _apply(); Navigator.pop(context); }),
+          ListTile(leading: const Text('🇪🇬', style: TextStyle(fontSize: 22)), title: const Text('بروكسيات مصرية فقط'), selected: _filter == 'eg', onTap: () { setState(() { _filter = 'eg'; _currentPage = 1; }); _apply(); Navigator.pop(context); }),
+          ListTile(leading: const Text('🌍', style: TextStyle(fontSize: 22)), title: const Text('بروكسيات عربية'), selected: _filter == 'arab', onTap: () { setState(() { _filter = 'arab'; _currentPage = 1; }); _apply(); Navigator.pop(context); }),
           const Divider(),
           ListTile(leading: const Icon(Icons.check_circle, color: Colors.green), title: Text('الشغالة (${_working.length})'), onTap: () {
             Navigator.pop(context);
