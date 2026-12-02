@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Ahmed Ultimate</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Cairo', sans-serif; background: #0f172a; color: #fff; overflow: hidden; height: 100dvh; margin: 0; }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.1); }
+        .hidden { display: none !important; }
+        .spinner { border: 4px solid rgba(255,255,255,0.1); border-top: 4px solid #00f2fe; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="flex flex-col relative">
+
+    <script>
+        // 🔴 ضع إعدادات Firebase هنا
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY", authDomain: "YOUR_PROJECT.firebaseapp.com", databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com", projectId: "YOUR_PROJECT", storageBucket: "YOUR_PROJECT.appspot.com", messagingSenderId: "YOUR_ID", appId: "YOUR_APP_ID"
+        };
+        let db = null;
+        if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+            firebase.initializeApp(firebaseConfig);
+            db = firebase.database();
+        }
+    </script>
+
+    <!-- 1. شاشة الإعداد الأولي -->
+    <div id="setupScreen" class="fixed inset-0 bg-[#0f172a] z-[999] flex-col items-center justify-center p-6 flex">
+        <h2 class="text-2xl font-black mb-4">تخصيص التطبيق</h2>
+        <input type="text" id="setupName" placeholder="اسم التطبيق (اختياري)" class="w-full max-w-xs p-3 rounded-xl bg-[#1e293b] border border-gray-600 mb-4 text-center">
+        <label class="w-full max-w-xs p-3 rounded-xl bg-[#1e293b] border border-gray-600 mb-4 text-center cursor-pointer">
+            <span>اختر أيقونة (اختياري)</span>
+            <input type="file" id="setupIcon" class="hidden" accept="image/*">
+        </label>
+        <button onclick="saveSetup()" class="w-full max-w-xs bg-cyan-600 py-3 rounded-xl font-bold mb-2">حفظ</button>
+        <button onclick="skipSetup()" class="w-full max-w-xs bg-gray-700 py-3 rounded-xl font-bold">تخطي</button>
+    </div>
+
+    <!-- 2. شاشة التحديث الإجباري -->
+    <div id="updateScreen" class="fixed inset-0 bg-[#0f172a] z-[9999] flex-col items-center justify-center p-6 hidden">
+        <i data-lucide="download" class="w-20 h-20 text-cyan-400 mb-6 animate-bounce"></i>
+        <h2 class="text-2xl font-black mb-2 text-center">تحديث مطلوب!</h2>
+        <p class="text-gray-400 text-sm mb-6 text-center">يرجى تحميل النسخة الجديدة للمتابعة.</p>
+        <div class="w-full max-w-xs bg-gray-800 h-3 rounded-full overflow-hidden mb-2">
+            <div id="dlBar" class="bg-cyan-500 h-full w-0 transition-all"></div>
+        </div>
+        <div class="flex justify-between w-full max-w-xs text-xs text-gray-400 mb-6">
+            <span id="dlSpeed">0 MB/s</span>
+            <span id="dlSize">0 MB / 0 MB</span>
+        </div>
+        <button id="updateBtn" onclick="startUpdate()" class="w-full max-w-xs bg-cyan-600 py-3 rounded-xl font-bold">تحميل الآن</button>
+    </div>
+
+    <!-- 3. شاشة البداية -->
+    <div id="splash" class="fixed inset-0 bg-[#0f172a] z-[100] flex-col items-center justify-center flex">
+        <img id="appIcon" src="https://cdn-icons-png.flaticon.com/512/3524/3524636.png" class="w-24 h-24 mb-4 rounded-2xl shadow-lg">
+        <h1 id="appName" class="text-3xl font-black text-cyan-400">مرحباً بك</h1>
+        <div class="spinner mt-6"></div>
+    </div>
+
+    <!-- 4. القائمة الرئيسية -->
+    <div id="mainMenu" class="flex-col h-full hidden p-6">
+        <div class="text-center mt-10 mb-8">
+            <h1 class="text-3xl font-black text-white mb-2">اختر المنصة</h1>
+        </div>
+        <div class="flex-1 flex flex-col justify-center gap-6 pb-20">
+            <div onclick="handlePlatformClick('qureo')" class="bg-gradient-to-r from-cyan-600 to-blue-700 rounded-3xl p-8 flex flex-col items-center justify-center shadow-lg active:scale-95 transition-all">
+                <i data-lucide="graduation-cap" class="w-16 h-16 text-white mb-2"></i>
+                <h2 class="text-2xl font-black">حل منصة كيورو</h2>
+            </div>
+            <div onclick="handlePlatformClick('tofas')" class="bg-gradient-to-r from-purple-600 to-pink-600 rounded-3xl p-8 flex flex-col items-center justify-center shadow-lg active:scale-95 transition-all">
+                <i data-lucide="monitor" class="w-16 h-16 text-white mb-2"></i>
+                <h2 class="text-2xl font-black">حل اختبارات توفاس</h2>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. اختيار الصف -->
+    <div id="gradeSelect" class="fixed inset-0 bg-[#0f172a] z-[50] hidden flex-col p-6">
+        <div class="flex justify-between items-center mb-8">
+            <h2 class="text-2xl font-black" id="gradeTitle">اختر الصف</h2>
+            <button onclick="backToMenu()" class="p-2 bg-gray-800 rounded-full"><i data-lucide="arrow-right"></i></button>
+        </div>
+        <div class="space-y-4">
+            <button onclick="selectGrade(1)" class="w-full glass p-5 rounded-2xl text-right font-bold text-lg">الصف الأول الثانوي</button>
+            <button onclick="selectGrade(2)" class="w-full glass p-5 rounded-2xl text-right font-bold text-lg text-gray-500">الصف الثاني الثانوي (قريباً)</button>
+            <button onclick="selectGrade(3)" class="w-full glass p-5 rounded-2xl text-right font-bold text-lg text-gray-500">الصف الثالث الثانوي (قريباً)</button>
+            <button onclick="selectGrade(4)" class="w-full glass p-5 rounded-2xl text-right font-bold text-lg text-gray-500">الثقافة المالية (قريباً)</button>
+        </div>
+    </div>
+
+    <!-- 6. تسجيل الدخول -->
+    <div id="loginScreen" class="fixed inset-0 bg-[#0f172a] z-[50] hidden flex-col justify-center p-6">
+        <h2 class="text-2xl font-black mb-6 text-center">تسجيل الدخول</h2>
+        <input type="text" id="loginId" placeholder="رقم الطالب / ID" class="w-full glass p-4 rounded-xl mb-4 text-center text-white bg-transparent">
+        <input type="password" id="loginPass" placeholder="كلمة المرور" class="w-full glass p-4 rounded-xl mb-4 text-center text-white bg-transparent">
+        <button onclick="processLogin()" class="w-full bg-cyan-600 p-4 rounded-xl font-bold">دخول</button>
+        <button onclick="backToMenu()" class="w-full mt-4 text-gray-400">إلغاء</button>
+    </div>
+
+    <!-- 7. لوحة التحكم / الحل -->
+    <div id="dashboard" class="fixed inset-0 bg-[#0f172a] z-[50] hidden flex-col">
+        <header class="glass p-4 flex justify-between items-center sticky top-0 z-40">
+            <div class="flex items-center gap-3">
+                <button onclick="backToMenu()" class="p-2 bg-gray-800 rounded-lg"><i data-lucide="home"></i></button>
+                <div>
+                    <h1 class="font-bold" id="userNameLabel">الطالب</h1>
+                    <p class="text-xs text-cyan-400" id="userPoints">5 نقاط</p>
+                </div>
+            </div>
+            <button onclick="openSettings()" class="p-2 bg-gray-800 rounded-lg"><i data-lucide="settings"></i></button>
+        </header>
+        <div class="p-4 flex-1 overflow-y-auto">
+            <h2 class="text-xl font-bold mb-4">المراحل المتاحة</h2>
+            <div class="grid grid-cols-2 gap-4" id="stagesGrid"></div>
+        </div>
+    </div>
+
+    <!-- 8. نافذة الإعدادات -->
+    <div id="settingsModal" class="fixed inset-0 bg-black/80 z-[200] hidden items-center justify-center p-4">
+        <div class="glass w-full max-w-sm rounded-3xl p-6 relative">
+            <button onclick="closeSettings()" class="absolute top-4 left-4 p-2 bg-gray-800 rounded-full"><i data-lucide="x"></i></button>
+            <h2 class="text-xl font-bold mb-6 text-center">الإعدادات</h2>
+            <div class="space-y-4">
+                <button onclick="openChat()" class="w-full bg-cyan-600/20 text-cyan-400 p-3 rounded-xl font-bold flex justify-center items-center gap-2"><i data-lucide="message-circle"></i> تواصل مع المطور</button>
+                <button onclick="logout()" class="w-full bg-red-600/20 text-red-500 p-3 rounded-xl font-bold flex justify-center items-center gap-2"><i data-lucide="log-out"></i> تسجيل خروج</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 9. الشات -->
+    <div id="chatModal" class="fixed inset-0 bg-[#0f172a] z-[300] hidden flex-col">
+        <header class="glass p-4 flex items-center gap-4">
+            <button onclick="closeChat()" class="p-2 bg-gray-800 rounded-full"><i data-lucide="arrow-right"></i></button>
+            <h2 class="font-bold">الدعم الفني</h2>
+        </header>
+        <div id="chatBox" class="flex-1 p-4 overflow-y-auto space-y-2 flex flex-col"></div>
+        <div class="p-4 glass flex gap-2">
+            <input type="text" id="chatInput" placeholder="اكتب رسالتك..." class="flex-1 bg-[#1e293b] p-3 rounded-xl outline-none">
+            <button onclick="sendMessage()" class="bg-cyan-600 p-3 rounded-xl"><i data-lucide="send"></i></button>
+        </div>
+    </div>
+
+    <script>
+        function initIcons() { if(typeof lucide !== 'undefined') lucide.createIcons(); }
+
+        // --- نظام الإعداد الأولي والتحديث ---
+        window.onload = () => {
+            initIcons();
+            let appName = localStorage.getItem('appName') || 'Ahmed Ultimate';
+            let appIcon = localStorage.getItem('appIcon') || 'https://cdn-icons-png.flaticon.com/512/3524/3524636.png';
+            document.getElementById('appName').innerText = "مرحباً بك في " + appName;
+            document.getElementById('appIcon').src = appIcon;
+
+            // فحص التحديث
+            checkUpdate();
+
+            setTimeout(() => {
+                document.getElementById('splash').classList.add('hidden');
+                if (!localStorage.getItem('setupDone')) {
+                    document.getElementById('setupScreen').classList.remove('hidden');
+                    document.getElementById('setupScreen').classList.add('flex');
+                } else {
+                    document.getElementById('mainMenu').classList.remove('hidden');
+                    document.getElementById('mainMenu').classList.add('flex');
+                }
+            }, 2500);
+        };
+
+        function checkUpdate() {
+            // هنا كود فحص الإصدار من فيرسل (مؤقتاً تم تعطيله)
+            // لو لقى إصدار جديد، يشيل hidden من updateScreen
+            /*
+            fetch('https://your-vercel-app.vercel.app/version.json')
+            .then(r => r.json())
+            .then(data => {
+                if (data.version > 1.0) {
+                    document.getElementById('updateScreen').classList.remove('hidden');
+                    document.getElementById('updateScreen').classList.add('flex');
+                    document.getElementById('splash').classList.add('hidden');
+                }
+            });
+            */
+        }
+
+        function startUpdate() {
+            // رابط الـ APK الجديد
+            AndroidBridge.startDownload("https://example.com/app.apk");
+        }
+
+        function startDownloadUI() {
+            document.getElementById('updateBtn').innerText = "جاري التحميل...";
+            document.getElementById('updateBtn').disabled = true;
+            
+            let interval = setInterval(() => {
+                let status = AndroidBridge.getDownloadProgress();
+                if (status === "done") {
+                    clearInterval(interval);
+                    document.getElementById('updateBtn').innerText = "تم التحميل! جاري التثبيت...";
+                } else {
+                    let parts = status.split("|");
+                    let progress = parts[0];
+                    let downloaded = parts[1];
+                    let total = parts[2];
+                    document.getElementById('dlBar').style.width = progress + "%";
+                    document.getElementById('dlSize').innerText = (downloaded/1048576).toFixed(1) + " MB / " + (total/1048576).toFixed(1) + " MB";
+                    document.getElementById('dlSpeed').innerText = "جاري التحميل...";
+                }
+            }, 1000);
+        }
+
+        function saveSetup() {
+            let name = document.getElementById('setupName').value.trim();
+            if(name) localStorage.setItem('appName', name);
+            let file = document.getElementById('setupIcon').files[0];
+            if (file) {
+                let reader = new FileReader();
+                reader.onload = function(e) { localStorage.setItem('appIcon', e.target.result); completeSetup(); };
+                reader.readAsDataURL(file);
+            } else completeSetup();
+        }
+        function skipSetup() { completeSetup(); }
+        function completeSetup() {
+            localStorage.setItem('setupDone', 'true');
+            document.getElementById('setupScreen').classList.add('hidden');
+            document.getElementById('setupScreen').classList.remove('flex');
+            document.getElementById('mainMenu').classList.remove('hidden');
+            document.getElementById('mainMenu').classList.add('flex');
+            // ريستارت بسيط لتطبيق الاسم والأيقونة
+            setTimeout(() => location.reload(), 500);
+        }
+
+        // --- التنقل والصفحات ---
+        let currentPlatform = '', currentGrade = 1, userPoints = 5, stagesSolved = 0;
+
+        function handlePlatformClick(platform) {
+            AndroidBridge.showInterstitial();
+            currentPlatform = platform;
+            document.getElementById('mainMenu').classList.add('hidden');
+            document.getElementById('gradeSelect').classList.remove('hidden');
+            document.getElementById('gradeSelect').classList.add('flex');
+        }
+
+        function selectGrade(grade) {
+            if (grade !== 1) { alert('قريباً جداً!'); return; }
+            currentGrade = grade;
+            document.getElementById('gradeSelect').classList.add('hidden');
+            document.getElementById('gradeSelect').classList.remove('flex');
+            document.getElementById('loginScreen').classList.remove('hidden');
+            document.getElementById('loginScreen').classList.add('flex');
+        }
+
+        function processLogin() {
+            // إعلان فيديو بعد الدخول
+            AndroidBridge.showRewarded();
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('loginScreen').classList.remove('flex');
+            document.getElementById('dashboard').classList.remove('hidden');
+            document.getElementById('dashboard').classList.add('flex');
+            document.getElementById('userNameLabel').innerText = "طالب " + (currentPlatform === 'qureo' ? 'كيورو' : 'توفاس');
+            updatePointsUI();
+            loadStages();
+        }
+
+        function backToMenu() {
+            document.getElementById('gradeSelect').classList.add('hidden');
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('dashboard').classList.add('hidden');
+            document.getElementById('mainMenu').classList.remove('hidden');
+            document.getElementById('mainMenu').classList.add('flex');
+        }
+
+        // --- النقاط والمراحل ---
+        function updatePointsUI() { document.getElementById('userPoints').innerText = userPoints + " نقاط"; }
+
+        function loadStages() {
+            let grid = document.getElementById('stagesGrid');
+            grid.innerHTML = '';
+            for(let i=1; i<=20; i++) {
+                let btn = document.createElement('button');
+                btn.className = "glass p-4 rounded-xl text-center font-bold";
+                btn.innerText = "مرحلة " + i;
+                btn.onclick = () => solveStage(i);
+                grid.appendChild(btn);
+            }
+        }
+
+        function solveStage(stageNum) {
+            if (userPoints <= 0) {
+                alert("لقد نفذت النقاط! يرجي مشاهدة اعلان للحصول علي 5 نقاط اخري");
+                AndroidBridge.showRewarded();
+                return;
+            }
+            userPoints--;
+            updatePointsUI();
+            stagesSolved++;
+            
+            if (stagesSolved % 5 === 0) {
+                alert("لقد نفذت المراحل! يرجي مشاهدة اعلان للحصول علي 5 مراحل اخري");
+                AndroidBridge.showRewarded();
+            }
+        }
+
+        function onRewardEarned() {
+            userPoints += 5;
+            updatePointsUI();
+            alert("تم إضافة 5 نقاط!");
+        }
+
+        // --- الإعدادات والشات ---
+        function openSettings() { document.getElementById('settingsModal').classList.remove('hidden'); document.getElementById('settingsModal').classList.add('flex'); }
+        function closeSettings() { document.getElementById('settingsModal').classList.add('hidden'); document.getElementById('settingsModal').classList.remove('flex'); }
+        function logout() { closeSettings(); backToMenu(); }
+
+        function openChat() {
+            closeSettings();
+            document.getElementById('chatModal').classList.remove('hidden');
+            document.getElementById('chatModal').classList.add('flex');
+            loadMessages();
+        }
+        function closeChat() { document.getElementById('chatModal').classList.add('hidden'); document.getElementById('chatModal').classList.remove('flex'); }
+
+        function sendMessage() {
+            let text = document.getElementById('chatInput').value.trim();
+            if(!text || !db) return;
+            db.ref('messages').push({ sender: 'user', text: text, time: Date.now() });
+            document.getElementById('chatInput').value = '';
+        }
+
+        function loadMessages() {
+            if (!db) return;
+            let chatBox = document.getElementById('chatBox');
+            db.ref('messages').on('value', snapshot => {
+                chatBox.innerHTML = '';
+                let msgs = snapshot.val() || {};
+                Object.values(msgs).forEach(m => {
+                    let div = document.createElement('div');
+                    div.className = m.sender === 'admin' ? "bg-cyan-600 p-3 rounded-xl self-start max-w-[80%]" : "bg-gray-700 p-3 rounded-xl self-end max-w-[80%]";
+                    div.innerText = m.text;
+                    chatBox.appendChild(div);
+                });
+                chatBox.scrollTop = chatBox.scrollHeight;
+            });
+        }
+    </script>
+</body>
+</html>
