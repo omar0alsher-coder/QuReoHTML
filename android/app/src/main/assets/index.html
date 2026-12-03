@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Ahmed Ultimate</title>
+    <title>مجهول</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
@@ -20,7 +20,6 @@
 <body class="flex flex-col relative">
 
     <script>
-        // 🔴 ضع إعدادات Firebase هنا
         const firebaseConfig = {
             apiKey: "AIzaSyAtiHPmqWr06rBy-5WU4aXUWJlE_fex7nI",
             authDomain: "pubg-skin-362e2.firebaseapp.com",
@@ -37,10 +36,9 @@
         }
     </script>
 
-    <!-- 1. شاشة الإعداد الأولي -->
     <div id="setupScreen" class="fixed inset-0 bg-[#0f172a] z-[999] flex-col items-center justify-center p-6 flex">
-        <h2 class="text-2xl font-black mb-4">تخصيص التطبيق</h2>
-        <input type="text" id="setupName" placeholder="اسم التطبيق (اختياري)" class="w-full max-w-xs p-3 rounded-xl bg-[#1e293b] border border-gray-600 mb-4 text-center">
+        <h2 class="text-2xl font-black mb-4">مرحباً بك</h2>
+        <input type="text" id="setupName" placeholder="اسم التطبيق (مجهول)" class="w-full max-w-xs p-3 rounded-xl bg-[#1e293b] border border-gray-600 mb-4 text-center">
         <label class="w-full max-w-xs p-3 rounded-xl bg-[#1e293b] border border-gray-600 mb-4 text-center cursor-pointer">
             <span>اختر أيقونة (اختياري)</span>
             <input type="file" id="setupIcon" class="hidden" accept="image/*">
@@ -49,29 +47,12 @@
         <button onclick="skipSetup()" class="w-full max-w-xs bg-gray-700 py-3 rounded-xl font-bold">تخطي</button>
     </div>
 
-    <!-- 2. شاشة التحديث الإجباري -->
-    <div id="updateScreen" class="fixed inset-0 bg-[#0f172a] z-[9999] flex-col items-center justify-center p-6 hidden">
-        <i data-lucide="download" class="w-20 h-20 text-cyan-400 mb-6 animate-bounce"></i>
-        <h2 class="text-2xl font-black mb-2 text-center">تحديث مطلوب!</h2>
-        <p class="text-gray-400 text-sm mb-6 text-center">يرجى تحميل النسخة الجديدة للمتابعة.</p>
-        <div class="w-full max-w-xs bg-gray-800 h-3 rounded-full overflow-hidden mb-2">
-            <div id="dlBar" class="bg-cyan-500 h-full w-0 transition-all"></div>
-        </div>
-        <div class="flex justify-between w-full max-w-xs text-xs text-gray-400 mb-6">
-            <span id="dlSpeed">0 MB/s</span>
-            <span id="dlSize">0 MB / 0 MB</span>
-        </div>
-        <button id="updateBtn" onclick="startUpdate()" class="w-full max-w-xs bg-cyan-600 py-3 rounded-xl font-bold">تحميل الآن</button>
-    </div>
-
-    <!-- 3. شاشة البداية -->
     <div id="splash" class="fixed inset-0 bg-[#0f172a] z-[100] flex-col items-center justify-center flex">
-        <img id="appIcon" src="https://cdn-icons-png.flaticon.com/512/3524/3524636.png" class="w-24 h-24 mb-4 rounded-2xl shadow-lg">
+        <img id="appIcon" src="icon.png" class="w-24 h-24 mb-4 rounded-2xl shadow-lg">
         <h1 id="appName" class="text-3xl font-black text-cyan-400">مرحباً بك</h1>
         <div class="spinner mt-6"></div>
     </div>
 
-    <!-- 4. القائمة الرئيسية -->
     <div id="mainMenu" class="flex-col h-full hidden p-6">
         <div class="text-center mt-10 mb-8">
             <h1 class="text-3xl font-black text-white mb-2">اختر المنصة</h1>
@@ -88,7 +69,6 @@
         </div>
     </div>
 
-    <!-- 5. اختيار الصف -->
     <div id="gradeSelect" class="fixed inset-0 bg-[#0f172a] z-[50] hidden flex-col p-6">
         <div class="flex justify-between items-center mb-8">
             <h2 class="text-2xl font-black" id="gradeTitle">اختر الصف</h2>
@@ -98,11 +78,9 @@
             <button onclick="selectGrade(1)" class="w-full glass p-5 rounded-2xl text-right font-bold text-lg">الصف الأول الثانوي</button>
             <button onclick="selectGrade(2)" class="w-full glass p-5 rounded-2xl text-right font-bold text-lg text-gray-500">الصف الثاني الثانوي (قريباً)</button>
             <button onclick="selectGrade(3)" class="w-full glass p-5 rounded-2xl text-right font-bold text-lg text-gray-500">الصف الثالث الثانوي (قريباً)</button>
-            <button onclick="selectGrade(4)" class="w-full glass p-5 rounded-2xl text-right font-bold text-lg text-gray-500">الثقافة المالية (قريباً)</button>
         </div>
     </div>
 
-    <!-- 6. تسجيل الدخول -->
     <div id="loginScreen" class="fixed inset-0 bg-[#0f172a] z-[50] hidden flex-col justify-center p-6">
         <h2 class="text-2xl font-black mb-6 text-center">تسجيل الدخول</h2>
         <input type="text" id="loginId" placeholder="رقم الطالب / ID" class="w-full glass p-4 rounded-xl mb-4 text-center text-white bg-transparent">
@@ -111,7 +89,6 @@
         <button onclick="backToMenu()" class="w-full mt-4 text-gray-400">إلغاء</button>
     </div>
 
-    <!-- 7. لوحة التحكم / الحل -->
     <div id="dashboard" class="fixed inset-0 bg-[#0f172a] z-[50] hidden flex-col">
         <header class="glass p-4 flex justify-between items-center sticky top-0 z-40">
             <div class="flex items-center gap-3">
@@ -129,7 +106,6 @@
         </div>
     </div>
 
-    <!-- 8. نافذة الإعدادات -->
     <div id="settingsModal" class="fixed inset-0 bg-black/80 z-[200] hidden items-center justify-center p-4">
         <div class="glass w-full max-w-sm rounded-3xl p-6 relative">
             <button onclick="closeSettings()" class="absolute top-4 left-4 p-2 bg-gray-800 rounded-full"><i data-lucide="x"></i></button>
@@ -141,7 +117,6 @@
         </div>
     </div>
 
-    <!-- 9. الشات -->
     <div id="chatModal" class="fixed inset-0 bg-[#0f172a] z-[300] hidden flex-col">
         <header class="glass p-4 flex items-center gap-4">
             <button onclick="closeChat()" class="p-2 bg-gray-800 rounded-full"><i data-lucide="arrow-right"></i></button>
@@ -157,16 +132,12 @@
     <script>
         function initIcons() { if(typeof lucide !== 'undefined') lucide.createIcons(); }
 
-        // --- نظام الإعداد الأولي والتحديث ---
         window.onload = () => {
             initIcons();
-            let appName = localStorage.getItem('appName') || 'Ahmed Ultimate';
-            let appIcon = localStorage.getItem('appIcon') || 'https://cdn-icons-png.flaticon.com/512/3524/3524636.png';
+            let appName = localStorage.getItem('appName') || 'مجهول';
+            let appIcon = localStorage.getItem('appIcon') || 'icon.png';
             document.getElementById('appName').innerText = "مرحباً بك في " + appName;
             document.getElementById('appIcon').src = appIcon;
-
-            // فحص التحديث
-            checkUpdate();
 
             setTimeout(() => {
                 document.getElementById('splash').classList.add('hidden');
@@ -179,48 +150,6 @@
                 }
             }, 2500);
         };
-
-        function checkUpdate() {
-            // هنا كود فحص الإصدار من فيرسل (مؤقتاً تم تعطيله)
-            // لو لقى إصدار جديد، يشيل hidden من updateScreen
-            /*
-            fetch('https://your-vercel-app.vercel.app/version.json')
-            .then(r => r.json())
-            .then(data => {
-                if (data.version > 1.0) {
-                    document.getElementById('updateScreen').classList.remove('hidden');
-                    document.getElementById('updateScreen').classList.add('flex');
-                    document.getElementById('splash').classList.add('hidden');
-                }
-            });
-            */
-        }
-
-        function startUpdate() {
-            // رابط الـ APK الجديد
-            AndroidBridge.startDownload("https://example.com/app.apk");
-        }
-
-        function startDownloadUI() {
-            document.getElementById('updateBtn').innerText = "جاري التحميل...";
-            document.getElementById('updateBtn').disabled = true;
-            
-            let interval = setInterval(() => {
-                let status = AndroidBridge.getDownloadProgress();
-                if (status === "done") {
-                    clearInterval(interval);
-                    document.getElementById('updateBtn').innerText = "تم التحميل! جاري التثبيت...";
-                } else {
-                    let parts = status.split("|");
-                    let progress = parts[0];
-                    let downloaded = parts[1];
-                    let total = parts[2];
-                    document.getElementById('dlBar').style.width = progress + "%";
-                    document.getElementById('dlSize').innerText = (downloaded/1048576).toFixed(1) + " MB / " + (total/1048576).toFixed(1) + " MB";
-                    document.getElementById('dlSpeed').innerText = "جاري التحميل...";
-                }
-            }, 1000);
-        }
 
         function saveSetup() {
             let name = document.getElementById('setupName').value.trim();
@@ -239,11 +168,9 @@
             document.getElementById('setupScreen').classList.remove('flex');
             document.getElementById('mainMenu').classList.remove('hidden');
             document.getElementById('mainMenu').classList.add('flex');
-            // ريستارت بسيط لتطبيق الاسم والأيقونة
             setTimeout(() => location.reload(), 500);
         }
 
-        // --- التنقل والصفحات ---
         let currentPlatform = '', currentGrade = 1, userPoints = 5, stagesSolved = 0;
 
         function handlePlatformClick(platform) {
@@ -264,7 +191,6 @@
         }
 
         function processLogin() {
-            // إعلان فيديو بعد الدخول
             AndroidBridge.showRewarded();
             document.getElementById('loginScreen').classList.add('hidden');
             document.getElementById('loginScreen').classList.remove('flex');
@@ -283,7 +209,6 @@
             document.getElementById('mainMenu').classList.add('flex');
         }
 
-        // --- النقاط والمراحل ---
         function updatePointsUI() { document.getElementById('userPoints').innerText = userPoints + " نقاط"; }
 
         function loadStages() {
@@ -320,7 +245,6 @@
             alert("تم إضافة 5 نقاط!");
         }
 
-        // --- الإعدادات والشات ---
         function openSettings() { document.getElementById('settingsModal').classList.remove('hidden'); document.getElementById('settingsModal').classList.add('flex'); }
         function closeSettings() { document.getElementById('settingsModal').classList.add('hidden'); document.getElementById('settingsModal').classList.remove('flex'); }
         function logout() { closeSettings(); backToMenu(); }
