@@ -17,6 +17,16 @@ import com.google.android.gms.ads.interstitial.InterstitialAd;
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
 import com.google.android.gms.ads.rewarded.RewardedAd;
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
+import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 public class MainActivity extends Activity {
     private WebView webView;
@@ -24,6 +34,7 @@ public class MainActivity extends Activity {
     private InterstitialAd interstitialAd;
     private RewardedAd rewardedAd;
     
+    private final Map<String, String> cookies = new LinkedHashMap<>();
     private final String BANNER_ID = "ca-app-pub-4776915813805093/2834244871";
     private final String INTERSTITIAL_ID = "ca-app-pub-4776915813805093/2257987818";
     private final String REWARDED_ID = "ca-app-pub-4776915813805093/9806847330";
@@ -36,7 +47,6 @@ public class MainActivity extends Activity {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
 
-        // إعلان البانر
         try {
             bannerAd = new AdView(this);
             bannerAd.setAdUnitId(BANNER_ID);
@@ -45,7 +55,6 @@ public class MainActivity extends Activity {
             bannerAd.loadAd(new AdRequest.Builder().build());
         } catch (Exception e) {}
 
-        // الـ WebView (محمي من الكراش)
         webView = new WebView(this);
         webView.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f));
         layout.addView(webView);
@@ -65,17 +74,22 @@ public class MainActivity extends Activity {
             webView.loadUrl("file:///android_asset/index.html");
         } catch (Exception e) {}
 
-        // إعلانات تانية
         try {
             MobileAds.initialize(this, status -> {
-                InterstitialAd.load(this, INTERSTITIAL_ID, new AdRequest.Builder().build(), new InterstitialAdLoadCallback() {
-                    @Override public void onAdLoaded(InterstitialAd ad) { interstitialAd = ad; }
-                    @Override public void onAdFailedToLoad(LoadAdError error) {}
-                });
-                RewardedAd.load(this, REWARDED_ID, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
-                    @Override public void onAdLoaded(RewardedAd ad) { rewardedAd = ad; }
-                    @Override public void onAdFailedToLoad(LoadAdError error) {}
-                });
+                loadAds();
+            });
+        } catch (Exception e) {}
+    }
+
+    private void loadAds() {
+        try {
+            InterstitialAd.load(this, INTERSTITIAL_ID, new AdRequest.Builder().build(), new InterstitialAdLoadCallback() {
+                @Override public void onAdLoaded(InterstitialAd ad) { interstitialAd = ad; }
+                @Override public void onAdFailedToLoad(LoadAdError error) {}
+            });
+            RewardedAd.load(this, REWARDED_ID, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
+                @Override public void onAdLoaded(RewardedAd ad) { rewardedAd = ad; }
+                @Override public void onAdFailedToLoad(LoadAdError error) {}
             });
         } catch (Exception e) {}
     }
@@ -116,11 +130,81 @@ public class MainActivity extends Activity {
         }
         
         @JavascriptInterface
-        public void downloadApp(String url) {
+        public void clearCookies() {
+            cookies.clear();
+        }
+
+        @JavascriptInterface
+        public String request(String method, String urlStr, String body) {
+            HttpURLConnection conn = null;
             try {
-                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                startActivity(intent);
-            } catch (Exception e) {}
+                URL url = new URL(urlStr);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod(method);
+                conn.setInstanceFollowRedirects(false);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(15000);
+
+                conn.setRequestProperty("Content-Type", "application/json");
+                conn.setRequestProperty("Accept", "application/json, text/plain, */*");
+                conn.setRequestProperty("Origin", "https://" + url.getHost());
+                conn.setRequestProperty("Referer", "https://" + url.getHost() + "/");
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 16; Infinix X6873) AppleWebKit/537.36");
+
+                String cookieStr = serializeCookies();
+                if (!cookieStr.isEmpty()) conn.setRequestProperty("Cookie", cookieStr);
+
+                if (body != null && !body.isEmpty()) {
+                    conn.setDoOutput(true);
+                    OutputStream os = conn.getOutputStream();
+                    os.write(body.getBytes("UTF-8"));
+                    os.flush();
+                    os.close();
+                }
+
+                int code = conn.getResponseCode();
+                
+                Map<String, List<String>> headers = conn.getHeaderFields();
+                List<String> setCookies = headers.get("Set-Cookie");
+                if (setCookies == null) setCookies = headers.get("set-cookie");
+                if (setCookies != null) {
+                    for (String c : setCookies) mergeCookie(c);
+                }
+
+                InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
+                StringBuilder sb = new StringBuilder();
+                if (is != null) {
+                    BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"));
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line);
+                    br.close();
+                }
+                return "{\"status\":" + code + ",\"body\":" + JSONObject.quote(sb.toString()) + "}";
+            } catch (Exception e) {
+                return "{\"status\":0,\"body\":" + JSONObject.quote("{\"error\":\"" + e.getMessage() + "\"}") + "}";
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+
+        private void mergeCookie(String setCookie) {
+            if (setCookie == null) return;
+            String[] parts = setCookie.split(";");
+            String pair = parts[0].trim();
+            int eq = pair.indexOf('=');
+            if (eq <= 0) return;
+            String name = pair.substring(0, eq).trim();
+            String value = pair.substring(eq + 1).trim();
+            if (!name.isEmpty()) cookies.put(name, value);
+        }
+
+        private String serializeCookies() {
+            StringBuilder sb = new StringBuilder();
+            for (Map.Entry<String, String> e : cookies.entrySet()) {
+                if (sb.length() > 0) sb.append("; ");
+                sb.append(e.getKey()).append("=").append(e.getValue());
+            }
+            return sb.toString();
         }
     }
 }
