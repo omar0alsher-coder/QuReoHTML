@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -33,6 +34,8 @@ public class MainActivity extends Activity {
     private AdView bannerAd;
     private InterstitialAd interstitialAd;
     private RewardedAd rewardedAd;
+    private ValueCallback<Uri[]> mFilePathCallback;
+    private final static int FILE_CHOOSER_RESULT_CODE = 1;
     
     private final Map<String, String> cookies = new LinkedHashMap<>();
     private final String BANNER_ID = "ca-app-pub-4776915813805093/2834244871";
@@ -47,6 +50,7 @@ public class MainActivity extends Activity {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
 
+        // إعلان البانر
         try {
             bannerAd = new AdView(this);
             bannerAd.setAdUnitId(BANNER_ID);
@@ -70,14 +74,30 @@ public class MainActivity extends Activity {
 
             webView.addJavascriptInterface(new WebBridge(), "AndroidBridge");
             webView.setWebViewClient(new WebViewClient());
-            webView.setWebChromeClient(new WebChromeClient());
+            
+            // تفعيل اختيار الصور
+            webView.setWebChromeClient(new WebChromeClient() {
+                @Override
+                public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+                    if (mFilePathCallback != null) mFilePathCallback.onReceiveValue(null);
+                    mFilePathCallback = filePathCallback;
+                    Intent intent = fileChooserParams.createIntent();
+                    try {
+                        startActivityForResult(intent, FILE_CHOOSER_RESULT_CODE);
+                    } catch (Exception e) {
+                        mFilePathCallback = null;
+                        return false;
+                    }
+                    return true;
+                }
+            });
+            
             webView.loadUrl("file:///android_asset/index.html");
         } catch (Exception e) {}
 
+        // تحميل الإعلانات
         try {
-            MobileAds.initialize(this, status -> {
-                loadAds();
-            });
+            MobileAds.initialize(this, status -> loadAds());
         } catch (Exception e) {}
     }
 
@@ -85,13 +105,29 @@ public class MainActivity extends Activity {
         try {
             InterstitialAd.load(this, INTERSTITIAL_ID, new AdRequest.Builder().build(), new InterstitialAdLoadCallback() {
                 @Override public void onAdLoaded(InterstitialAd ad) { interstitialAd = ad; }
-                @Override public void onAdFailedToLoad(LoadAdError error) {}
+                @Override public void onAdFailedToLoad(LoadAdError error) { }
             });
             RewardedAd.load(this, REWARDED_ID, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
                 @Override public void onAdLoaded(RewardedAd ad) { rewardedAd = ad; }
-                @Override public void onAdFailedToLoad(LoadAdError error) {}
+                @Override public void onAdFailedToLoad(LoadAdError error) { }
             });
         } catch (Exception e) {}
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == FILE_CHOOSER_RESULT_CODE) {
+            if (mFilePathCallback == null) return;
+            Uri[] results = null;
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                String dataString = data.getDataString();
+                if (dataString != null) results = new Uri[]{ Uri.parse(dataString) };
+            }
+            mFilePathCallback.onReceiveValue(results);
+            mFilePathCallback = null;
+        } else {
+            super.onActivityResult(requestCode, resultCode, data);
+        }
     }
 
     public class WebBridge {
@@ -101,10 +137,7 @@ public class MainActivity extends Activity {
                 try {
                     if (interstitialAd != null) {
                         interstitialAd.show(MainActivity.this);
-                        InterstitialAd.load(MainActivity.this, INTERSTITIAL_ID, new AdRequest.Builder().build(), new InterstitialAdLoadCallback() {
-                            @Override public void onAdLoaded(InterstitialAd ad) { interstitialAd = ad; }
-                            @Override public void onAdFailedToLoad(LoadAdError error) {}
-                        });
+                        loadAds(); // إعادة تحميل إعلان جديد
                     }
                 } catch (Exception e) {}
             });
@@ -115,13 +148,8 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try {
                     if (rewardedAd != null) {
-                        rewardedAd.show(MainActivity.this, rewardItem -> {
-                            webView.evaluateJavascript("onRewardEarned()", null);
-                        });
-                        RewardedAd.load(MainActivity.this, REWARDED_ID, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
-                            @Override public void onAdLoaded(RewardedAd ad) { rewardedAd = ad; }
-                            @Override public void onAdFailedToLoad(LoadAdError error) {}
-                        });
+                        rewardedAd.show(MainActivity.this, rewardItem -> webView.evaluateJavascript("onRewardEarned()", null));
+                        loadAds();
                     } else {
                         webView.evaluateJavascript("onRewardEarned()", null);
                     }
@@ -130,9 +158,14 @@ public class MainActivity extends Activity {
         }
         
         @JavascriptInterface
-        public void clearCookies() {
-            cookies.clear();
+        public void restartApp() {
+            runOnUiThread(() -> {
+                recreate();
+            });
         }
+
+        @JavascriptInterface
+        public void clearCookies() { cookies.clear(); }
 
         @JavascriptInterface
         public String request(String method, String urlStr, String body) {
@@ -142,9 +175,7 @@ public class MainActivity extends Activity {
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod(method);
                 conn.setInstanceFollowRedirects(false);
-                conn.setConnectTimeout(15000);
-                conn.setReadTimeout(15000);
-
+                conn.setConnectTimeout(15000); conn.setReadTimeout(15000);
                 conn.setRequestProperty("Content-Type", "application/json");
                 conn.setRequestProperty("Accept", "application/json, text/plain, */*");
                 conn.setRequestProperty("Origin", "https://" + url.getHost());
@@ -156,54 +187,37 @@ public class MainActivity extends Activity {
 
                 if (body != null && !body.isEmpty()) {
                     conn.setDoOutput(true);
-                    OutputStream os = conn.getOutputStream();
-                    os.write(body.getBytes("UTF-8"));
-                    os.flush();
-                    os.close();
+                    OutputStream os = conn.getOutputStream(); os.write(body.getBytes("UTF-8")); os.flush(); os.close();
                 }
 
                 int code = conn.getResponseCode();
-                
                 Map<String, List<String>> headers = conn.getHeaderFields();
                 List<String> setCookies = headers.get("Set-Cookie");
                 if (setCookies == null) setCookies = headers.get("set-cookie");
-                if (setCookies != null) {
-                    for (String c : setCookies) mergeCookie(c);
-                }
+                if (setCookies != null) for (String c : setCookies) mergeCookie(c);
 
                 InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
                 StringBuilder sb = new StringBuilder();
                 if (is != null) {
                     BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"));
-                    String line;
-                    while ((line = br.readLine()) != null) sb.append(line);
+                    String line; while ((line = br.readLine()) != null) sb.append(line);
                     br.close();
                 }
                 return "{\"status\":" + code + ",\"body\":" + JSONObject.quote(sb.toString()) + "}";
             } catch (Exception e) {
                 return "{\"status\":0,\"body\":" + JSONObject.quote("{\"error\":\"" + e.getMessage() + "\"}") + "}";
-            } finally {
-                if (conn != null) conn.disconnect();
-            }
+            } finally { if (conn != null) conn.disconnect(); }
         }
 
         private void mergeCookie(String setCookie) {
-            if (setCookie == null) return;
-            String[] parts = setCookie.split(";");
-            String pair = parts[0].trim();
-            int eq = pair.indexOf('=');
-            if (eq <= 0) return;
-            String name = pair.substring(0, eq).trim();
-            String value = pair.substring(eq + 1).trim();
+            if (setCookie == null) return; String[] parts = setCookie.split(";"); String pair = parts[0].trim();
+            int eq = pair.indexOf('='); if (eq <= 0) return; String name = pair.substring(0, eq).trim(); String value = pair.substring(eq + 1).trim();
             if (!name.isEmpty()) cookies.put(name, value);
         }
 
         private String serializeCookies() {
             StringBuilder sb = new StringBuilder();
-            for (Map.Entry<String, String> e : cookies.entrySet()) {
-                if (sb.length() > 0) sb.append("; ");
-                sb.append(e.getKey()).append("=").append(e.getValue());
-            }
+            for (Map.Entry<String, String> e : cookies.entrySet()) { if (sb.length() > 0) sb.append("; "); sb.append(e.getKey()).append("=").append(e.getValue()); }
             return sb.toString();
         }
     }
