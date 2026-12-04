@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -13,6 +15,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.LinearLayout;
+import android.widget.Toast;
 import com.google.android.gms.ads.*;
 import com.google.android.gms.ads.interstitial.InterstitialAd;
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
@@ -50,7 +53,6 @@ public class MainActivity extends Activity {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
 
-        // إعلان البانر
         try {
             bannerAd = new AdView(this);
             bannerAd.setAdUnitId(BANNER_ID);
@@ -75,7 +77,6 @@ public class MainActivity extends Activity {
             webView.addJavascriptInterface(new WebBridge(), "AndroidBridge");
             webView.setWebViewClient(new WebViewClient());
             
-            // تفعيل اختيار الصور
             webView.setWebChromeClient(new WebChromeClient() {
                 @Override
                 public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
@@ -95,7 +96,6 @@ public class MainActivity extends Activity {
             webView.loadUrl("file:///android_asset/index.html");
         } catch (Exception e) {}
 
-        // تحميل الإعلانات
         try {
             MobileAds.initialize(this, status -> loadAds());
         } catch (Exception e) {}
@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
                 try {
                     if (interstitialAd != null) {
                         interstitialAd.show(MainActivity.this);
-                        loadAds(); // إعادة تحميل إعلان جديد
+                        loadAds();
                     }
                 } catch (Exception e) {}
             });
@@ -159,9 +159,7 @@ public class MainActivity extends Activity {
         
         @JavascriptInterface
         public void restartApp() {
-            runOnUiThread(() -> {
-                recreate();
-            });
+            runOnUiThread(() -> recreate());
         }
 
         @JavascriptInterface
