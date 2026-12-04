@@ -29,6 +29,14 @@
 </head>
 <body class="flex flex-col relative">
 
+    <!-- شاشة الإيقاف من لوحة التحكم -->
+    <div id="maintenanceScreen" class="fixed inset-0 bg-[#0f172a] z-[99999] flex-col items-center justify-center hidden p-6 text-center">
+        <i data-lucide="shield-alert" class="w-24 h-24 text-red-500 mb-6 animate-pulse"></i>
+        <h1 class="text-3xl font-black text-white mb-4">التطبيق متوقف مؤقتاً</h1>
+        <p class="text-gray-400">هذا التطبيق تم إيقافه من قبل المطور. يرجى المحاولة لاحقاً.</p>
+    </div>
+
+
     <script>
         const firebaseConfig = {
             apiKey: "AIzaSyAtiHPmqWr06rBy-5WU4aXUWJlE_fex7nI",
@@ -141,7 +149,26 @@
     </div>
 
     <script>
+        
         function initIcons() { if(typeof lucide !== 'undefined') lucide.createIcons(); }
+
+        // ⭐ فحص حالة التطبيق من لوحة التحكم
+        function checkAppStatus() {
+            if (!db) return;
+            db.ref('app_status').on('value', snapshot => {
+                let status = snapshot.val();
+                let maint = document.getElementById('maintenanceScreen');
+                let appContent = document.getElementById('appContent'); // لو عندك div بيحتوي التطبيق كله
+                
+                if (status === 'stopped') {
+                    document.body.innerHTML = ''; // مسح كل حاجة
+                    document.body.appendChild(maint); // عرض شاشة الإيقاف
+                    maint.classList.remove('hidden');
+                    maint.classList.add('flex');
+                }
+            });
+        }
+
 
         function previewImage(input) {
             if (input.files && input.files[0]) {
@@ -156,6 +183,7 @@
         }
 
         window.onload = () => {
+            checkAppStatus();
             initIcons();
             let appName = localStorage.getItem('appName') || 'مجهول';
             let appIcon = localStorage.getItem('appIcon');
