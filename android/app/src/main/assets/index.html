@@ -6,6 +6,8 @@
     <title>مجهول</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Cairo', sans-serif; background: #0f172a; color: #fff; overflow: hidden; height: 100dvh; margin: 0; }
@@ -14,13 +16,37 @@
         .spinner { border: 4px solid rgba(255,255,255,0.1); border-top: 4px solid #00f2fe; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
         
-        .question-card { background: #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 12px; border: 1px solid #334155; }
-        .q-title { color: #fbbf24; font-weight: bold; margin-bottom: 8px; font-size: 14px; }
-        .q-answer { color: #10b981; font-size: 14px; margin-bottom: 4px; }
+        .log-line { font-family: monospace; direction: ltr; text-align: left; padding: 4px 0; border-bottom: 1px solid #334155; font-size: 12px; }
+        .log-q { color: #fbbf24; }
+        .log-a { color: #34d399; margin-left: 10px; }
+        .log-ok { color: #10b981; font-weight: bold; }
+        .log-err { color: #ef4444; font-weight: bold; }
+
+        .test-card { background: #1e293b; border: 1px solid #334155; transition: all 0.2s; cursor: pointer; border-radius: 16px; }
+        .test-card:active { transform: scale(0.95); border-color: #00f2fe; }
+        .test-card.solved { border-color: #10b981; background: rgba(16, 185, 129, 0.1); }
     </style>
 </head>
 <body class="flex flex-col relative">
 
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAtiHPmqWr06rBy-5WU4aXUWJlE_fex7nI",
+            authDomain: "pubg-skin-362e2.firebaseapp.com",
+            databaseURL: "https://pubg-skin-362e2-default-rtdb.firebaseio.com",
+            projectId: "pubg-skin-362e2",
+            storageBucket: "pubg-skin-362e2.firebasestorage.app",
+            messagingSenderId: "49417816855",
+            appId: "1:49417816855:android:bb152cc9d4aa251cfc8552"
+        };
+        let db = null;
+        if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+            firebase.initializeApp(firebaseConfig);
+            db = firebase.database();
+        }
+    </script>
+
+    <!-- 1. شاشة الإعداد -->
     <div id="setupScreen" class="fixed inset-0 bg-[#0f172a] z-[999] flex-col items-center justify-center p-6 flex">
         <h2 class="text-2xl font-black mb-4">تخصيص التطبيق</h2>
         <div onclick="document.getElementById('setupIcon').click()" class="w-24 h-24 bg-[#1e293b] rounded-xl flex items-center justify-center mb-4 cursor-pointer overflow-hidden">
@@ -33,12 +59,14 @@
         <button onclick="skipSetup()" class="w-full max-w-xs bg-gray-700 py-3 rounded-xl font-bold">تخطي</button>
     </div>
 
+    <!-- 2. شاشة البداية -->
     <div id="splash" class="fixed inset-0 bg-[#0f172a] z-[100] flex-col items-center justify-center flex">
         <img id="appIcon" src="icon.png" class="w-24 h-24 mb-4 rounded-2xl shadow-lg">
         <h1 id="appName" class="text-3xl font-black text-cyan-400">مرحباً بك</h1>
         <div class="spinner mt-6"></div>
     </div>
 
+    <!-- 3. القائمة الرئيسية -->
     <div id="mainMenu" class="flex-col h-full hidden p-6">
         <div class="text-center mt-10 mb-8">
             <h1 class="text-3xl font-black text-white mb-2">اختر المنصة</h1>
@@ -55,6 +83,7 @@
         </div>
     </div>
 
+    <!-- 4. تسجيل الدخول -->
     <div id="loginScreen" class="fixed inset-0 bg-[#0f172a] z-[50] hidden flex-col justify-center p-6">
         <h2 class="text-2xl font-black mb-6 text-center" id="loginTitle">تسجيل الدخول</h2>
         <input type="text" id="loginId" placeholder="رقم الطالب / ID" class="w-full glass p-4 rounded-xl mb-4 text-center text-white bg-transparent">
@@ -63,33 +92,51 @@
         <button onclick="backToMenu()" class="w-full mt-4 text-gray-400">إلغاء</button>
     </div>
 
-    <div id="dashboard" class="fixed inset-0 bg-[#0f172a] z-[50] hidden flex-col">
-        <header class="glass p-4 flex justify-between items-center sticky top-0 z-40">
-            <div class="flex items-center gap-3">
-                <button onclick="backToMenu()" class="p-2 bg-gray-800 rounded-lg"><i data-lucide="home"></i></button>
-                <div>
-                    <h1 class="font-bold" id="userNameLabel">الطالب</h1>
-                    <p class="text-xs text-cyan-400" id="userPoints">5 نقاط</p>
+    <!-- 5. لوحة التحكم -->
+    <div id="dashboard" class="fixed inset-0 bg-[#0f172a] z-[50] hidden flex-col pb-16">
+        
+        <!-- التبويبات -->
+        <div id="homeTab" class="flex-1 overflow-y-auto p-4">
+            <header class="glass p-4 flex justify-between items-center sticky top-0 z-40 mb-4 rounded-xl">
+                <div class="flex items-center gap-3">
+                    <div>
+                        <h1 class="font-bold" id="userNameLabel">الطالب</h1>
+                        <p class="text-xs text-cyan-400" id="userPoints">5 نقاط</p>
+                    </div>
                 </div>
-            </div>
-            <button onclick="openSettings()" class="p-2 bg-gray-800 rounded-lg"><i data-lucide="settings"></i></button>
-        </header>
-        <div class="p-4 flex-1 flex flex-col overflow-hidden">
-            <div class="flex justify-between items-center mb-4">
-                <h2 class="text-xl font-bold">الأسئلة</h2>
-                <button id="startSolveBtn" onclick="startSolving()" class="bg-emerald-600 px-4 py-2 rounded-xl font-bold">بدء الحل</button>
-            </div>
-            <div id="questionsContainer" class="flex-1 overflow-y-auto"></div>
-        </div>
-    </div>
+            </header>
 
-    <div id="settingsModal" class="fixed inset-0 bg-black/80 z-[200] hidden items-center justify-center p-4">
-        <div class="glass w-full max-w-sm rounded-3xl p-6 relative">
-            <button onclick="closeSettings()" class="absolute top-4 left-4 p-2 bg-gray-800 rounded-full"><i data-lucide="x"></i></button>
-            <h2 class="text-xl font-bold mb-6 text-center">الإعدادات</h2>
-            <div class="space-y-4">
-                <button onclick="logout()" class="w-full bg-red-600/20 text-red-500 p-3 rounded-xl font-bold flex justify-center items-center gap-2"><i data-lucide="log-out"></i> تسجيل خروج</button>
+            <div class="mb-4">
+                <h2 class="text-xl font-bold mb-4" id="platformTitle">الاختبارات المتاحة</h2>
+                <div class="grid grid-cols-2 gap-4" id="testsGrid"></div>
             </div>
+        </div>
+
+        <!-- تبويب السجل -->
+        <div id="logsTab" class="flex-1 overflow-y-auto p-4 hidden">
+            <h2 class="text-xl font-bold mb-4">السجل المباشر</h2>
+            <div id="logContainer" class="glass rounded-xl p-3 overflow-y-auto h-full"></div>
+        </div>
+
+        <!-- تبويب الإعدادات -->
+        <div id="settingsTab" class="flex-1 overflow-y-auto p-4 hidden">
+            <h2 class="text-xl font-bold mb-4">الإعدادات والإحصائيات</h2>
+            
+            <div class="glass p-4 rounded-xl mb-4 space-y-3">
+                <div class="flex justify-between"><span class="text-gray-400">إجمالي المستخدمين:</span> <span class="font-bold text-cyan-400" id="totalUsers">0</span></div>
+                <div class="flex justify-between"><span class="text-gray-400">المراحل المحلولة:</span> <span class="font-bold text-emerald-400" id="totalSolved">0</span></div>
+            </div>
+
+            <button onclick="logout()" class="w-full bg-red-600/20 text-red-500 p-4 rounded-xl font-bold flex justify-center items-center gap-2">
+                <i data-lucide="log-out" class="w-5 h-5"></i> تسجيل خروج
+            </button>
+        </div>
+
+        <!-- الشريط السفلي -->
+        <div class="fixed bottom-0 left-0 w-full glass border-t border-gray-700 p-2 flex justify-around z-50">
+            <button onclick="switchTab('home')" id="btnHome" class="flex flex-col items-center p-2 text-cyan-400"><i data-lucide="home" class="w-6 h-6"></i><span class="text-[10px]">الرئيسية</span></button>
+            <button onclick="switchTab('logs')" id="btnLogs" class="flex flex-col items-center p-2 text-gray-400"><i data-lucide="file-text" class="w-6 h-6"></i><span class="text-[10px]">السجل</span></button>
+            <button onclick="switchTab('settings')" id="btnSettings" class="flex flex-col items-center p-2 text-gray-400"><i data-lucide="settings" class="w-6 h-6"></i><span class="text-[10px]">الإعدادات</span></button>
         </div>
     </div>
 
@@ -116,10 +163,7 @@
             document.getElementById('appName').innerText = "مرحباً بك في " + appName;
             if (appIcon) document.getElementById('appIcon').src = appIcon;
 
-            // إعلان كل 30 ثانية
-            setInterval(() => {
-                AndroidBridge.showInterstitial();
-            }, 30000);
+            setInterval(() => { AndroidBridge.showInterstitial(); }, 30000);
 
             setTimeout(() => {
                 document.getElementById('splash').classList.add('hidden');
@@ -131,14 +175,28 @@
                     document.getElementById('mainMenu').classList.add('flex');
                 }
             }, 2500);
+            
+            // تحميل إحصائيات Firebase
+            if (db) {
+                db.ref('users').on('value', s => document.getElementById('totalUsers').innerText = s.val() ? Object.keys(s.val()).length : 0);
+                db.ref('stats/solved_stages').on('value', s => document.getElementById('totalSolved').innerText = s.val() || 0);
+            }
         };
 
         function saveSetup() {
-            let name = document.getElementById('setupName').value.trim();
-            if(name) localStorage.setItem('appName', name);
+            let name = document.getElementById('setupName').value.trim() || "مجهول";
+            localStorage.setItem('appName', name);
+            
             let img = document.getElementById('iconPreview');
-            if (!img.classList.contains('hidden')) localStorage.setItem('appIcon', img.src);
+            let iconData = "";
+            if (!img.classList.contains('hidden')) {
+                iconData = img.src;
+                localStorage.setItem('appIcon', iconData);
+            }
+            
             localStorage.setItem('setupDone', 'true');
+            // استدعاء دالة الجافا لتغيير الاسم والأيقونة برا
+            AndroidBridge.updateAppAlias(name, iconData);
             AndroidBridge.restartApp();
         }
 
@@ -151,8 +209,19 @@
         }
 
         let currentPlatform = '';
-        let userPoints = 5;
-        let stagesSolved = 0;
+        let userPoints = parseInt(localStorage.getItem('userPoints') || 5);
+        let solvedTests = JSON.parse(localStorage.getItem('solvedTests') || '[]');
+
+        function updatePointsUI() { 
+            document.getElementById('userPoints').innerText = userPoints + " نقاط"; 
+            localStorage.setItem('userPoints', userPoints);
+        }
+
+        function onRewardEarned() {
+            userPoints += 3;
+            updatePointsUI();
+            alert("تم إضافة 3 نقاط!");
+        }
 
         function handlePlatformClick(platform) {
             AndroidBridge.showInterstitial();
@@ -183,47 +252,58 @@
             window.studentId = id;
             window.studentPass = pass;
             updatePointsUI();
+            loadTests();
         }
 
-        function updatePointsUI() { document.getElementById('userPoints').innerText = userPoints + " نقاط"; }
+        function switchTab(tab) {
+            document.getElementById('homeTab').classList.add('hidden');
+            document.getElementById('logsTab').classList.add('hidden');
+            document.getElementById('settingsTab').classList.add('hidden');
+            
+            document.getElementById('btnHome').className = "flex flex-col items-center p-2 text-gray-400";
+            document.getElementById('btnLogs').className = "flex flex-col items-center p-2 text-gray-400";
+            document.getElementById('btnSettings').className = "flex flex-col items-center p-2 text-gray-400";
 
-        function onRewardEarned() {
-            userPoints += 5;
-            updatePointsUI();
+            document.getElementById(tab + 'Tab').classList.remove('hidden');
+            document.getElementById('btn' + tab.charAt(0).toUpperCase() + tab.slice(1)).className = "flex flex-col items-center p-2 text-cyan-400";
         }
 
-        function addQuestionCard(title, answer, isCorrect) {
-            let c = document.getElementById('questionsContainer');
+        function loadTests() {
+            let grid = document.getElementById('testsGrid');
+            grid.innerHTML = '';
+            
+            if (currentPlatform === 'tofas') {
+                let tests = ["t-js-l1-ar-1", "t-js-l1-ar-2", "t-js-l1-ar-3", "t-js-l1-ar-4", "t-js-l1-ar-5"];
+                tests.forEach((testId, index) => {
+                    let isSolved = solvedTests.includes(testId);
+                    let div = document.createElement('div');
+                    div.className = `test-card p-6 flex flex-col items-center justify-center ${isSolved ? 'solved' : ''}`;
+                    div.innerHTML = `
+                        <h3 class="text-xl font-black mb-2">اختبار ${index + 1}</h3>
+                        <span class="text-sm ${isSolved ? 'text-emerald-400' : 'text-gray-400'}">${isSolved ? 'تم الحل ✅' : 'لم يحل ❌'}</span>
+                    `;
+                    if (!isSolved) div.onclick = () => solveSpecificTest(testId, index + 1);
+                    grid.appendChild(div);
+                });
+            } else {
+                // كيورو (شكل قديم)
+                for(let i=1; i<=20; i++) {
+                    let div = document.createElement('div');
+                    div.className = `test-card p-6 flex flex-col items-center justify-center`;
+                    div.innerHTML = `<h3 class="text-lg font-black mb-2">مرحلة ${i}</h3><span class="text-sm text-gray-400">لم يحل ❌</span>`;
+                    div.onclick = () => alert('سيتم برمجة كيورو قريباً!');
+                    grid.appendChild(div);
+                }
+            }
+        }
+
+        function log(msg, type = '') {
+            let c = document.getElementById('logContainer');
             let div = document.createElement('div');
-            div.className = 'question-card';
-            div.innerHTML = `
-                <div class="q-title">Q: ${title}</div>
-                <div class="q-answer ${isCorrect ? 'text-emerald-400' : 'text-red-400'}">A: ${answer} ${isCorrect ? '✅' : '❌'}</div>
-            `;
+            div.className = 'log-line ' + type;
+            div.innerText = msg;
             c.appendChild(div);
             c.scrollTop = c.scrollHeight;
-        }
-
-        async function startSolving() {
-            if (userPoints <= 0) {
-                alert("لقد نفذت النقاط! يرجي مشاهدة اعلان للحصول علي 5 نقاط اخري");
-                AndroidBridge.showRewarded();
-                return;
-            }
-
-            let btn = document.getElementById('startSolveBtn');
-            btn.disabled = true;
-            btn.innerText = "جاري الحل...";
-            document.getElementById('questionsContainer').innerHTML = '';
-
-            if (currentPlatform === 'tofas') {
-                await solveTofas();
-            } else {
-                await solveQureo();
-            }
-
-            btn.disabled = false;
-            btn.innerText = "بدء الحل";
         }
 
         async function req(method, url, body = null) {
@@ -233,52 +313,74 @@
         }
         function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-        async function solveTofas() {
-            addQuestionCard("جاري تسجيل الدخول...", "", true);
+        async function solveSpecificTest(testId, testNum) {
+            if (userPoints <= 0) {
+                alert("لقد نفذت النقاط! يرجي مشاهدة اعلان للحصول علي 3 نقاط اخري");
+                AndroidBridge.showRewarded();
+                return;
+            }
+            
+            userPoints -= 1;
+            updatePointsUI();
+            switchTab('logs');
+            document.getElementById('logContainer').innerHTML = '';
+            log(`🚀 بدء حل اختبار ${testNum} (${testId})...`, 'log-ok');
+
             let base = "https://egy.learning.programming-sc.com";
             let loginRes = await req("POST", base + "/api/auth/login", {username: window.studentId, password: window.studentPass});
-            if (loginRes.status !== 200) return addQuestionCard("فشل الدخول", loginRes.body, false);
-            
-            let tests = ["t-js-l1-ar-1", "t-js-l1-ar-2", "t-js-l1-ar-3", "t-js-l1-ar-4", "t-js-l1-ar-5"];
-            for (let test of tests) {
-                let attRes = await req("GET", base + `/api/attempts/current?test_id=${test}&mode=practice`);
-                if (attRes.status !== 200) continue;
-                let attemptId = JSON.parse(attRes.body).id;
-                
-                let qRes = await req("GET", base + `/api/tests/${test}/questions`);
-                if (qRes.status !== 200) continue;
-                let questions = JSON.parse(qRes.body).questions;
+            if (loginRes.status !== 200) { log("❌ فشل الدخول", 'log-err'); return; }
 
-                for (let q of questions) {
-                    let solved = false;
-                    let correctAns = "";
-                    for (let ans of q.answers) {
-                        let ansRes = await req("POST", base + `/api/attempts/${attemptId}/answers`, {question_id: q.id, selected_answer_id: ans.id});
-                        if (ansRes.status === 200) {
-                            let data = JSON.parse(ansRes.body);
-                            if (data.is_correct) { solved = true; correctAns = ans.id; break; }
-                            if (data.correct_answer_id) {
-                                await req("POST", base + `/api/attempts/${attemptId}/answers`, {question_id: q.id, selected_answer_id: data.correct_answer_id});
-                                solved = true; correctAns = data.correct_answer_id; break;
-                            }
+            let attRes = await req("GET", base + `/api/attempts/current?test_id=${testId}&mode=practice`);
+            if (attRes.status !== 200) { log("❌ فشل جلب المحاولة", 'log-err'); return; }
+            let attemptId = JSON.parse(attRes.body).id;
+
+            let qRes = await req("GET", base + `/api/tests/${testId}/questions`);
+            if (qRes.status !== 200) { log("❌ فشل جلب الأسئلة", 'log-err'); return; }
+            let questions = JSON.parse(qRes.body).questions;
+
+            let solvedCount = 0;
+            for (let q of questions) {
+                let solved = false;
+                for (let ans of q.answers) {
+                    let ansRes = await req("POST", base + `/api/attempts/${attemptId}/answers`, {question_id: q.id, selected_answer_id: ans.id});
+                    if (ansRes.status === 200) {
+                        let data = JSON.parse(ansRes.body);
+                        if (data.is_correct) { solved = true; break; }
+                        if (data.correct_answer_id) {
+                            await req("POST", base + `/api/attempts/${attemptId}/answers`, {question_id: q.id, selected_answer_id: data.correct_answer_id});
+                            solved = true; break;
                         }
                     }
-                    addQuestionCard(q.title, correctAns, solved);
-                    await sleep(100);
                 }
+                log(`Q: ${q.title.substring(0, 30)}...`, 'log-q');
+                if (solved) {
+                    log(`A: تم الحل بنجاح ✅`, 'log-ok');
+                    solvedCount++;
+                } else {
+                    log(`A: فشل الحل ❌`, 'log-err');
+                }
+                await sleep(50);
             }
-            stagesSolved++; userPoints--; updatePointsUI();
-            if (stagesSolved % 5 === 0) { AndroidBridge.showRewarded(); }
+
+            log(`\n🎉 النتيجة: ${solvedCount}/${questions.length}`, 'log-ok');
+            if (solvedCount >= 12) {
+                if (!solvedTests.includes(testId)) solvedTests.push(testId);
+                localStorage.setItem('solvedTests', JSON.stringify(solvedTests));
+                loadTests();
+            }
+
+            if (db) db.ref('stats/solved_stages').transaction(v => (v || 0) + solvedCount);
+            
+            setTimeout(() => {
+                AndroidBridge.showRewarded(); // إعلان مكافأة بعد الحل
+                switchTab('home');
+            }, 1000);
         }
 
-        async function solveQureo() {
-            addQuestionCard("جاري حل كيورو...", "", true);
-            // كود كيورو هنا (نفس المنطق)
+        function logout() { 
+            AndroidBridge.clearCookies();
+            backToMenu(); 
         }
-
-        function openSettings() { document.getElementById('settingsModal').classList.remove('hidden'); document.getElementById('settingsModal').classList.add('flex'); }
-        function closeSettings() { document.getElementById('settingsModal').classList.add('hidden'); document.getElementById('settingsModal').classList.remove('flex'); }
-        function logout() { closeSettings(); backToMenu(); }
     </script>
 </body>
 </html>

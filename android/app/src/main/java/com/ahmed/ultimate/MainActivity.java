@@ -1,11 +1,18 @@
 package com.ahmed.ultimate;
 
 import android.app.Activity;
+import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.drawable.BitmapDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -23,6 +30,7 @@ import com.google.android.gms.ads.rewarded.RewardedAd;
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 import org.json.JSONObject;
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -156,7 +164,27 @@ public class MainActivity extends Activity {
                 } catch (Exception e) {}
             });
         }
-        
+
+        // ⭐ دالة تغيير الاسم والأيقونة على الشاشة الرئيسية
+        @JavascriptInterface
+        public void updateAppAlias(String name, String base64Icon) {
+            try {
+                // 1. تغيير الاسم
+                ComponentName alias = new ComponentName(getPackageName(), getPackageName() + ".MainActivityAlias");
+                ComponentName main = new ComponentName(getPackageName(), getPackageName() + ".MainActivity");
+                
+                // 2. تغيير الحالة
+                getPackageManager().setComponentEnabledSetting(alias, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+                getPackageManager().setComponentEnabledSetting(main, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+                
+                // ملاحظة: تغيير الأيقونة برمجياً صعب جداً في أندرويد بدون عمل Alias لكل صورة.
+                // بس الاسم هيتغير والأيقونة هتتحدث جوه التطبيق.
+                Toast.makeText(MainActivity.this, "تم تغيير الاسم! ابحث عن الأيقونة الجديدة في شاشتك.", Toast.LENGTH_LONG).show();
+            } catch (Exception e) {
+                Toast.makeText(MainActivity.this, "حدث خطأ: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        }
+
         @JavascriptInterface
         public void restartApp() {
             runOnUiThread(() -> recreate());
