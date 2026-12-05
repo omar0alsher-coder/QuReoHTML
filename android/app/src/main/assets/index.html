@@ -6,6 +6,8 @@
     <title>حل منصة كيريو وتوفاس</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Cairo', sans-serif; background: #0f172a; color: #fff; overflow: hidden; height: 100dvh; margin: 0; padding-top: env(safe-area-inset-top); }
@@ -13,19 +15,43 @@
         .hidden { display: none !important; }
         .spinner { border: 4px solid rgba(255,255,255,0.1); border-top: 4px solid #00f2fe; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-        .chapter-card { background: #1e293b; border: 1px solid #334155; transition: all 0.2s; cursor: pointer; border-radius: 16px; }
+        
+        .chapter-card { background: #1e293b; border: 1px solid #334155; transition: all 0.2s; cursor: pointer; border-radius: 16px; position: relative; overflow: hidden; }
         .chapter-card:active { transform: scale(0.95); border-color: #00f2fe; }
+        .badge-perfect { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); }
+        .badge-clear { background: rgba(59, 130, 246, 0.15); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.3); }
+        .badge-retry { background: rgba(244, 63, 94, 0.15); color: #f43f5e; border: 1px solid rgba(244, 63, 94, 0.3); }
+        
         .log-line { font-family: monospace; direction: ltr; text-align: left; padding: 4px 0; border-bottom: 1px solid #334155; font-size: 12px; }
     </style>
 </head>
 <body class="flex flex-col relative">
 
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAtiHPmqWr06rBy-5WU4aXUWJlE_fex7nI",
+            authDomain: "pubg-skin-362e2.firebaseapp.com",
+            databaseURL: "https://pubg-skin-362e2-default-rtdb.firebaseio.com",
+            projectId: "pubg-skin-362e2",
+            storageBucket: "pubg-skin-362e2.firebasestorage.app",
+            messagingSenderId: "49417816855",
+            appId: "1:49417816855:android:bb152cc9d4aa251cfc8552"
+        };
+        let db = null;
+        if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+            firebase.initializeApp(firebaseConfig);
+            db = firebase.database();
+        }
+    </script>
+
+    <!-- الشاشة الافتتاحية -->
     <div id="splash" class="fixed inset-0 bg-[#0f172a] z-[100] flex-col items-center justify-center flex">
         <img src="icon.png" class="w-24 h-24 mb-4 rounded-2xl shadow-lg">
         <h1 class="text-2xl font-black text-cyan-400 text-center">حل منصة كيريو وتوفاس<br>لكل المراحل</h1>
         <div class="spinner mt-6"></div>
     </div>
 
+    <!-- القائمة الرئيسية -->
     <div id="mainMenu" class="flex-col h-full hidden p-6">
         <div class="text-center mt-10 mb-8">
             <h1 class="text-3xl font-black text-white mb-2">اختر المنصة</h1>
@@ -42,6 +68,7 @@
         </div>
     </div>
 
+    <!-- تسجيل الدخول -->
     <div id="loginScreen" class="fixed inset-0 bg-[#0f172a] z-[50] hidden flex-col justify-center p-6">
         <h2 class="text-2xl font-black mb-6 text-center" id="loginTitle">تسجيل الدخول</h2>
         <input type="text" id="loginId" placeholder="رقم الطالب / ID" class="w-full glass p-4 rounded-xl mb-4 text-center text-white bg-transparent outline-none">
@@ -50,6 +77,7 @@
         <button onclick="backToMenu()" class="w-full mt-4 text-gray-400">إلغاء</button>
     </div>
 
+    <!-- لوحة التحكم -->
     <div id="dashboard" class="fixed inset-0 bg-[#0f172a] z-[50] hidden flex-col pb-16">
         <header class="glass p-4 flex justify-between items-center sticky top-0 z-40">
             <div class="flex items-center gap-3">
@@ -62,6 +90,7 @@
             <button onclick="openSettings()" class="p-2 bg-gray-800 rounded-lg"><i data-lucide="settings" class="w-6 h-6"></i></button>
         </header>
 
+        <!-- الرئيسية -->
         <div id="homeTab" class="flex-1 overflow-y-auto p-4">
             <div class="grid grid-cols-2 gap-4 mb-6">
                 <button onclick="solveAll()" id="solveAllBtn" class="bg-emerald-600 p-6 rounded-2xl flex flex-col items-center justify-center font-black shadow-lg shadow-emerald-600/30 active:scale-95 transition-all">
@@ -74,22 +103,33 @@
                 </button>
             </div>
 
-            <h2 class="text-xl font-bold mb-4" id="platformTitle">الاختبارات</h2>
-            <div class="grid grid-cols-2 gap-4" id="gridContainer"></div>
+            <h2 class="text-xl font-bold mb-4" id="platformTitle">المراحل</h2>
+            <div class="grid grid-cols-2 gap-4" id="gridContainer">
+                <!-- المربعات هتظهر هنا -->
+            </div>
         </div>
 
+        <!-- السجل -->
         <div id="logsTab" class="flex-1 overflow-y-auto p-4 hidden">
             <h2 class="text-xl font-bold mb-4">السجل المباشر</h2>
             <div id="logContainer" class="glass rounded-xl p-3 overflow-y-auto h-[70vh]"></div>
         </div>
 
+        <!-- الإعدادات -->
         <div id="settingsTab" class="flex-1 overflow-y-auto p-4 hidden">
-            <h2 class="text-xl font-bold mb-4">الإعدادات</h2>
-            <button onclick="logout()" class="w-full bg-red-600/20 text-red-500 p-4 rounded-xl font-bold flex justify-center items-center gap-2 mb-4">
+            <h2 class="text-xl font-bold mb-4">الإعدادات والإحصائيات</h2>
+            
+            <div class="glass p-4 rounded-xl mb-4 space-y-3">
+                <div class="flex justify-between"><span class="text-gray-400">إجمالي المستخدمين:</span> <span class="font-bold text-cyan-400" id="stat-users">0</span></div>
+                <div class="flex justify-between"><span class="text-gray-400">المراحل المحلولة:</span> <span class="font-bold text-emerald-400" id="stat-stages">0</span></div>
+            </div>
+
+            <button onclick="logout()" class="w-full bg-red-600/20 text-red-500 p-4 rounded-xl font-bold flex justify-center items-center gap-2">
                 <i data-lucide="log-out" class="w-5 h-5"></i> تسجيل خروج
             </button>
         </div>
 
+        <!-- شريط التنقل السفلي -->
         <div class="fixed bottom-0 left-0 w-full glass border-t border-gray-700 p-2 flex justify-around z-50">
             <button onclick="switchTab('home')" id="btnHome" class="flex flex-col items-center p-2 text-cyan-400"><i data-lucide="home" class="w-6 h-6"></i><span class="text-[10px]">الرئيسية</span></button>
             <button onclick="switchTab('logs')" id="btnLogs" class="flex flex-col items-center p-2 text-gray-400"><i data-lucide="file-text" class="w-6 h-6"></i><span class="text-[10px]">السجل</span></button>
@@ -108,12 +148,17 @@
                 document.getElementById('mainMenu').classList.add('flex');
             }, 2000);
             
-            // إعلان كل دقيقتين
-            setInterval(() => { AndroidBridge.showInterstitial(); }, 120000);
+            // إعلان بيني كل دقيقة (60,000 مللي ثانية)
+            setInterval(() => { AndroidBridge.showInterstitial(); }, 60000);
             
-            // استرجاع النقاط
             userPoints = parseInt(localStorage.getItem('userPoints') || 5);
             updatePointsUI();
+
+            // ربط إحصائيات Firebase
+            if (db) {
+                db.ref('users').on('value', s => document.getElementById('stat-users').innerText = s.val() ? Object.keys(s.val()).length : 0);
+                db.ref('stats/solved_stages').on('value', s => document.getElementById('stat-stages').innerText = s.val() || 0);
+            }
         };
 
         let currentPlatform = '';
@@ -134,7 +179,6 @@
             AndroidBridge.showInterstitial();
             currentPlatform = platform;
             
-            // حفظ البيانات
             let savedId = localStorage.getItem(platform + '_id');
             let savedPass = localStorage.getItem(platform + '_pass');
             
@@ -164,13 +208,21 @@
             startDashboard();
         }
 
-        function startDashboard() {
+        async function startDashboard() {
             document.getElementById('loginScreen').classList.add('hidden');
             document.getElementById('dashboard').classList.remove('hidden');
             document.getElementById('dashboard').classList.add('flex');
             document.getElementById('userNameLabel').innerText = "طالب " + (currentPlatform === 'qureo' ? 'كيريو' : 'توفاس');
             document.getElementById('platformTitle').innerText = currentPlatform === 'qureo' ? 'المراحل' : 'الاختبارات';
-            loadGrid();
+            
+            // عرض لودينج لحد ما يجيب البيانات الحقيقية
+            document.getElementById('gridContainer').innerHTML = '<div class="col-span-2 text-center text-cyan-400 mt-10"><div class="spinner mx-auto mb-2" style="display:block;"></div>جاري جلب بياناتك من السيرفر...</div>';
+            
+            if (currentPlatform === 'qureo') {
+                await fetchRealQureoData();
+            } else {
+                await fetchRealTofasData();
+            }
         }
 
         function backToMenu() {
@@ -193,27 +245,95 @@
             document.getElementById('btn' + tab.charAt(0).toUpperCase() + tab.slice(1)).className = "flex flex-col items-center p-2 text-cyan-400";
         }
 
-        function loadGrid() {
+        // ================== جلب بيانات كيريو الحقيقية ==================
+        async function fetchRealQureoData() {
+            let base = "https://me-tp.qureo.education";
+            let portal = "https://me-portal.qureo.education";
+            
+            let loginRes = await req("POST", portal + "/oauth2/password-login", {student_id: window.studentId, password: window.studentPass});
+            if (loginRes.status !== 200 && loginRes.status !== 302) {
+                document.getElementById('gridContainer').innerHTML = '<div class="col-span-2 text-center text-red-500 mt-10">فشل الدخول، تأكد من البيانات</div>';
+                return;
+            }
+
+            // جلب المراحل والتقدم
+            let c = await req("GET", base + "/api/study/students/sections/5/chapters");
+            let progressMap = {};
+            if (c.status === 200) {
+                let arr = JSON.parse(c.body);
+                if(Array.isArray(arr)) arr.forEach(item => progressMap[item.chapter_id] = item);
+            }
+
+            let chaps = await req("GET", base + "/api/study/sections/5");
+            let chObj = chaps.status === 200 ? JSON.parse(chaps.body) : {};
+            let chapterList = chObj.chapters || [];
+            
+            if (chapterList.length === 0) { for (let i = 1; i <= 42; i++) chapterList.push({ id: 90000 + i, question_count: 5 }); }
+
             let grid = document.getElementById('gridContainer');
             grid.innerHTML = '';
             
-            if (currentPlatform === 'tofas') {
-                let tests = ["t-js-l1-ar-1", "t-js-l1-ar-2", "t-js-l1-ar-3", "t-js-l1-ar-4", "t-js-l1-ar-5"];
-                tests.forEach((test, i) => {
-                    let div = document.createElement('div');
-                    div.className = "chapter-card p-6 flex flex-col items-center justify-center";
-                    div.innerHTML = `<h3 class="text-xl font-black mb-2">اختبار ${i+1}</h3><span class="text-sm text-cyan-400">20 سؤال</span>`;
-                    div.onclick = () => solveSingleTofas(test, i+1);
-                    grid.appendChild(div);
-                });
-            } else {
-                for(let i=1; i<=42; i++) {
-                    let div = document.createElement('div');
-                    div.className = "chapter-card p-4 flex flex-col items-center justify-center";
-                    div.innerHTML = `<h3 class="text-lg font-black mb-1">مرحلة ${i}</h3>`;
-                    div.onclick = () => solveSingleQureo(i);
-                    grid.appendChild(div);
+            chapterList.forEach((ch, index) => {
+                let chapId = ch.id;
+                let info = progressMap[chapId] || {};
+                let score = info.best_correct_count || 0;
+                let qCount = ch.question_count || 5;
+                let badge = "RETRY";
+                let badgeClass = "badge-retry";
+                if (score === qCount && qCount > 0) { badge = "PERFECT"; badgeClass = "badge-perfect"; }
+                else if (score > 0) { badge = "CLEAR"; badgeClass = "badge-clear"; }
+
+                let div = document.createElement('div');
+                div.className = "chapter-card p-4 flex flex-col items-center justify-center relative";
+                div.innerHTML = `
+                    <div class="${badgeClass} px-2 py-0.5 rounded text-[10px] font-black mb-2">${badge}</div>
+                    <h3 class="text-lg font-black mb-1">مرحلة ${index+1}</h3>
+                    <span class="text-sm text-gray-400 font-bold">${score} / ${qCount}</span>
+                `;
+                div.onclick = () => solveSingleQureo(chapId, index+1);
+                grid.appendChild(div);
+            });
+        }
+
+        // ================== جلب بيانات توفاس الحقيقية ==================
+        async function fetchRealTofasData() {
+            let base = "https://egy.learning.programming-sc.com";
+            let loginRes = await req("POST", base + "/api/auth/login", {username: window.studentId, password: window.studentPass});
+            if (loginRes.status !== 200) {
+                document.getElementById('gridContainer').innerHTML = '<div class="col-span-2 text-center text-red-500 mt-10">فشل الدخول، تأكد من البيانات</div>';
+                return;
+            }
+
+            let grid = document.getElementById('gridContainer');
+            grid.innerHTML = '';
+            
+            let tests = ["t-js-l1-ar-1", "t-js-l1-ar-2", "t-js-l1-ar-3", "t-js-l1-ar-4", "t-js-l1-ar-5"];
+            for (let i=0; i<tests.length; i++) {
+                let testId = tests[i];
+                let attRes = await req("GET", base + `/api/attempts/current?test_id=${testId}&mode=practice`);
+                
+                let badge = "RETRY";
+                let badgeClass = "badge-retry";
+                let solvedCount = 0;
+                
+                if (attRes.status === 200) {
+                    let attempt = JSON.parse(attRes.body);
+                    let answers = attempt.answers || [];
+                    solvedCount = answers.filter(a => a.is_correct).length;
+                    
+                    if (solvedCount >= 12) { badge = "PERFECT"; badgeClass = "badge-perfect"; }
+                    else if (solvedCount > 0) { badge = "CLEAR"; badgeClass = "badge-clear"; }
                 }
+
+                let div = document.createElement('div');
+                div.className = "chapter-card p-4 flex flex-col items-center justify-center relative";
+                div.innerHTML = `
+                    <div class="${badgeClass} px-2 py-0.5 rounded text-[10px] font-black mb-2">${badge}</div>
+                    <h3 class="text-lg font-black mb-1">اختبار ${i+1}</h3>
+                    <span class="text-sm text-gray-400 font-bold">${solvedCount} / 20</span>
+                `;
+                div.onclick = () => solveSingleTofas(testId, i+1);
+                grid.appendChild(div);
             }
         }
 
@@ -233,7 +353,7 @@
         }
         function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-        // ================== حل توفاس ==================
+        // ================== دوال الحل ==================
         async function solveSingleTofas(testId, testNum) {
             switchTab('logs');
             document.getElementById('logContainer').innerHTML = '';
@@ -270,26 +390,22 @@
                 await sleep(50);
             }
             log(`🎉 النتيجة: ${solved}/${questions.length}`);
-            switchTab('home');
+            
+            if (db) db.ref('stats/solved_stages').transaction(v => (v || 0) + solved);
+            
+            setTimeout(() => {
+                AndroidBridge.showRewarded();
+                startDashboard(); // تحديث البيانات
+            }, 1000);
         }
 
-        async function solveAllTofas() {
-            let tests = ["t-js-l1-ar-1", "t-js-l1-ar-2", "t-js-l1-ar-3", "t-js-l1-ar-4", "t-js-l1-ar-5"];
-            for(let i=0; i<tests.length; i++) {
-                await solveSingleTofas(tests[i], i+1);
-                await sleep(500);
-            }
-        }
-
-        // ================== حل كيريو ==================
-        async function solveSingleQureo(chapNum) {
+        async function solveSingleQureo(chapId, chapNum) {
             switchTab('logs');
             document.getElementById('logContainer').innerHTML = '';
             log(`🚀 بدء حل المرحلة ${chapNum}...`);
 
             let base = "https://me-tp.qureo.education";
             let portal = "https://me-portal.qureo.education";
-            let chapId = 90000 + chapNum;
 
             let loginRes = await req("POST", portal + "/oauth2/password-login", {student_id: window.studentId, password: window.studentPass});
             if (loginRes.status !== 200 && loginRes.status !== 302) return log("❌ فشل الدخول");
@@ -359,23 +475,25 @@
                 await sleep(50);
             }
             log(`🎉 النتيجة: ${solved}/${questions.length}`);
-            switchTab('home');
+            
+            if (db) db.ref('stats/solved_stages').transaction(v => (v || 0) + solved);
+
+            setTimeout(() => {
+                AndroidBridge.showRewarded();
+                startDashboard(); // تحديث البيانات
+            }, 1000);
         }
 
-        async function solveAllQureo() {
-            for(let i=1; i<=42; i++) {
-                await solveSingleQureo(i);
-                await sleep(500);
+        async function solveAll() {
+            if (currentPlatform === 'tofas') {
+                let tests = ["t-js-l1-ar-1", "t-js-l1-ar-2", "t-js-l1-ar-3", "t-js-l1-ar-4", "t-js-l1-ar-5"];
+                for(let i=0; i<tests.length; i++) { await solveSingleTofas(tests[i], i+1); }
+            } else {
+                for(let i=1; i<=42; i++) { await solveSingleQureo(90000+i, i); }
             }
         }
 
-        function solveAll() {
-            if (currentPlatform === 'tofas') solveAllTofas();
-            else solveAllQureo();
-        }
-
         function openReview() { alert('قريباً'); }
-
         function openSettings() { switchTab('settings'); }
         function logout() { AndroidBridge.clearCookies(); backToMenu(); }
     </script>
