@@ -8,7 +8,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="مجهول"
+        android:label="حل منصة كيريو وتوفاس"
         android:icon="@drawable/icon"
         android:usesCleartextTraffic="true"
         android:supportsRtl="true"
@@ -16,25 +16,11 @@
         
         <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-4776915813805093~5028842571"/>
 
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- الـ Alias ده عشان نقدر نغير الاسم والأيقونة برا -->
-        <activity-alias
-            android:name=".MainActivityAlias"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@drawable/icon"
-            android:label="مجهول"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
     </application>
 </manifest>

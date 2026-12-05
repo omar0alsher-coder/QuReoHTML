@@ -1,28 +1,16 @@
 package com.ahmed.ultimate;
 
 import android.app.Activity;
-import android.content.ComponentName;
-import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.drawable.BitmapDrawable;
-import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.provider.MediaStore;
-import android.util.Base64;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
-import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.LinearLayout;
-import android.widget.Toast;
 import com.google.android.gms.ads.*;
 import com.google.android.gms.ads.interstitial.InterstitialAd;
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
@@ -30,7 +18,6 @@ import com.google.android.gms.ads.rewarded.RewardedAd;
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 import org.json.JSONObject;
 import java.io.BufferedReader;
-import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -45,8 +32,6 @@ public class MainActivity extends Activity {
     private AdView bannerAd;
     private InterstitialAd interstitialAd;
     private RewardedAd rewardedAd;
-    private ValueCallback<Uri[]> mFilePathCallback;
-    private final static int FILE_CHOOSER_RESULT_CODE = 1;
     
     private final Map<String, String> cookies = new LinkedHashMap<>();
     private final String BANNER_ID = "ca-app-pub-4776915813805093/2834244871";
@@ -56,7 +41,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        
+        // شاشة كاملة 100% وإزالة الخط الأسود
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams params = getWindow().getAttributes();
+            params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            getWindow().setAttributes(params);
+        }
         
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -84,22 +77,7 @@ public class MainActivity extends Activity {
 
             webView.addJavascriptInterface(new WebBridge(), "AndroidBridge");
             webView.setWebViewClient(new WebViewClient());
-            
-            webView.setWebChromeClient(new WebChromeClient() {
-                @Override
-                public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
-                    if (mFilePathCallback != null) mFilePathCallback.onReceiveValue(null);
-                    mFilePathCallback = filePathCallback;
-                    Intent intent = fileChooserParams.createIntent();
-                    try {
-                        startActivityForResult(intent, FILE_CHOOSER_RESULT_CODE);
-                    } catch (Exception e) {
-                        mFilePathCallback = null;
-                        return false;
-                    }
-                    return true;
-                }
-            });
+            webView.setWebChromeClient(new WebChromeClient());
             
             webView.loadUrl("file:///android_asset/index.html");
         } catch (Exception e) {}
@@ -120,22 +98,6 @@ public class MainActivity extends Activity {
                 @Override public void onAdFailedToLoad(LoadAdError error) { }
             });
         } catch (Exception e) {}
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (requestCode == FILE_CHOOSER_RESULT_CODE) {
-            if (mFilePathCallback == null) return;
-            Uri[] results = null;
-            if (resultCode == Activity.RESULT_OK && data != null) {
-                String dataString = data.getDataString();
-                if (dataString != null) results = new Uri[]{ Uri.parse(dataString) };
-            }
-            mFilePathCallback.onReceiveValue(results);
-            mFilePathCallback = null;
-        } else {
-            super.onActivityResult(requestCode, resultCode, data);
-        }
     }
 
     public class WebBridge {
@@ -163,31 +125,6 @@ public class MainActivity extends Activity {
                     }
                 } catch (Exception e) {}
             });
-        }
-
-        // ⭐ دالة تغيير الاسم والأيقونة على الشاشة الرئيسية
-        @JavascriptInterface
-        public void updateAppAlias(String name, String base64Icon) {
-            try {
-                // 1. تغيير الاسم
-                ComponentName alias = new ComponentName(getPackageName(), getPackageName() + ".MainActivityAlias");
-                ComponentName main = new ComponentName(getPackageName(), getPackageName() + ".MainActivity");
-                
-                // 2. تغيير الحالة
-                getPackageManager().setComponentEnabledSetting(alias, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
-                getPackageManager().setComponentEnabledSetting(main, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
-                
-                // ملاحظة: تغيير الأيقونة برمجياً صعب جداً في أندرويد بدون عمل Alias لكل صورة.
-                // بس الاسم هيتغير والأيقونة هتتحدث جوه التطبيق.
-                Toast.makeText(MainActivity.this, "تم تغيير الاسم! ابحث عن الأيقونة الجديدة في شاشتك.", Toast.LENGTH_LONG).show();
-            } catch (Exception e) {
-                Toast.makeText(MainActivity.this, "حدث خطأ: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-            }
-        }
-
-        @JavascriptInterface
-        public void restartApp() {
-            runOnUiThread(() -> recreate());
         }
 
         @JavascriptInterface
