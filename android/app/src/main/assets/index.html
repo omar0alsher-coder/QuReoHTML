@@ -28,32 +28,36 @@
 <body class="flex flex-col relative">
 
     <script>
-        const firebaseConfig = {
-            apiKey: "AIzaSyAtiHPmqWr06rBy-5WU4aXUWJlE_fex7nI",
-            authDomain: "pubg-skin-362e2.firebaseapp.com",
-            databaseURL: "https://pubg-skin-362e2-default-rtdb.firebaseio.com",
-            projectId: "pubg-skin-362e2",
-            storageBucket: "pubg-skin-362e2.firebasestorage.app",
-            messagingSenderId: "49417816855",
-            appId: "1:49417816855:android:bb152cc9d4aa251cfc8552"
-        };
+        // تهيئة Firebase بحماية
         let db = null;
-        if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
-            firebase.initializeApp(firebaseConfig);
-            db = firebase.database();
-        }
+        try {
+            const firebaseConfig = {
+                apiKey: "AIzaSyAtiHPmqWr06rBy-5WU4aXUWJlE_fex7nI",
+                authDomain: "pubg-skin-362e2.firebaseapp.com",
+                databaseURL: "https://pubg-skin-362e2-default-rtdb.firebaseio.com",
+                projectId: "pubg-skin-362e2",
+                storageBucket: "pubg-skin-362e2.firebasestorage.app",
+                messagingSenderId: "49417816855",
+                appId: "1:49417816855:android:bb152cc9d4aa251cfc8552"
+            };
+            if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.database();
+            }
+        } catch(e) { console.log("Firebase Error:", e); }
     </script>
 
     <!-- شاشة الإيقاف -->
     <div id="maintenanceScreen" class="fixed inset-0 bg-[#0f172a] z-[99999] flex-col items-center justify-center hidden p-6 text-center">
         <i data-lucide="shield-alert" class="w-24 h-24 text-red-500 mb-6 animate-pulse"></i>
         <h1 class="text-3xl font-black text-white mb-4">التطبيق متوقف مؤقتاً</h1>
-        <p class="text-gray-400">هذا التطبيق تم إيقافه من قبل المطور. يرجى المحاولة لاحقاً.</p>
+        <p class="text-gray-400">هذا التطبيق تم إيقافه من قبل المطور.</p>
     </div>
 
     <!-- الشاشة الافتتاحية -->
     <div id="splash" class="fixed inset-0 bg-[#0f172a] z-[100] flex-col items-center justify-center flex">
-        <img src="icon.png" class="w-24 h-24 mb-4 rounded-2xl shadow-lg">
+        <!-- أيقونة احتياطية في حال لم يتم العثور على الصورة -->
+        <img src="icon.png" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 100 100\'><rect width=\'100\' height=\'100\' fill=\'%2300f2fe\'/><text x=\'50\' y=\'55\' font-size=\'30\' text-anchor=\'middle\' fill=\'%23000\'>App</text></svg>'" class="w-24 h-24 mb-4 rounded-2xl shadow-lg">
         <h1 class="text-2xl font-black text-cyan-400 text-center">حل منصة كيريو وتوفاس<br>لكل المراحل</h1>
         <div class="spinner mt-6"></div>
     </div>
@@ -119,7 +123,7 @@
         </div>
 
         <div id="settingsTab" class="flex-1 overflow-y-auto p-4 hidden">
-            <h2 class="text-xl font-bold mb-4">الإعدادات والإحصائيات</h2>
+            <h2 class="text-xl font-bold mb-4">الإعدادات</h2>
             <div class="glass p-4 rounded-xl mb-4 space-y-3">
                 <div class="flex justify-between"><span class="text-gray-400">إجمالي المستخدمين:</span> <span class="font-bold text-cyan-400" id="stat-users">0</span></div>
                 <div class="flex justify-between"><span class="text-gray-400">المراحل المحلولة:</span> <span class="font-bold text-emerald-400" id="stat-stages">0</span></div>
@@ -139,48 +143,62 @@
     <script>
         function initIcons() { if(typeof lucide !== 'undefined') lucide.createIcons(); }
 
-        // ⭐ التحقق من حالة التطبيق (Kill Switch)
-        function checkKillSwitch() {
-            if (!db) return;
-            db.ref('app_status').on('value', snapshot => {
-                let status = snapshot.val();
-                if (status === 'stopped') {
-                    document.body.innerHTML = '';
-                    let maint = document.getElementById('maintenanceScreen');
-                    if(maint) document.body.appendChild(maint);
-                    document.getElementById('maintenanceScreen').classList.remove('hidden');
-                    document.getElementById('maintenanceScreen').classList.add('flex');
-                }
-            });
-        }
-
+        // تشغيل التطبيق فوراً
         window.onload = () => {
             initIcons();
-            checkKillSwitch();
-
-            setTimeout(() => {
-                document.getElementById('splash').classList.add('hidden');
-                document.getElementById('mainMenu').classList.remove('hidden');
-                document.getElementById('mainMenu').classList.add('flex');
-            }, 2000);
             
-            // إعلان بيني كل دقيقة تلقائياً (60,000 مللي ثانية)
-            setInterval(() => { AndroidBridge.showInterstitial(); }, 60000);
+            // إخفاء شاشة البداية بعد ثانيتين (مستحيل يعلق)
+            setTimeout(() => {
+                let splash = document.getElementById('splash');
+                if(splash) splash.style.display = 'none';
+                
+                let mainMenu = document.getElementById('mainMenu');
+                if(mainMenu) {
+                    mainMenu.classList.remove('hidden');
+                    mainMenu.classList.add('flex');
+                }
+            }, 2000);
+
+            // تشغيل فحص الإيقاف في الخلفية (مش هيعلق التطبيق)
+            setTimeout(checkKillSwitch, 3000);
+
+            // إعلانات كل دقيقة
+            setInterval(() => {
+                try { if (typeof AndroidBridge !== 'undefined') AndroidBridge.showInterstitial(); } catch(e) {}
+            }, 60000);
             
             userPoints = parseInt(localStorage.getItem('userPoints') || 5);
             updatePointsUI();
 
             if (db) {
-                db.ref('users').on('value', s => document.getElementById('stat-users').innerText = s.val() ? Object.keys(s.val()).length : 0);
-                db.ref('stats/solved_stages').on('value', s => document.getElementById('stat-stages').innerText = s.val() || 0);
+                try {
+                    db.ref('users').on('value', s => { let el = document.getElementById('stat-users'); if(el) el.innerText = s.val() ? Object.keys(s.val()).length : 0; });
+                    db.ref('stats/solved_stages').on('value', s => { let el = document.getElementById('stat-stages'); if(el) el.innerText = s.val() || 0; });
+                } catch(e) {}
             }
         };
+
+        function checkKillSwitch() {
+            if (!db) return;
+            db.ref('app_status').on('value', snapshot => {
+                let status = snapshot.val();
+                if (status === 'stopped') {
+                    let maint = document.getElementById('maintenanceScreen');
+                    if (maint) {
+                        document.body.style.overflow = 'hidden';
+                        maint.classList.remove('hidden');
+                        maint.classList.add('flex');
+                    }
+                }
+            });
+        }
 
         let currentPlatform = '';
         let userPoints = 5;
 
         function updatePointsUI() { 
-            document.getElementById('userPoints').innerText = userPoints + " نقاط"; 
+            let el = document.getElementById('userPoints');
+            if(el) el.innerText = userPoints + " نقاط"; 
             localStorage.setItem('userPoints', userPoints);
         }
 
@@ -191,7 +209,7 @@
         }
 
         function handlePlatformClick(platform) {
-            AndroidBridge.showInterstitial();
+            try { if (typeof AndroidBridge !== 'undefined') AndroidBridge.showInterstitial(); } catch(e) {}
             currentPlatform = platform;
             
             let savedId = localStorage.getItem(platform + '_id');
@@ -219,7 +237,7 @@
             window.studentId = id;
             window.studentPass = pass;
             
-            AndroidBridge.showRewarded();
+            try { if (typeof AndroidBridge !== 'undefined') AndroidBridge.showRewarded(); } catch(e) {}
             startDashboard();
         }
 
@@ -259,7 +277,13 @@
             document.getElementById('btn' + tab.charAt(0).toUpperCase() + tab.slice(1)).className = "flex flex-col items-center p-2 text-cyan-400";
         }
 
-        // ================== جلب بيانات كيريو ==================
+        async function req(method, url, body = null) {
+            let bodyStr = body ? JSON.stringify(body) : "";
+            let resStr = AndroidBridge.request(method, url, bodyStr);
+            return JSON.parse(resStr);
+        }
+        function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
         async function fetchRealQureoData() {
             let base = "https://me-tp.qureo.education";
             let portal = "https://me-portal.qureo.education";
@@ -308,7 +332,6 @@
             });
         }
 
-        // ================== جلب بيانات توفاس ==================
         async function fetchRealTofasData() {
             let base = "https://egy.learning.programming-sc.com";
             let loginRes = await req("POST", base + "/api/auth/login", {username: window.studentId, password: window.studentPass});
@@ -359,14 +382,6 @@
             c.scrollTop = c.scrollHeight;
         }
 
-        async function req(method, url, body = null) {
-            let bodyStr = body ? JSON.stringify(body) : "";
-            let resStr = AndroidBridge.request(method, url, bodyStr);
-            return JSON.parse(resStr);
-        }
-        function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-
-        // ================== حل توفاس (مع Submit) ==================
         async function solveSingleTofas(testId, testNum) {
             switchTab('logs');
             document.getElementById('logContainer').innerHTML = '';
@@ -403,7 +418,6 @@
                 await sleep(50);
             }
             
-            // ⭐ الخطوة المهمة: تسليم الاختبار
             log(`🔄 جاري تسليم الاختبار...`);
             await req("POST", base + `/api/attempts/${attemptId}/submit`, null);
             
@@ -411,12 +425,11 @@
             if (db) db.ref('stats/solved_stages').transaction(v => (v || 0) + solved);
             
             setTimeout(() => {
-                AndroidBridge.showRewarded();
+                try { if (typeof AndroidBridge !== 'undefined') AndroidBridge.showRewarded(); } catch(e) {}
                 startDashboard();
             }, 1000);
         }
 
-        // ================== حل كيريو ==================
         async function solveSingleQureo(chapId, chapNum) {
             switchTab('logs');
             document.getElementById('logContainer').innerHTML = '';
@@ -496,7 +509,7 @@
             if (db) db.ref('stats/solved_stages').transaction(v => (v || 0) + solved);
 
             setTimeout(() => {
-                AndroidBridge.showRewarded();
+                try { if (typeof AndroidBridge !== 'undefined') AndroidBridge.showRewarded(); } catch(e) {}
                 startDashboard();
             }, 1000);
         }
@@ -512,7 +525,7 @@
 
         function openReview() { alert('سيتم إضافة المراجعة قريباً'); }
         function openSettings() { switchTab('settings'); }
-        function logout() { AndroidBridge.clearCookies(); backToMenu(); }
+        function logout() { try { if (typeof AndroidBridge !== 'undefined') AndroidBridge.clearCookies(); } catch(e) {} backToMenu(); }
     </script>
 </body>
 </html>
