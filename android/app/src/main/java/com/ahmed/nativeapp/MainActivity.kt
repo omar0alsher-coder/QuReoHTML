@@ -1,11 +1,12 @@
 package com.ahmed.nativeapp
 
 import android.Manifest
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -32,20 +33,18 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.ads.*
+import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.firebase.database.*
 import kotlinx.coroutines.delay
-import okhttp3.*
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     var interstitialAd: InterstitialAd? = null
     var rewardedAd: RewardedAd? = null
+    var appOpenAd: AppOpenAd? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,10 +59,22 @@ class MainActivity : ComponentActivity() {
     }
 
     fun loadAds() {
+        // إعلان فتح التطبيق
+        AppOpenAd.load(this, "ca-app-pub-4776915813805093/3524189218", AdRequest.Builder().build(), object : AppOpenAd.AppOpenAdLoadCallback() {
+            override fun onAdLoaded(ad: AppOpenAd) { 
+                appOpenAd = ad 
+                appOpenAd?.show(this@MainActivity)
+            }
+            override fun onAdFailedToLoad(error: LoadAdError) { appOpenAd = null }
+        })
+
+        // إعلان بيني
         InterstitialAd.load(this, "ca-app-pub-4776915813805093/2257987818", AdRequest.Builder().build(), object : InterstitialAdLoadCallback() {
             override fun onAdLoaded(ad: InterstitialAd) { interstitialAd = ad }
             override fun onAdFailedToLoad(error: LoadAdError) { interstitialAd = null }
         })
+        
+        // إعلان فيديو
         RewardedAd.load(this, "ca-app-pub-4776915813805093/9806847330", AdRequest.Builder().build(), object : RewardedAdLoadCallback() {
             override fun onAdLoaded(ad: RewardedAd) { rewardedAd = ad }
             override fun onAdFailedToLoad(error: LoadAdError) { rewardedAd = null }
@@ -78,20 +89,35 @@ fun AppNavigation(activity: MainActivity) {
     val prefs = activity.getSharedPreferences("app_prefs", 0)
     val context = LocalContext.current
 
-    // فحص الإيقاف من لوحة التحكم
+    // التحقق من التحديث والإيقاف
     LaunchedEffect(Unit) {
-        FirebaseDatabase.getInstance().getReference("app_status").addValueEventListener(object : ValueEventListener {
+        val db = FirebaseDatabase.getInstance().reference
+        
+        db.child("app_status").addValueEventListener(object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                if (snapshot.value == "stopped") isStopped = true
-                else {
-                    isStopped = false
-                    if (currentScreen == "loading") {
-                        currentScreen = if (prefs.getString("student_id", null) != null) "menu" else "login"
-                    }
+                isStopped = snapshot.value == "stopped"
+                if (!isStopped && currentScreen == "loading") {
+                    currentScreen = if (prefs.getString("student_id", null) != null) "menu" else "login"
                 }
             }
             override fun onCancelled(error: DatabaseError) {}
         })
+
+        db.child("app_config/update").get().addOnSuccessListener { snapshot ->
+            val remoteVersion = snapshot.child("version").getValue(String::class.java) ?: "1.0"
+            val remoteUrl = snapshot.child("url").getValue(String::class.java) ?: ""
+            val localVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionName
+            
+            if (remoteUrl.isNotEmpty() && remoteVersion > localVersion) {
+                AlertDialog.Builder(context)
+                    .setTitle("تحديث مطلوب!")
+                    .setMessage("هناك نسخة جديدة من التطبيق. يرجى تحديثه للمتابعة.")
+                    .setCancelable(false)
+                    .setPositiveButton("تحميل الآن") { _, _ ->
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(remoteUrl)))
+                    }.show()
+            }
+        }
     }
 
     if (isStopped) {
@@ -167,7 +193,7 @@ fun DashboardScreen(activity: MainActivity, onLogout: () -> Unit) {
 
     LaunchedEffect(Unit) {
         while (true) {
-            delay(60000)
+            delay(30000) // إعلان بيني كل 30 ثانية
             activity.interstitialAd?.show(activity)
             activity.loadAds()
         }
@@ -256,7 +282,6 @@ fun LogTab() {
 
 @Composable
 fun SettingsTab(onLogout: () -> Unit) {
-    var name by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     val messages = remember { mutableStateListOf<Pair<String,String>>() }
     

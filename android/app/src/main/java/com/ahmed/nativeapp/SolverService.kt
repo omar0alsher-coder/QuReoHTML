@@ -8,16 +8,19 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.MutableData
+import com.google.firebase.database.Transaction
 import kotlinx.coroutines.*
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import java.net.HttpCookie
+import java.net.URI
 
 class SolverService : Service() {
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private lateinit var wakeLock: PowerManager.WakeLock
-    private var currentNotifId = 1
 
     override fun onCreate() {
         super.onCreate()
@@ -40,7 +43,6 @@ class SolverService : Service() {
         return START_STICKY
     }
 
-    // ================== حل توفاس الحقيقي ==================
     private fun solveTofas(itemId: String?) {
         val prefs = getSharedPreferences("app_prefs", 0)
         val id = prefs.getString("student_id", "2049226") ?: "2049226"
@@ -97,35 +99,36 @@ class SolverService : Service() {
             }
             client.newCall(Request.Builder().url("$BASE/api/attempts/$attemptId/submit").post("".toRequestBody(JSON)).build()).execute().close()
             showStaticNotification("🎉 تم حل اختبار توفاس", "النتيجة: $solved/${questions.length()}")
+            updateStats(solved)
             
         } catch (e: Exception) { updateNotification("خطأ: ${e.message}") }
     }
 
-    // ================== حل كيريو الحقيقي ==================
     private fun solveQureo(itemId: String?) {
         val prefs = getSharedPreferences("app_prefs", 0)
         val id = prefs.getString("student_id", "") ?: ""
         val pass = prefs.getString("student_pass", "") ?: ""
         
-        val client = OkHttpClient.Builder().cookieJar(JavaNetCookieJar(java.net.CookieManager())).build()
+        val cookieManager = java.net.CookieManager()
+        val client = OkHttpClient.Builder().cookieJar(JavaNetCookieJar(cookieManager)).build()
         val JSON = "application/json; charset=utf-8".toMediaType()
         val BASE = "https://me-tp.qureo.education"
         val PORTAL = "https://me-portal.qureo.education"
 
         try {
-            // 1. تسجيل الدخول
+            // تسجيل الدخول
             client.newCall(Request.Builder().url("$PORTAL/oauth2/password-login").post("""{"student_id":"$id","password":"$pass"}""".toRequestBody(JSON)).build()).execute().close()
             
-            // 2. تحديد رقم المرحلة
+            // إضافة الكوكي المطلوبة
+            cookieManager.cookieStore.add(URI("https://me-tp.qureo.education"), HttpCookie("student_selected_content_id", "javascript_ar"))
+            
             val chapNum = if (itemId != null) itemId.filter { it.isDigit() }.toIntOrNull() ?: 1 else 1
             val chapId = 90000 + chapNum
 
-            // 3. جلب بيانات الفصل
             var chapData = ""
             client.newCall(Request.Builder().url("$BASE/api/study/chapters/$chapId").build()).execute().use { res -> chapData = res.body?.string() ?: "" }
             val lectures = JSONObject(chapData).optJSONArray("lectures") ?: return
 
-            // 4. إنهاء الدروس
             for (i in 0 until lectures.length()) {
                 val lecId = lectures.getJSONObject(i).getString("id")
                 client.newCall(Request.Builder().url("$BASE/api/study/students/lectures/$lecId").put("".toRequestBody(JSON)).build()).execute().close()
@@ -134,7 +137,6 @@ class SolverService : Service() {
                 delay(50)
             }
 
-            // 5. جلب الأسئلة
             var questionsJson = ""
             client.newCall(Request.Builder().url("$BASE/api/study/chapters/$chapId/test").build()).execute().use { res -> questionsJson = res.body?.string() ?: "" }
             val questionsArr = org.json.JSONArray(questionsJson)
@@ -144,7 +146,6 @@ class SolverService : Service() {
                 if (item.has("question")) questions.add(item)
             }
 
-            // 6. PASS 1: إرسال إجابات وهمية
             client.newCall(Request.Builder().url("$BASE/api/study/students/chapters/$chapId/test").delete().build()).execute().close()
             client.newCall(Request.Builder().url("$BASE/api/study/students/chapters/$chapId/test").put("".toRequestBody(JSON)).build()).execute().close()
             delay(100)
@@ -165,7 +166,6 @@ class SolverService : Service() {
             }
             delay(150)
 
-            // 7. جلب الإجابات الصح
             var resultJson = ""
             client.newCall(Request.Builder().url("$BASE/api/study/students/chapters/$chapId/test/result").build()).execute().use { res -> resultJson = res.body?.string() ?: "" }
             
@@ -196,7 +196,6 @@ class SolverService : Service() {
                 }
             }
 
-            // 8. PASS 2: إرسال الإجابات الصح
             client.newCall(Request.Builder().url("$BASE/api/study/students/chapters/$chapId/test").delete().build()).execute().close()
             client.newCall(Request.Builder().url("$BASE/api/study/students/chapters/$chapId/test").put("".toRequestBody(JSON)).build()).execute().close()
             delay(100)
@@ -222,6 +221,7 @@ class SolverService : Service() {
             }
             
             showStaticNotification("🎉 تم حل مرحلة كيريو", "النتيجة: $solved/${questions.size}")
+            updateStats(solved)
 
         } catch (e: Exception) { updateNotification("خطأ: ${e.message}") }
     }
@@ -249,6 +249,18 @@ class SolverService : Service() {
             "total_questions" to totalQ,
             "last_active" to System.currentTimeMillis()
         ))
+    }
+
+    private fun updateStats(solvedCount: Int) {
+        val statsRef = FirebaseDatabase.getInstance().getReference("stats/solved_stages")
+        statsRef.runTransaction(object : Transaction.Handler {
+            override fun doTransaction(mutableData: MutableData): Transaction.Result {
+                val current = mutableData.getValue(Int::class.java) ?: 0
+                mutableData.value = current + solvedCount
+                return Transaction.success(mutableData)
+            }
+            override fun onComplete(error: com.google.firebase.database.DatabaseError?, committed: Boolean, snapshot: com.google.firebase.database.DataSnapshot?) {}
+        })
     }
 
     private fun createNotificationChannel() {
