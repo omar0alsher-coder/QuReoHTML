@@ -38,6 +38,10 @@ import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.firebase.database.*
 import kotlinx.coroutines.delay
+import okhttp3.*
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     var interstitialAd: InterstitialAd? = null
@@ -45,7 +49,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
         MobileAds.initialize(this) { loadAds() }
         
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -53,7 +56,6 @@ class MainActivity : ComponentActivity() {
                 ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
             }
         }
-
         setContent { MaterialTheme { AppNavigation(this) } }
     }
 
@@ -71,27 +73,52 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppNavigation(activity: MainActivity) {
-    var currentScreen by remember { mutableStateOf("login") }
+    var currentScreen by remember { mutableStateOf("loading") }
+    var isStopped by remember { mutableStateOf(false) }
     val prefs = activity.getSharedPreferences("app_prefs", 0)
     val context = LocalContext.current
 
-    // 1. الشاشة الأولى: تسجيل الدخول
-    if (currentScreen == "login") {
+    // فحص الإيقاف من لوحة التحكم
+    LaunchedEffect(Unit) {
+        FirebaseDatabase.getInstance().getReference("app_status").addValueEventListener(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                if (snapshot.value == "stopped") isStopped = true
+                else {
+                    isStopped = false
+                    if (currentScreen == "loading") {
+                        currentScreen = if (prefs.getString("student_id", null) != null) "menu" else "login"
+                    }
+                }
+            }
+            override fun onCancelled(error: DatabaseError) {}
+        })
+    }
+
+    if (isStopped) {
+        Column(Modifier.fillMaxSize().background(Color(0xFF0F172A)), Arrangement.Center, Alignment.CenterHorizontally) {
+            Text("التطبيق متوقف مؤقتاً", color = Color.Red, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text("تم إيقافه من قبل المطور", color = Color.Gray)
+        }
+        return
+    }
+
+    if (currentScreen == "loading") {
+        Box(Modifier.fillMaxSize().background(Color(0xFF0F172A)), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = Color(0xFF00F2FE))
+        }
+    } else if (currentScreen == "login") {
         LoginScreen { id, pass ->
             prefs.edit().putString("student_id", id).putString("student_pass", pass).apply()
             currentScreen = "menu"
         }
-    } 
-    // 2. اختيار المنصة
-    else if (currentScreen == "menu") {
+    } else if (currentScreen == "menu") {
         PlatformMenuScreen { platform ->
             prefs.edit().putString("platform", platform).apply()
             currentScreen = "dashboard"
         }
-    } 
-    // 3. لوحة التحكم الأساسية
-    else if (currentScreen == "dashboard") {
+    } else if (currentScreen == "dashboard") {
         DashboardScreen(activity, onLogout = { 
+            prefs.edit().clear().apply()
             currentScreen = "login" 
         })
     }
@@ -135,10 +162,9 @@ fun DashboardScreen(activity: MainActivity, onLogout: () -> Unit) {
     val context = LocalContext.current
     val prefs = context.getSharedPreferences("app_prefs", 0)
     val platform = prefs.getString("platform", "tofas") ?: "tofas"
-    var selectedTab by remember { mutableStateOf(0) }
-    var points by remember { mutableStateOf(prefs.getInt("points", 5)) }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var points by remember { mutableIntStateOf(prefs.getInt("points", 5)) }
 
-    // شاشة إعلان بيني أوتوماتيك كل دقيقة
     LaunchedEffect(Unit) {
         while (true) {
             delay(60000)
@@ -158,9 +184,7 @@ fun DashboardScreen(activity: MainActivity, onLogout: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text(if (platform == "qureo") "كيريو" else "توفاس", color = Color.White) },
-                actions = {
-                    Text("نقاطك: $points", color = Color(0xFF00F2FE), modifier = Modifier.padding(end = 16.dp), fontWeight = FontWeight.Bold)
-                },
+                actions = { Text("نقاطك: $points", color = Color(0xFF00F2FE), modifier = Modifier.padding(end = 16.dp), fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF1E293B))
             )
         },
@@ -168,29 +192,11 @@ fun DashboardScreen(activity: MainActivity, onLogout: () -> Unit) {
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (selectedTab) {
-                0 -> HomeTab(activity, platform, points) { earned -> 
-                    points += earned
-                    prefs.edit().putInt("points", points).apply()
-                }
-                1 -> LogTab(activity)
-                2 -> SettingsTab(activity, onLogout)
+                0 -> HomeTab(activity, platform, points) { earned -> points += earned; prefs.edit().putInt("points", points).apply() }
+                1 -> LogTab()
+                2 -> SettingsTab(onLogout)
             }
         }
-    }
-    
-    // Banner Ad at the bottom
-    Column(Modifier.fillMaxSize()) {
-        Spacer(Modifier.weight(1f))
-        AndroidView(
-            factory = { ctx ->
-                AdView(ctx).apply {
-                    setAdSize(AdSize.BANNER)
-                    adUnitId = "ca-app-pub-4776915813805093/2834244871"
-                    loadAd(AdRequest.Builder().build())
-                }
-            },
-            modifier = Modifier.fillMaxWidth().wrapContentHeight()
-        )
     }
 }
 
@@ -202,53 +208,40 @@ fun HomeTab(activity: MainActivity, platform: String, points: Int, onEarnPoints:
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
             Button(onClick = { 
-                if (points <= 0) {
-                    activity.rewardedAd?.show(activity) { onEarnPoints(3) }
-                } else {
+                if (points <= 0) activity.rewardedAd?.show(activity) { onEarnPoints(3) }
+                else {
                     val intent = Intent(context, SolverService::class.java)
-                    intent.putExtra("platform", platform)
-                    intent.putExtra("action", "all")
+                    intent.putExtra("platform", platform).putExtra("action", "all")
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
                 }
-            }, modifier = Modifier.weight(1f).height(60.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))) {
-                Text("حل الكل", fontWeight = FontWeight.Bold)
-            }
-            Button(onClick = { /* Review logic */ }, modifier = Modifier.weight(1f).height(60.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6))) {
-                Text("مراجعة", fontWeight = FontWeight.Bold)
-            }
+            }, modifier = Modifier.weight(1f).height(60.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))) { Text("حل الكل", fontWeight = FontWeight.Bold) }
+            
+            Button(onClick = { /* Review */ }, modifier = Modifier.weight(1f).height(60.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6))) { Text("مراجعة", fontWeight = FontWeight.Bold) }
         }
         Spacer(Modifier.height(16.dp))
         LazyVerticalGrid(columns = GridCells.Fixed(2), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(chapters) { name ->
                 Card(
                     modifier = Modifier.fillMaxWidth().height(100.dp).clickable {
-                        if (points <= 0) {
-                            activity.rewardedAd?.show(activity) { onEarnPoints(3) }
-                        } else {
+                        if (points <= 0) activity.rewardedAd?.show(activity) { onEarnPoints(3) }
+                        else {
                             val intent = Intent(context, SolverService::class.java)
-                            intent.putExtra("platform", platform)
-                            intent.putExtra("action", "single")
-                            intent.putExtra("item_id", name)
+                            intent.putExtra("platform", platform).putExtra("action", "single").putExtra("item_id", name)
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
                         }
                     },
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))
-                ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(name, color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                }
+                ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(name, color = Color.White, fontWeight = FontWeight.Bold) } }
             }
         }
     }
 }
 
 @Composable
-fun LogTab(activity: MainActivity) {
+fun LogTab() {
     val logs = remember { mutableStateListOf<String>() }
     LaunchedEffect(Unit) {
-        val db = FirebaseDatabase.getInstance().getReference("logs")
-        db.addValueEventListener(object : ValueEventListener {
+        FirebaseDatabase.getInstance().getReference("live_logs").limitToLast(50).addValueEventListener(object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 logs.clear()
                 for (child in snapshot.children) { child.getValue(String::class.java)?.let { logs.add(it) } }
@@ -262,10 +255,45 @@ fun LogTab(activity: MainActivity) {
 }
 
 @Composable
-fun SettingsTab(activity: MainActivity, onLogout: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(16.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-        Button(onClick = onLogout, colors = ButtonDefaults.buttonColors(containerColor = Color.Red)) {
-            Text("تسجيل خروج")
+fun SettingsTab(onLogout: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    val messages = remember { mutableStateListOf<Pair<String,String>>() }
+    
+    LaunchedEffect(Unit) {
+        FirebaseDatabase.getInstance().getReference("messages").addValueEventListener(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                messages.clear()
+                for (child in snapshot.children) {
+                    val sender = child.child("sender").getValue(String::class.java) ?: "user"
+                    val text = child.child("text").getValue(String::class.java) ?: ""
+                    messages.add(sender to text)
+                }
+            }
+            override fun onCancelled(error: DatabaseError) {}
+        })
+    }
+
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Text("الدعم الفني", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(Modifier.weight(1f).background(Color(0xFF1E293B), RoundedCornerShape(8.dp)).padding(8.dp)) {
+            items(messages) { (sender, text) ->
+                Text("$sender: $text", color = if (sender == "admin") Color(0xFF00F2FE) else Color.White, modifier = Modifier.padding(4.dp))
+            }
         }
+        Spacer(Modifier.height(8.dp))
+        Row {
+            OutlinedTextField(value = message, onValueChange = { message = it }, modifier = Modifier.weight(1f), label = { Text("رسالتك") })
+            Button(onClick = {
+                if (message.isNotEmpty()) {
+                    val ref = FirebaseDatabase.getInstance().getReference("messages").push()
+                    ref.setValue(mapOf("sender" to "user", "text" to message, "time" to System.currentTimeMillis()))
+                    message = ""
+                }
+            }) { Text("إرسال") }
+        }
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onLogout, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color.Red)) { Text("تسجيل خروج") }
     }
 }
