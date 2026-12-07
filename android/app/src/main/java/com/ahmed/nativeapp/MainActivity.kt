@@ -2,11 +2,13 @@ package com.ahmed.nativeapp
 
 import android.Manifest
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -29,9 +31,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.google.android.gms.ads.*
 import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.gms.ads.interstitial.InterstitialAd
@@ -39,7 +41,15 @@ import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.firebase.database.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : ComponentActivity() {
     var interstitialAd: InterstitialAd? = null
@@ -59,22 +69,14 @@ class MainActivity : ComponentActivity() {
     }
 
     fun loadAds() {
-        // إعلان فتح التطبيق
         AppOpenAd.load(this, "ca-app-pub-4776915813805093/3524189218", AdRequest.Builder().build(), object : AppOpenAd.AppOpenAdLoadCallback() {
-            override fun onAdLoaded(ad: AppOpenAd) { 
-                appOpenAd = ad 
-                appOpenAd?.show(this@MainActivity)
-            }
+            override fun onAdLoaded(ad: AppOpenAd) { appOpenAd = ad; appOpenAd?.show(this@MainActivity) }
             override fun onAdFailedToLoad(error: LoadAdError) { appOpenAd = null }
         })
-
-        // إعلان بيني
         InterstitialAd.load(this, "ca-app-pub-4776915813805093/2257987818", AdRequest.Builder().build(), object : InterstitialAdLoadCallback() {
             override fun onAdLoaded(ad: InterstitialAd) { interstitialAd = ad }
             override fun onAdFailedToLoad(error: LoadAdError) { interstitialAd = null }
         })
-        
-        // إعلان فيديو
         RewardedAd.load(this, "ca-app-pub-4776915813805093/9806847330", AdRequest.Builder().build(), object : RewardedAdLoadCallback() {
             override fun onAdLoaded(ad: RewardedAd) { rewardedAd = ad }
             override fun onAdFailedToLoad(error: LoadAdError) { rewardedAd = null }
@@ -89,7 +91,14 @@ fun AppNavigation(activity: MainActivity) {
     val prefs = activity.getSharedPreferences("app_prefs", 0)
     val context = LocalContext.current
 
-    // التحقق من التحديث والإيقاف
+    // حالة التحديث
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    var updateUrl by remember { mutableStateOf("") }
+    var downloadProgress by remember { mutableFloatStateOf(0f) }
+    var isDownloading by remember { mutableStateOf(false) }
+    var isDownloaded by remember { mutableStateOf(false) }
+    var downloadedFile by remember { mutableStateOf<File?>(null) }
+
     LaunchedEffect(Unit) {
         val db = FirebaseDatabase.getInstance().reference
         
@@ -106,25 +115,20 @@ fun AppNavigation(activity: MainActivity) {
         db.child("app_config/update").get().addOnSuccessListener { snapshot ->
             val remoteVersionStr = snapshot.child("version").getValue(String::class.java) ?: "1.0"
             val remoteUrl = snapshot.child("url").getValue(String::class.java) ?: ""
-            val localVersionStr = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
-            
-            // تحويل الإصدارات لأرقام للمقارنة الدقيقة (مثلاً 1.10 أكبر من 1.9)
+            val localVersionStr = try {
+                context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
+            } catch (e: Exception) { "1.0" }
+
             fun versionToDouble(v: String): Double = try {
-                v.split(".").let {
-                    val major = it.getOrNull(0)?.toDoubleOrNull() ?: 0.0
-                    val minor = it.getOrNull(1)?.toDoubleOrNull() ?: 0.0
-                    major + (minor / 100.0)
-                }
+                val parts = v.split(".")
+                val major = parts.getOrNull(0)?.toDoubleOrNull() ?: 0.0
+                val minor = parts.getOrNull(1)?.toDoubleOrNull() ?: 0.0
+                major + (minor / 100.0)
             } catch (e: Exception) { 0.0 }
 
             if (remoteUrl.isNotEmpty() && versionToDouble(remoteVersionStr) > versionToDouble(localVersionStr)) {
-                AlertDialog.Builder(context)
-                    .setTitle("تحديث مطلوب!")
-                    .setMessage("هناك نسخة جديدة من التطبيق. يرجى تحديثه للمتابعة.")
-                    .setCancelable(false)
-                    .setPositiveButton("تحميل الآن") { _, _ ->
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(remoteUrl)))
-                    }.show()
+                updateUrl = remoteUrl
+                showUpdateDialog = true
             }
         }
     }
@@ -156,6 +160,136 @@ fun AppNavigation(activity: MainActivity) {
             prefs.edit().clear().apply()
             currentScreen = "login" 
         })
+    }
+
+    // بوب أب التحديث مع شريط التقدم
+    if (showUpdateDialog) {
+        AlertDialog(
+            onDismissRequest = { /* مش مسموح بالإغلاق */ },
+            title = { Text("تحديث مطلوب!", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(Modifier.fillMaxWidth()) {
+                    if (!isDownloading && !isDownloaded) {
+                        Text("هناك نسخة جديدة من التطبيق. يرجى تحديثه للمتابعة.")
+                    } else if (isDownloading) {
+                        Text("جاري تحميل التحديث...", modifier = Modifier.padding(bottom = 8.dp))
+                        LinearProgressIndicator(
+                            progress = downloadProgress,
+                            modifier = Modifier.fillMaxWidth().height(10.dp),
+                            color = Color(0xFF00F2FE)
+                        )
+                        Text(
+                            "${(downloadProgress * 100).toInt()}%",
+                            modifier = Modifier.padding(top = 8.dp),
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF00F2FE)
+                        )
+                    } else if (isDownloaded) {
+                        Text("تم تحميل التحديث! اضغط تثبيت لبدء التثبيت.", color = Color(0xFF10B981), fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            confirmButton = {
+                if (!isDownloading && !isDownloaded) {
+                    Button(
+                        onClick = {
+                            isDownloading = true
+                            CoroutineScope(Dispatchers.IO).launch {
+                                val file = downloadApk(context, updateUrl) { progress ->
+                                    downloadProgress = progress
+                                }
+                                withContext(Dispatchers.Main) {
+                                    isDownloading = false
+                                    if (file != null) {
+                                        downloadedFile = file
+                                        isDownloaded = true
+                                    }
+                                }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00F2FE))
+                    ) { Text("تحميل الآن", color = Color.Black) }
+                } else if (isDownloaded) {
+                    Button(
+                        onClick = {
+                            downloadedFile?.let { installApk(context, it) }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
+                    ) { Text("تثبيت") }
+                }
+            },
+            dismissButton = {
+                if (!isDownloading && !isDownloaded) {
+                    TextButton(onClick = { showUpdateDialog = false }) {
+                        Text("تأجيل")
+                    }
+                }
+            }
+        )
+    }
+}
+
+// دالة تحميل APK مع شريط التقدم
+suspend fun downloadApk(context: Context, url: String, onProgress: (Float) -> Unit): File? = withContext(Dispatchers.IO) {
+    try {
+        val client = OkHttpClient()
+        val request = Request.Builder().url(url).build()
+        val response = client.newCall(request).execute()
+        
+        if (!response.isSuccessful) return@withContext null
+        
+        val body = response.body ?: return@withContext null
+        val totalBytes = body.contentLength()
+        val file = File(context.cacheDir, "update.apk")
+        if (file.exists()) file.delete()
+        
+        body.byteStream().use { input ->
+            FileOutputStream(file).use { output ->
+                val buffer = ByteArray(8192)
+                var bytesRead: Int
+                var totalRead = 0L
+                
+                while (input.read(buffer).also { bytesRead = it } != -1) {
+                    output.write(buffer, 0, bytesRead)
+                    totalRead += bytesRead
+                    if (totalBytes > 0) {
+                        onProgress(totalRead.toFloat() / totalBytes)
+                    }
+                }
+            }
+        }
+        file
+    } catch (e: Exception) {
+        e.printStackTrace()
+        null
+    }
+}
+
+// دالة تثبيت APK
+fun installApk(context: Context, file: File) {
+    try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (!context.packageManager.canRequestPackageInstalls()) {
+                val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                    .setData(Uri.parse("package:" + context.packageName))
+                context.startActivity(intent)
+                return
+            }
+        }
+        
+        val uri: Uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    } catch (e: Exception) {
+        e.printStackTrace()
     }
 }
 
@@ -202,7 +336,7 @@ fun DashboardScreen(activity: MainActivity, onLogout: () -> Unit) {
 
     LaunchedEffect(Unit) {
         while (true) {
-            delay(30000) // إعلان بيني كل 30 ثانية
+            delay(30000)
             activity.interstitialAd?.show(activity)
             activity.loadAds()
         }
