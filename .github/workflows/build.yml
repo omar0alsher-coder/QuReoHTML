@@ -23,15 +23,15 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
 
-      - name: Build with Gradle
+      - name: Build Release with Gradle
         run: |
           cd android
           gradle wrapper --gradle-version 8.2
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Ahmed-Native-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Ahmed-Native-Release-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
