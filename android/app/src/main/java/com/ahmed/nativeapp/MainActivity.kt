@@ -104,11 +104,20 @@ fun AppNavigation(activity: MainActivity) {
         })
 
         db.child("app_config/update").get().addOnSuccessListener { snapshot ->
-            val remoteVersion = snapshot.child("version").getValue(String::class.java) ?: "1.0"
+            val remoteVersionStr = snapshot.child("version").getValue(String::class.java) ?: "1.0"
             val remoteUrl = snapshot.child("url").getValue(String::class.java) ?: ""
-            val localVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionName
+            val localVersionStr = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
             
-            if (remoteUrl.isNotEmpty() && remoteVersion > localVersion) {
+            // تحويل الإصدارات لأرقام للمقارنة الدقيقة (مثلاً 1.10 أكبر من 1.9)
+            fun versionToDouble(v: String): Double = try {
+                v.split(".").let {
+                    val major = it.getOrNull(0)?.toDoubleOrNull() ?: 0.0
+                    val minor = it.getOrNull(1)?.toDoubleOrNull() ?: 0.0
+                    major + (minor / 100.0)
+                }
+            } catch (e: Exception) { 0.0 }
+
+            if (remoteUrl.isNotEmpty() && versionToDouble(remoteVersionStr) > versionToDouble(localVersionStr)) {
                 AlertDialog.Builder(context)
                     .setTitle("تحديث مطلوب!")
                     .setMessage("هناك نسخة جديدة من التطبيق. يرجى تحديثه للمتابعة.")
