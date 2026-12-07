@@ -12,6 +12,7 @@ import com.google.firebase.database.MutableData
 import com.google.firebase.database.Transaction
 import kotlinx.coroutines.*
 import okhttp3.*
+import okhttp3.JavaNetCookieJar
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
@@ -43,7 +44,8 @@ class SolverService : Service() {
         return START_STICKY
     }
 
-    private fun solveTofas(itemId: String?) {
+    // ⭐ تم إضافة suspend
+    private suspend fun solveTofas(itemId: String?) {
         val prefs = getSharedPreferences("app_prefs", 0)
         val id = prefs.getString("student_id", "2049226") ?: "2049226"
         val pass = prefs.getString("student_pass", "U!?3cNjF") ?: "U!?3cNjF"
@@ -104,7 +106,8 @@ class SolverService : Service() {
         } catch (e: Exception) { updateNotification("خطأ: ${e.message}") }
     }
 
-    private fun solveQureo(itemId: String?) {
+    // ⭐ تم إضافة suspend
+    private suspend fun solveQureo(itemId: String?) {
         val prefs = getSharedPreferences("app_prefs", 0)
         val id = prefs.getString("student_id", "") ?: ""
         val pass = prefs.getString("student_pass", "") ?: ""
@@ -116,10 +119,8 @@ class SolverService : Service() {
         val PORTAL = "https://me-portal.qureo.education"
 
         try {
-            // تسجيل الدخول
             client.newCall(Request.Builder().url("$PORTAL/oauth2/password-login").post("""{"student_id":"$id","password":"$pass"}""".toRequestBody(JSON)).build()).execute().close()
             
-            // إضافة الكوكي المطلوبة
             cookieManager.cookieStore.add(URI("https://me-tp.qureo.education"), HttpCookie("student_selected_content_id", "javascript_ar"))
             
             val chapNum = if (itemId != null) itemId.filter { it.isDigit() }.toIntOrNull() ?: 1 else 1
