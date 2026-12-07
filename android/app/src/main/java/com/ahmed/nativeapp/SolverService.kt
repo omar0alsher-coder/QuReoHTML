@@ -44,7 +44,6 @@ class SolverService : Service() {
         return START_STICKY
     }
 
-    // ⭐ تم إضافة suspend
     private suspend fun solveTofas(itemId: String?) {
         val prefs = getSharedPreferences("app_prefs", 0)
         val id = prefs.getString("student_id", "2049226") ?: "2049226"
@@ -106,7 +105,6 @@ class SolverService : Service() {
         } catch (e: Exception) { updateNotification("خطأ: ${e.message}") }
     }
 
-    // ⭐ تم إضافة suspend
     private suspend fun solveQureo(itemId: String?) {
         val prefs = getSharedPreferences("app_prefs", 0)
         val id = prefs.getString("student_id", "") ?: ""
@@ -120,7 +118,6 @@ class SolverService : Service() {
 
         try {
             client.newCall(Request.Builder().url("$PORTAL/oauth2/password-login").post("""{"student_id":"$id","password":"$pass"}""".toRequestBody(JSON)).build()).execute().close()
-            
             cookieManager.cookieStore.add(URI("https://me-tp.qureo.education"), HttpCookie("student_selected_content_id", "javascript_ar"))
             
             val chapNum = if (itemId != null) itemId.filter { it.isDigit() }.toIntOrNull() ?: 1 else 1

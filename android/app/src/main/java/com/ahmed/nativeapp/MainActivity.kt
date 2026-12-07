@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -211,31 +212,25 @@ fun AppNavigation(activity: MainActivity) {
                     ) { Text("تحميل الآن", color = Color.Black) }
                 } else if (isDownloaded) {
                     Button(
-                        onClick = {
-                            downloadedFile?.let { installApk(context, it) }
-                        },
+                        onClick = { downloadedFile?.let { installApk(context, it) } },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
                     ) { Text("تثبيت") }
                 }
             },
             dismissButton = {
                 if (!isDownloading && !isDownloaded) {
-                    TextButton(onClick = { showUpdateDialog = false }) {
-                        Text("تأجيل")
-                    }
+                    TextButton(onClick = { showUpdateDialog = false }) { Text("تأجيل") }
                 }
             }
         )
     }
 }
 
-// دالة تحميل APK مع شريط التقدم
 suspend fun downloadApk(context: Context, url: String, onProgress: (Float) -> Unit): File? = withContext(Dispatchers.IO) {
     try {
         val client = OkHttpClient()
         val request = Request.Builder().url(url).build()
         val response = client.newCall(request).execute()
-        
         if (!response.isSuccessful) return@withContext null
         
         val body = response.body ?: return@withContext null
@@ -248,13 +243,10 @@ suspend fun downloadApk(context: Context, url: String, onProgress: (Float) -> Un
                 val buffer = ByteArray(8192)
                 var bytesRead: Int
                 var totalRead = 0L
-                
                 while (input.read(buffer).also { bytesRead = it } != -1) {
                     output.write(buffer, 0, bytesRead)
                     totalRead += bytesRead
-                    if (totalBytes > 0) {
-                        onProgress(totalRead.toFloat() / totalBytes)
-                    }
+                    if (totalBytes > 0) onProgress(totalRead.toFloat() / totalBytes)
                 }
             }
         }
@@ -265,23 +257,15 @@ suspend fun downloadApk(context: Context, url: String, onProgress: (Float) -> Un
     }
 }
 
-// دالة تثبيت APK
 fun installApk(context: Context, file: File) {
     try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             if (!context.packageManager.canRequestPackageInstalls()) {
-                val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
-                    .setData(Uri.parse("package:" + context.packageName))
-                context.startActivity(intent)
+                context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).setData(Uri.parse("package:" + context.packageName)))
                 return
             }
         }
-        
-        val uri: Uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            file
-        )
+        val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -297,6 +281,8 @@ fun installApk(context: Context, file: File) {
 fun LoginScreen(onLogin: (String, String) -> Unit) {
     var id by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
+    val context = LocalContext.current
+
     Column(Modifier.fillMaxSize().background(Color(0xFF0F172A)).padding(16.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         Text("تسجيل الدخول", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(24.dp))
@@ -304,7 +290,17 @@ fun LoginScreen(onLogin: (String, String) -> Unit) {
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(value = pass, onValueChange = { pass = it }, label = { Text("Password") }, colors = TextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White))
         Spacer(Modifier.height(24.dp))
-        Button(onClick = { onLogin(id, pass) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00F2FE))) {
+        Button(
+            onClick = { 
+                if (id.trim().length < 3 || pass.trim().length < 3) {
+                    Toast.makeText(context, "الرجاء إدخال بيانات صحيحة", Toast.LENGTH_SHORT).show()
+                } else {
+                    onLogin(id, pass) 
+                }
+            }, 
+            modifier = Modifier.fillMaxWidth(), 
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00F2FE))
+        ) {
             Text("دخول", color = Color.Black, fontWeight = FontWeight.Bold)
         }
     }
@@ -333,6 +329,7 @@ fun DashboardScreen(activity: MainActivity, onLogout: () -> Unit) {
     val platform = prefs.getString("platform", "tofas") ?: "tofas"
     var selectedTab by remember { mutableStateOf(0) }
     var points by remember { mutableStateOf(prefs.getInt("points", 5)) }
+    var showReview by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -340,6 +337,17 @@ fun DashboardScreen(activity: MainActivity, onLogout: () -> Unit) {
             activity.interstitialAd?.show(activity)
             activity.loadAds()
         }
+    }
+
+    if (showReview) {
+        Column(Modifier.fillMaxSize().background(Color(0xFF0F172A)).padding(16.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+            Text("مراجعة المراحل", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(16.dp))
+            Text("سيتم عرض المراجعة قريباً...", color = Color.Gray)
+            Spacer(Modifier.height(24.dp))
+            Button(onClick = { showReview = false }) { Text("رجوع") }
+        }
+        return
     }
 
     Scaffold(
@@ -353,7 +361,19 @@ fun DashboardScreen(activity: MainActivity, onLogout: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text(if (platform == "qureo") "كيريو" else "توفاس", color = Color.White) },
-                actions = { Text("نقاطك: $points", color = Color(0xFF00F2FE), modifier = Modifier.padding(end = 16.dp), fontWeight = FontWeight.Bold) },
+                actions = { 
+                    Text("نقاطك: $points", color = Color(0xFF00F2FE), modifier = Modifier.padding(end = 8.dp), fontWeight = FontWeight.Bold) 
+                    IconButton(onClick = {
+                        val sendIntent = Intent().apply {
+                            action = Intent.ACTION_SEND
+                            putExtra(Intent.EXTRA_TEXT, "حمل تطبيق Ahmed Solver لحل المراحل: https://play.google.com/store/apps/details?id=com.ahmed.nativeapp")
+                            type = "text/plain"
+                        }
+                        context.startActivity(Intent.createChooser(sendIntent, "مشاركة التطبيق"))
+                    }) {
+                        Icon(Icons.Default.Share, contentDescription = "مشاركة", tint = Color.White)
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF1E293B))
             )
         },
@@ -361,16 +381,16 @@ fun DashboardScreen(activity: MainActivity, onLogout: () -> Unit) {
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (selectedTab) {
-                0 -> HomeTab(activity, platform, points) { earned -> points += earned; prefs.edit().putInt("points", points).apply() }
+                0 -> HomeTab(activity, platform, points, onEarnPoints = { earned -> points += earned; prefs.edit().putInt("points", points).apply() }, onReview = { showReview = true })
                 1 -> LogTab()
-                2 -> SettingsTab(onLogout)
+                2 -> SettingsTab(context, onLogout)
             }
         }
     }
 }
 
 @Composable
-fun HomeTab(activity: MainActivity, platform: String, points: Int, onEarnPoints: (Int) -> Unit) {
+fun HomeTab(activity: MainActivity, platform: String, points: Int, onEarnPoints: (Int) -> Unit, onReview: () -> Unit) {
     val context = LocalContext.current
     val chapters = if (platform == "qureo") (1..42).map { "مرحلة $it" } else (1..5).map { "اختبار $it" }
 
@@ -385,7 +405,7 @@ fun HomeTab(activity: MainActivity, platform: String, points: Int, onEarnPoints:
                 }
             }, modifier = Modifier.weight(1f).height(60.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))) { Text("حل الكل", fontWeight = FontWeight.Bold) }
             
-            Button(onClick = { /* Review */ }, modifier = Modifier.weight(1f).height(60.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6))) { Text("مراجعة", fontWeight = FontWeight.Bold) }
+            Button(onClick = onReview, modifier = Modifier.weight(1f).height(60.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6))) { Text("مراجعة", fontWeight = FontWeight.Bold) }
         }
         Spacer(Modifier.height(16.dp))
         LazyVerticalGrid(columns = GridCells.Fixed(2), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -424,43 +444,43 @@ fun LogTab() {
 }
 
 @Composable
-fun SettingsTab(onLogout: () -> Unit) {
-    var message by remember { mutableStateOf("") }
-    val messages = remember { mutableStateListOf<Pair<String,String>>() }
-    
-    LaunchedEffect(Unit) {
-        FirebaseDatabase.getInstance().getReference("messages").addValueEventListener(object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                messages.clear()
-                for (child in snapshot.children) {
-                    val sender = child.child("sender").getValue(String::class.java) ?: "user"
-                    val text = child.child("text").getValue(String::class.java) ?: ""
-                    messages.add(sender to text)
-                }
-            }
-            override fun onCancelled(error: DatabaseError) {}
-        })
+fun SettingsTab(context: Context, onLogout: () -> Unit) {
+    var showAbout by remember { mutableStateOf(false) }
+    var showPrivacy by remember { mutableStateOf(false) }
+
+    if (showAbout) {
+        AlertDialog(
+            onDismissRequest = { showAbout = false },
+            title = { Text("عن التطبيق") },
+            text = { Text("Ahmed Solver - تطبيق لحل مراحل ومنصات البرمجة.\nالإصدار 1.0.0") },
+            confirmButton = { TextButton(onClick = { showAbout = false }) { Text("موافق") } }
+        )
+    }
+
+    if (showPrivacy) {
+        AlertDialog(
+            onDismissRequest = { showPrivacy = false },
+            title = { Text("سياسة الخصوصية") },
+            text = { Text("نحن نحترم خصوصيتك. البيانات التي يتم جمعها (رقم الطالب) تُستخدم فقط لتسجيل الدخول إلى المنصة التعليمية ولا يتم مشاركتها مع أي طرف ثالث.") },
+            confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text("موافق") } }
+        )
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("الدعم الفني", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        LazyColumn(Modifier.weight(1f).background(Color(0xFF1E293B), RoundedCornerShape(8.dp)).padding(8.dp)) {
-            items(messages) { (sender, text) ->
-                Text("$sender: $text", color = if (sender == "admin") Color(0xFF00F2FE) else Color.White, modifier = Modifier.padding(4.dp))
+        Text("الإعدادات", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(24.dp))
+        
+        Button(onClick = { showAbout = true }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))) { Text("عن التطبيق") }
+        Button(onClick = { showPrivacy = true }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))) { Text("سياسة الخصوصية") }
+        Button(onClick = { 
+            val sendIntent = Intent().apply {
+                action = Intent.ACTION_SEND
+                putExtra(Intent.EXTRA_TEXT, "حمل تطبيق Ahmed Solver لحل المراحل: https://play.google.com/store/apps/details?id=com.ahmed.nativeapp")
+                type = "text/plain"
             }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row {
-            OutlinedTextField(value = message, onValueChange = { message = it }, modifier = Modifier.weight(1f), label = { Text("رسالتك") })
-            Button(onClick = {
-                if (message.isNotEmpty()) {
-                    val ref = FirebaseDatabase.getInstance().getReference("messages").push()
-                    ref.setValue(mapOf("sender" to "user", "text" to message, "time" to System.currentTimeMillis()))
-                    message = ""
-                }
-            }) { Text("إرسال") }
-        }
+            context.startActivity(Intent.createChooser(sendIntent, "مشاركة التطبيق"))
+        }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))) { Text("مشاركة التطبيق") }
+
         Spacer(Modifier.height(16.dp))
         Button(onClick = onLogout, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color.Red)) { Text("تسجيل خروج") }
     }
