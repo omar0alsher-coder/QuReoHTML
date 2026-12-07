@@ -94,7 +94,7 @@ fun AppNavigation(activity: MainActivity) {
     // حالة التحديث
     var showUpdateDialog by remember { mutableStateOf(false) }
     var updateUrl by remember { mutableStateOf("") }
-    var downloadProgress by remember { mutableFloatStateOf(0f) }
+    var downloadProgress by remember { mutableStateOf(0f) }
     var isDownloading by remember { mutableStateOf(false) }
     var isDownloaded by remember { mutableStateOf(false) }
     var downloadedFile by remember { mutableStateOf<File?>(null) }
@@ -174,7 +174,7 @@ fun AppNavigation(activity: MainActivity) {
                     } else if (isDownloading) {
                         Text("جاري تحميل التحديث...", modifier = Modifier.padding(bottom = 8.dp))
                         LinearProgressIndicator(
-                            progress = downloadProgress,
+                            progress = { downloadProgress },
                             modifier = Modifier.fillMaxWidth().height(10.dp),
                             color = Color(0xFF00F2FE)
                         )
@@ -331,8 +331,8 @@ fun DashboardScreen(activity: MainActivity, onLogout: () -> Unit) {
     val context = LocalContext.current
     val prefs = context.getSharedPreferences("app_prefs", 0)
     val platform = prefs.getString("platform", "tofas") ?: "tofas"
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var points by remember { mutableIntStateOf(prefs.getInt("points", 5)) }
+    var selectedTab by remember { mutableStateOf(0) }
+    var points by remember { mutableStateOf(prefs.getInt("points", 5)) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -346,7 +346,7 @@ fun DashboardScreen(activity: MainActivity, onLogout: () -> Unit) {
         bottomBar = {
             NavigationBar(containerColor = Color(0xFF1E293B)) {
                 NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.Home, null) }, label = { Text("الرئيسية", color = Color.White) })
-                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.List, null) }, label = { Text("السجل", color = Color.White) })
+                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.Menu, null) }, label = { Text("السجل", color = Color.White) })
                 NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("الإعدادات", color = Color.White) })
             }
         },
