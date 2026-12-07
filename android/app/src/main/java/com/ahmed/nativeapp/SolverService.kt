@@ -37,7 +37,7 @@ class SolverService : Service() {
         startForeground(1, buildNotification("جاري التحضير للحل..."))
         
         serviceScope.launch {
-            if (platform == "qureo") solveQureo(itemId)
+            if (platform == "qureo") solveQureo(itemId) else solveTofas(itemId)
             stopSelf()
         }
         return START_STICKY
@@ -58,8 +58,8 @@ class SolverService : Service() {
             client.newCall(Request.Builder().url("$PORTAL/oauth2/password-login").post("""{"student_id":"$id","password":"$pass"}""".toRequestBody(JSON)).build()).execute().close()
             cookieManager.cookieStore.add(URI("https://me-tp.qureo.education"), HttpCookie("student_selected_content_id", "javascript_ar"))
             
-            val chapNum = if (itemId != null) itemId.filter { it.isDigit() }.toIntOrNull() ?: 1 else 1
-            val chapId = 90000 + chapNum
+            val chapNum = if (itemId != null) itemId.toIntOrNull() ?: 1 else 1
+            val chapId = if (itemId != null) itemId.toIntOrNull() ?: 90001 else 90001
 
             var chapData = ""
             client.newCall(Request.Builder().url("$BASE/api/study/chapters/$chapId").build()).execute().use { res -> chapData = res.body?.string() ?: "" }
@@ -159,6 +159,67 @@ class SolverService : Service() {
             showStaticNotification("🎉 تم حل مرحلة كيريو", "النتيجة: $solved/${questions.size}")
             updateStats(solved)
 
+        } catch (e: Exception) { updateNotification("خطأ: ${e.message}") }
+    }
+
+    private suspend fun solveTofas(itemId: String?) {
+        val prefs = getSharedPreferences("app_prefs", 0)
+        val id = prefs.getString("student_id", "") ?: ""
+        val pass = prefs.getString("student_pass", "") ?: ""
+        
+        val client = OkHttpClient.Builder().cookieJar(JavaNetCookieJar(java.net.CookieManager())).build()
+        val JSON = "application/json; charset=utf-8".toMediaType()
+        val BASE = "https://egy.learning.programming-sc.com"
+
+        try {
+            client.newCall(Request.Builder().url("$BASE/api/auth/login").post("""{"username":"$id","password":"$pass"}""".toRequestBody(JSON)).build()).execute().close()
+            
+            val testId = if (itemId != null) "t-js-l1-ar-${itemId}" else "t-js-l1-ar-1"
+            val attReq = Request.Builder().url("$BASE/api/attempts/current?test_id=$testId&mode=practice").build()
+            var attemptId = ""
+            client.newCall(attReq).execute().use { res -> attemptId = JSONObject(res.body?.string() ?: "").optString("id") }
+            if (attemptId.isEmpty()) return
+
+            val qReq = Request.Builder().url("$BASE/api/tests/$testId/questions").build()
+            var questionsJson = ""
+            client.newCall(qReq).execute().use { res -> questionsJson = res.body?.string() ?: "" }
+            val questions = JSONObject(questionsJson).getJSONArray("questions")
+            
+            var solved = 0
+            for (i in 0 until questions.length()) {
+                val q = questions.getJSONObject(i)
+                val qId = q.getString("id")
+                val answers = q.getJSONArray("answers")
+                var isSolved = false
+
+                updateNotification("توفاس: جاري حل السؤال ${i+1} من ${questions.length()}...")
+                updateFirebaseStatus("tofas", testId, i+1, questions.length())
+
+                for (j in 0 until answers.length()) {
+                    val ansId = answers.getJSONObject(j).getString("id")
+                    val aReq = Request.Builder().url("$BASE/api/attempts/$attemptId/answers").post("""{"question_id":"$qId","selected_answer_id":"$ansId"}""".toRequestBody(JSON)).build()
+                    client.newCall(aReq).execute().use { res ->
+                        if (res.isSuccessful) {
+                            val json = JSONObject(res.body?.string() ?: "")
+                            if (json.optBoolean("is_correct")) isSolved = true
+                            else {
+                                val correctId = json.optString("correct_answer_id")
+                                if (correctId.isNotEmpty() && correctId != ansId) {
+                                    client.newCall(Request.Builder().url("$BASE/api/attempts/$attemptId/answers").post("""{"question_id":"$qId","selected_answer_id":"$correctId"}""".toRequestBody(JSON)).build()).execute().close()
+                                    isSolved = true
+                                }
+                            }
+                        }
+                    }
+                    if (isSolved) break
+                    delay(100)
+                }
+                if (isSolved) solved++
+            }
+            client.newCall(Request.Builder().url("$BASE/api/attempts/$attemptId/submit").post("".toRequestBody(JSON)).build()).execute().close()
+            showStaticNotification("🎉 تم حل اختبار توفاس", "النتيجة: $solved/${questions.length()}")
+            updateStats(solved)
+            
         } catch (e: Exception) { updateNotification("خطأ: ${e.message}") }
     }
 

@@ -5,7 +5,6 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Paint
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -30,20 +28,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
 import com.google.android.gms.ads.*
 import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.gms.ads.interstitial.InterstitialAd
@@ -67,11 +63,11 @@ import java.io.FileOutputStream
 import java.net.HttpCookie
 import java.net.URI
 
-// ألوان النيون
 val BgDark = Color(0xFF02050A)
 val NeonBlue = Color(0xFF00E5FF)
 val NeonGreen = Color(0xFF00FF88)
 val NeonPurple = Color(0xFFB026FF)
+val NeonPink = Color(0xFFFF0088)
 
 class MainActivity : ComponentActivity() {
     var interstitialAd: InterstitialAd? = null
@@ -80,6 +76,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false) // إزالة الخط الأسود
+        
         MobileAds.initialize(this) { loadAds() }
         
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -106,24 +104,16 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-val CutCornerShape = GenericShape { size, _ ->
-    moveTo(0f, 20f); lineTo(20f, 0f); lineTo(size.width, 0f)
-    lineTo(size.width, size.height - 20f); lineTo(size.width - 20f, size.height); lineTo(0f, size.height); close()
-}
-
 @Composable
 fun AppNavigation(activity: MainActivity) {
     var currentScreen by remember { mutableStateOf("login") }
+    var platform by remember { mutableStateOf("") }
     var isStopped by remember { mutableStateOf(false) }
     val prefs = activity.getSharedPreferences("app_prefs", 0)
     val context = LocalContext.current
 
     var showUpdateDialog by remember { mutableStateOf(false) }
     var updateUrl by remember { mutableStateOf("") }
-    var downloadProgress by remember { mutableStateOf(0f) }
-    var isDownloading by remember { mutableStateOf(false) }
-    var isDownloaded by remember { mutableStateOf(false) }
-    var downloadedFile by remember { mutableStateOf<File?>(null) }
 
     LaunchedEffect(Unit) {
         val db = FirebaseDatabase.getInstance().reference
@@ -147,10 +137,11 @@ fun AppNavigation(activity: MainActivity) {
         return
     }
 
-    Box(Modifier.fillMaxSize().background(BgDark)) {
+    Box(Modifier.fillMaxSize().background(BgDark).windowInsetsPadding(WindowInsets.safeDrawing)) {
         when (currentScreen) {
-            "login" -> LoginScreen(prefs) { currentScreen = "dashboard" }
-            "dashboard" -> DashboardScreen(activity, onLogout = { prefs.edit().clear().apply(); currentScreen = "login" })
+            "login" -> LoginScreen(prefs) { currentScreen = "platform" }
+            "platform" -> PlatformScreen { selectedPlatform -> platform = selectedPlatform; currentScreen = "dashboard" }
+            "dashboard" -> DashboardScreen(activity, platform, onLogout = { prefs.edit().clear().apply(); currentScreen = "login" })
         }
     }
 
@@ -158,295 +149,223 @@ fun AppNavigation(activity: MainActivity) {
         AlertDialog(
             onDismissRequest = { },
             title = { Text("تحديث مطلوب!", fontWeight = FontWeight.Bold, color = NeonBlue) },
-            text = {
-                Column(Modifier.fillMaxWidth()) {
-                    if (!isDownloading && !isDownloaded) Text("هناك نسخة جديدة. يرجى التحديث.", color = Color.White)
-                    else if (isDownloading) {
-                        LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth().height(10.dp), color = NeonBlue)
-                        Text("${(downloadProgress * 100).toInt()}%", color = NeonBlue, modifier = Modifier.padding(top = 8.dp))
-                    } else Text("تم التحميل! اضغط تثبيت.", color = NeonGreen)
-                }
-            },
+            text = { Text("هناك نسخة جديدة. يرجى التحديث.", color = Color.White) },
             confirmButton = {
-                if (!isDownloading && !isDownloaded) {
-                    Button(onClick = {
-                        isDownloading = true
-                        CoroutineScope(Dispatchers.IO).launch {
-                            val file = downloadApk(context, updateUrl) { p -> downloadProgress = p }
-                            withContext(Dispatchers.Main) { isDownloading = false; if (file != null) { downloadedFile = file; isDownloaded = true } }
-                        }
-                    }, colors = ButtonDefaults.buttonColors(containerColor = NeonBlue)) { Text("تحميل", color = Color.Black) }
-                } else if (isDownloaded) {
-                    Button(onClick = { downloadedFile?.let { installApk(context, it) } }, colors = ButtonDefaults.buttonColors(containerColor = NeonGreen)) { Text("تثبيت", color = Color.Black) }
-                }
+                Button(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateUrl))) }, colors = ButtonDefaults.buttonColors(containerColor = NeonBlue)) { Text("تحميل", color = Color.Black) }
             },
             containerColor = Color(0xFF121A2B)
         )
     }
-}
-
-@Composable
-fun NeonText(text: String, color: Color, size: Int = 16, weight: FontWeight = FontWeight.Normal) {
-    Text(text, color = color, fontSize = size.sp, fontWeight = weight, modifier = Modifier.drawBehind {
-        drawContext.canvas.nativeCanvas.drawText(text, 0f, 0f, Paint().apply {
-            this.color = color.toArgb(); this.textSize = size.sp.toPx(); this.setShadowLayer(15f, 0f, 0f, color.toArgb())
-        })
-    })
 }
 
 @Composable
 fun LoginScreen(prefs: android.content.SharedPreferences, onLoginSuccess: () -> Unit) {
     var id by remember { mutableStateOf(prefs.getString("student_id", "") ?: "") }
     var pass by remember { mutableStateOf(prefs.getString("student_pass", "") ?: "") }
-    var rememberMe by remember { mutableStateOf(true) }
+    var isLoading by remember { mutableStateOf(false) }
     var showPassword by remember { mutableStateOf(false) }
-    var showForgotDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
-
-    if (showForgotDialog) {
-        AlertDialog(
-            onDismissRequest = { showForgotDialog = false },
-            title = { Text("استعادة كلمة المرور") },
-            text = { Text("يرجى التواصل مع المدرسة لاستعادة كلمة المرور الخاصة بك.") },
-            confirmButton = { TextButton(onClick = { showForgotDialog = false }) { Text("موافق") } },
-            containerColor = Color(0xFF121A2B)
-        )
-    }
+    val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize().padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         Icon(Icons.Rounded.School, null, tint = NeonBlue, modifier = Modifier.size(80.dp))
         Spacer(Modifier.height(16.dp))
-        NeonText("حل منصة كيريو", NeonBlue, 32, FontWeight.Black)
+        Text("حل منصة كيريو", color = NeonBlue, fontSize = 32.sp, fontWeight = FontWeight.Black)
         Spacer(Modifier.height(32.dp))
         
-        OutlinedTextField(
-            value = id, onValueChange = { id = it }, label = { Text("اسم المستخدم أو البريد") },
-            modifier = Modifier.fillMaxWidth().border(1.dp, NeonBlue, CutCornerShape),
-            colors = TextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedContainerColor = Color(0xFF0A0F1D), unfocusedContainerColor = Color(0xFF0A0F1D)),
-            shape = CutCornerShape, leadingIcon = { Icon(Icons.Default.Person, null, tint = NeonBlue) }
-        )
+        OutlinedTextField(value = id, onValueChange = { id = it }, label = { Text("ID") }, modifier = Modifier.fillMaxWidth(), colors = TextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White))
         Spacer(Modifier.height(16.dp))
-        OutlinedTextField(
-            value = pass, onValueChange = { pass = it }, label = { Text("كلمة المرور") },
-            modifier = Modifier.fillMaxWidth().border(1.dp, NeonBlue, CutCornerShape),
-            colors = TextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedContainerColor = Color(0xFF0A0F1D), unfocusedContainerColor = Color(0xFF0A0F1D)),
-            shape = CutCornerShape, leadingIcon = { Icon(Icons.Default.Lock, null, tint = NeonBlue) },
-            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-            trailingIcon = { IconButton(onClick = { showPassword = !showPassword }) { Icon(if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility, null, tint = NeonBlue) } }
-        )
-        Spacer(Modifier.height(16.dp))
-        
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = rememberMe, onCheckedChange = { rememberMe = it }, colors = CheckboxDefaults.colors(checkedColor = NeonGreen))
-            Text("تذكرني في هذا الجهاز", color = Color.LightGray)
-        }
-        Spacer(Modifier.height(16.dp))
-        
-        Button(
-            onClick = {
-                if (id.length > 2 && pass.length > 2) {
-                    if (rememberMe) prefs.edit().putString("student_id", id).putString("student_pass", pass).apply()
-                    onLoginSuccess()
-                } else Toast.makeText(context, "أدخل بيانات صحيحة", Toast.LENGTH_SHORT).show()
-            },
-            modifier = Modifier.fillMaxWidth().height(60.dp).border(2.dp, NeonGreen, CutCornerShape),
-            shape = CutCornerShape, colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
-        ) {
-            Text("دخول الآن", color = NeonGreen, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(8.dp))
-            Icon(Icons.Default.Login, null, tint = NeonGreen)
-        }
+        OutlinedTextField(value = pass, onValueChange = { pass = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth(), colors = TextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White), visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(), trailingIcon = {
+            IconButton(onClick = { showPassword = !showPassword }) { Icon(if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility, null, tint = NeonBlue) }
+        })
         
         Spacer(Modifier.height(24.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = { }) { Text("إنشاء حساب جديد", color = NeonPurple) }
-            TextButton(onClick = { showForgotDialog = true }) { Text("استعادة كلمة المرور", color = NeonPurple) }
+        Button(
+            onClick = {
+                if (id.isBlank() || pass.isBlank()) { Toast.makeText(context, "أدخل البيانات", Toast.LENGTH_SHORT).show(); return@Button }
+                isLoading = true
+                scope.launch(Dispatchers.IO) {
+                    val success = verifyQureoLogin(id, pass)
+                    withContext(Dispatchers.Main) {
+                        isLoading = false
+                        if (success) {
+                            prefs.edit().putString("student_id", id).putString("student_pass", pass).apply()
+                            onLoginSuccess()
+                        } else {
+                            Toast.makeText(context, "بيانات غير صحيحة", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(60.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = NeonGreen),
+            enabled = !isLoading
+        ) {
+            if (isLoading) CircularProgressIndicator(color = Color.Black)
+            else Text("دخول الآن", color = Color.Black, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+suspend fun verifyQureoLogin(id: String, pass: String): Boolean = withContext(Dispatchers.IO) {
+    try {
+        val client = OkHttpClient()
+        val JSON = "application/json; charset=utf-8".toMediaType()
+        val body = """{"student_id":"$id","password":"$pass"}""".toRequestBody(JSON)
+        val req = Request.Builder().url("https://me-portal.qureo.education/oauth2/password-login").post(body).build()
+        val res = client.newCall(req).execute()
+        res.code == 200 || res.code == 302
+    } catch (e: Exception) { false }
+}
+
 @Composable
-fun DashboardScreen(activity: MainActivity, onLogout: () -> Unit) {
+fun PlatformScreen(onSelect: (String) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+        Text("اختر المنصة", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
+        Spacer(Modifier.height(32.dp))
+        Button(onClick = { onSelect("qureo") }, modifier = Modifier.fillMaxWidth().height(100.dp), colors = ButtonDefaults.buttonColors(containerColor = NeonBlue)) {
+            Text("حل منصة كيريو", color = Color.Black, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(24.dp))
+        Button(onClick = { onSelect("tofas") }, modifier = Modifier.fillMaxWidth().height(100.dp), colors = ButtonDefaults.buttonColors(containerColor = NeonPurple)) {
+            Text("حل اختبارات توفاس", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun DashboardScreen(activity: MainActivity, platform: String, onLogout: () -> Unit) {
     val context = LocalContext.current
     val prefs = context.getSharedPreferences("app_prefs", 0)
-    var totalStages by remember { mutableStateOf(42) }
-    var completedStages by remember { mutableStateOf(0) }
+    var isLoading by remember { mutableStateOf(true) }
     var chapterList by remember { mutableStateOf<List<Pair<Int, Int>>>(emptyList()) }
+    var completedStages by remember { mutableStateOf(0) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(platform) {
+        isLoading = true
         withContext(Dispatchers.IO) {
             try {
+                val id = prefs.getString("student_id", "") ?: ""
+                val pass = prefs.getString("student_pass", "") ?: ""
                 val cookieManager = java.net.CookieManager()
                 val client = OkHttpClient.Builder().cookieJar(JavaNetCookieJar(cookieManager)).build()
                 val JSON = "application/json; charset=utf-8".toMediaType()
-                val id = prefs.getString("student_id", "") ?: ""
-                val pass = prefs.getString("student_pass", "") ?: ""
-                
-                client.newCall(Request.Builder().url("https://me-portal.qureo.education/oauth2/password-login").post("""{"student_id":"$id","password":"$pass"}""".toRequestBody(JSON)).build()).execute().close()
-                cookieManager.cookieStore.add(URI("https://me-tp.qureo.education"), HttpCookie("student_selected_content_id", "javascript_ar"))
-                
-                val cReq = Request.Builder().url("https://me-tp.qureo.education/api/study/students/sections/5/chapters").build()
-                var progressMap = mutableMapOf<Int, Int>()
-                client.newCall(cReq).execute().use { res ->
-                    if(res.isSuccessful) {
-                        val arr = JSONArray(res.body?.string() ?: "[]")
-                        for(i in 0 until arr.length()) {
-                            val obj = arr.getJSONObject(i)
-                            progressMap[obj.getInt("chapter_id")] = obj.optInt("best_correct_count", 0)
+
+                if (platform == "qureo") {
+                    client.newCall(Request.Builder().url("https://me-portal.qureo.education/oauth2/password-login").post("""{"student_id":"$id","password":"$pass"}""".toRequestBody(JSON)).build()).execute().close()
+                    cookieManager.cookieStore.add(URI("https://me-tp.qureo.education"), HttpCookie("student_selected_content_id", "javascript_ar"))
+                    
+                    val cReq = Request.Builder().url("https://me-tp.qureo.education/api/study/students/sections/5/chapters").build()
+                    var progressMap = mutableMapOf<Int, Int>()
+                    client.newCall(cReq).execute().use { res ->
+                        if(res.isSuccessful) {
+                            val arr = JSONArray(res.body?.string() ?: "[]")
+                            for(i in 0 until arr.length()) {
+                                val obj = arr.getJSONObject(i)
+                                progressMap[obj.getInt("chapter_id")] = obj.optInt("best_correct_count", 0)
+                            }
                         }
                     }
-                }
-                
-                val chapsReq = Request.Builder().url("https://me-tp.qureo.education/api/study/sections/5").build()
-                val list = mutableListOf<Pair<Int, Int>>()
-                client.newCall(chapsReq).execute().use { res ->
-                    if(res.isSuccessful) {
-                        val obj = JSONObject(res.body?.string() ?: "{}")
-                        val chapsArr = obj.optJSONArray("chapters") ?: JSONArray()
-                        totalStages = chapsArr.length()
-                        for(i in 0 until chapsArr.length()) {
-                            val chapId = chapsArr.getJSONObject(i).getInt("id")
-                            val score = progressMap[chapId] ?: 0
-                            list.add(Pair(chapId, score))
-                            if (score > 0) completedStages++
+                    val chapsReq = Request.Builder().url("https://me-tp.qureo.education/api/study/sections/5").build()
+                    val list = mutableListOf<Pair<Int, Int>>()
+                    client.newCall(chapsReq).execute().use { res ->
+                        if(res.isSuccessful) {
+                            val obj = JSONObject(res.body?.string() ?: "{}")
+                            val chapsArr = obj.optJSONArray("chapters") ?: JSONArray()
+                            var comp = 0
+                            for(i in 0 until chapsArr.length()) {
+                                val chapId = chapsArr.getJSONObject(i).getInt("id")
+                                val score = progressMap[chapId] ?: 0
+                                list.add(Pair(chapId, score))
+                                if (score > 0) comp++
+                            }
+                            withContext(Dispatchers.Main) { completedStages = comp }
                         }
                     }
+                    withContext(Dispatchers.Main) { chapterList = list }
+                } else {
+                    // TOFAS
+                    client.newCall(Request.Builder().url("https://egy.learning.programming-sc.com/api/auth/login").post("""{"username":"$id","password":"$pass"}""".toRequestBody(JSON)).build()).execute().close()
+                    val tests = listOf("t-js-l1-ar-1", "t-js-l1-ar-2", "t-js-l1-ar-3", "t-js-l1-ar-4", "t-js-l1-ar-5")
+                    val list = mutableListOf<Pair<Int, Int>>()
+                    var comp = 0
+                    for ((idx, t) in tests.withIndex()) {
+                        val attReq = Request.Builder().url("https://egy.learning.programming-sc.com/api/attempts/current?test_id=$t&mode=practice").build()
+                        var score = 0
+                        client.newCall(attReq).execute().use { res ->
+                            if(res.isSuccessful) {
+                                val data = JSONObject(res.body?.string() ?: "{}")
+                                val answers = data.optJSONArray("answers")
+                                if(answers != null) {
+                                    for(i in 0 until answers.length()) {
+                                        if(answers.getJSONObject(i).optBoolean("is_correct")) score++
+                                    }
+                                }
+                            }
+                        }
+                        list.add(Pair(idx + 1, score))
+                        if (score >= 12) comp++
+                    }
+                    withContext(Dispatchers.Main) { chapterList = list; completedStages = comp }
                 }
-                withContext(Dispatchers.Main) { chapterList = list }
             } catch(e: Exception) { e.printStackTrace() }
+            withContext(Dispatchers.Main) { isLoading = false }
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.WorkspacePremium, null, tint = Color(0xFFFFD700), modifier = Modifier.size(36.dp))
                 Spacer(Modifier.width(8.dp))
-                NeonText("حل منصة كيريو", NeonBlue, 24, FontWeight.Black)
+                Text(if (platform == "qureo") "حل منصة كيريو" else "حل اختبارات توفاس", color = NeonBlue, fontSize = 24.sp, fontWeight = FontWeight.Black)
             }
-            IconButton(onClick = { /* Settings */ }) { Icon(Icons.Default.Settings, null, tint = NeonBlue) }
-        }
-
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(100.dp).border(2.dp, NeonBlue, CutCornerShape).clip(CutCornerShape).background(Color(0xFF0A0F1D)), contentAlignment = Alignment.Center) {
-            Text("مرحباً بك في مركز التعلم\nمعاً نحو مستقبل أفضل...", textAlign = TextAlign.Center, color = Color.White, fontWeight = FontWeight.Bold)
+            IconButton(onClick = onLogout) { Icon(Icons.Default.Logout, null, tint = NeonBlue) }
         }
         
         Spacer(Modifier.height(16.dp))
         
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Box(Modifier.weight(1f).height(80.dp).border(2.dp, NeonBlue, CutCornerShape).clip(CutCornerShape).background(Color(0xFF0A0F1D)), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("$totalStages", color = NeonBlue, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                    Text("إجمالي المراحل", color = Color.LightGray, fontSize = 12.sp)
-                }
+        if (isLoading) {
+            Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = NeonBlue)
             }
-            Spacer(Modifier.width(16.dp))
-            Box(Modifier.weight(1f).height(80.dp).border(2.dp, NeonPurple, CutCornerShape).clip(CutCornerShape).background(Color(0xFF0A0F1D)), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("$completedStages", color = NeonPurple, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                    Text("مراحل مكتملة", color = Color.LightGray, fontSize = 12.sp)
-                }
-            }
-        }
-        
-        Spacer(Modifier.height(16.dp))
-        
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Button(
-                onClick = { 
-                    val intent = Intent(context, SolverService::class.java).putExtra("platform", "qureo").putExtra("action", "all")
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
-                },
-                modifier = Modifier.weight(1f).height(60.dp).border(2.dp, NeonGreen, CutCornerShape),
-                shape = CutCornerShape, colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
-            ) {
-                Icon(Icons.Default.CheckCircle, null, tint = NeonGreen)
-                Spacer(Modifier.width(4.dp))
-                Text("حل الكل", color = NeonGreen, fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.width(16.dp))
-            Button(
-                onClick = { },
-                modifier = Modifier.weight(1f).height(60.dp).border(2.dp, NeonPurple, CutCornerShape),
-                shape = CutCornerShape, colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
-            ) {
-                Icon(Icons.Default.Refresh, null, tint = NeonPurple)
-                Spacer(Modifier.width(4.dp))
-                Text("مراجعة الكل", color = NeonPurple, fontWeight = FontWeight.Bold)
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(chapterList) { (chapId, score) ->
-                val isPerfect = score > 0
-                val borderColor = if (isPerfect) NeonGreen else NeonBlue
-                Box(
-                    Modifier.fillMaxWidth().height(90.dp).border(2.dp, borderColor, CutCornerShape).clip(CutCornerShape).background(Color(0xFF0A0F1D)).clickable {
-                        val intent = Intent(context, SolverService::class.java).putExtra("platform", "qureo").putExtra("action", "single").putExtra("item_id", "مرحلة ${chapId - 90000}")
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
-                    },
-                    contentAlignment = Alignment.Center
-                ) {
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Box(Modifier.weight(1f).height(80.dp).border(2.dp, NeonBlue, RoundedCornerShape(12.dp)).background(Color(0xFF0A0F1D)), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.MenuBook, null, tint = borderColor, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("مرحلة ${chapId - 90000}", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("${chapterList.size}", color = NeonBlue, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                        Text("إجمالي المراحل", color = Color.LightGray, fontSize = 12.sp)
+                    }
+                }
+                Spacer(Modifier.width(16.dp))
+                Box(Modifier.weight(1f).height(80.dp).border(2.dp, NeonPurple, RoundedCornerShape(12.dp)).background(Color(0xFF0A0F1D)), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$completedStages", color = NeonPurple, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                        Text("مراحل مكتملة", color = Color.LightGray, fontSize = 12.sp)
+                    }
+                }
+            }
+            
+            Spacer(Modifier.height(16.dp))
+            
+            LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(chapterList) { (chapId, score) ->
+                    val isPerfect = score >= 12
+                    val borderColor = if (isPerfect) NeonGreen else NeonBlue
+                    Box(
+                        Modifier.fillMaxWidth().height(80.dp).border(1.dp, borderColor, RoundedCornerShape(8.dp)).background(Color(0xFF0A0F1D)).clickable {
+                            val intent = Intent(context, SolverService::class.java).putExtra("platform", platform).putExtra("item_id", chapId.toString())
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent) else context.startService(intent)
+                        },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(if (platform == "qureo") "مرحلة $chapId" else "اختبار $chapId", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("$score / 20", color = borderColor, fontSize = 12.sp)
                         }
-                        Text("$score / 5", color = borderColor, fontSize = 14.sp)
                     }
                 }
             }
         }
-        
-        NavigationBar(containerColor = Color(0xFF0A0F1D), modifier = Modifier.border(1.dp, NeonBlue, RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))) {
-            NavigationBarItem(selected = false, onClick = { }, icon = { Icon(Icons.Default.Settings, null, tint = NeonBlue) }, label = { Text("الإعدادات", color = NeonBlue) })
-            NavigationBarItem(selected = true, onClick = { }, icon = { Icon(Icons.Default.Home, null, tint = NeonBlue) }, label = { Text("الرئيسية", color = NeonBlue) })
-            NavigationBarItem(selected = false, onClick = { }, icon = { Icon(Icons.Default.List, null, tint = NeonBlue) }, label = { Text("السجل", color = NeonBlue) })
-        }
     }
-}
-
-suspend fun downloadApk(context: Context, url: String, onProgress: (Float) -> Unit): File? = withContext(Dispatchers.IO) {
-    try {
-        val client = OkHttpClient()
-        val response = client.newCall(Request.Builder().url(url).build()).execute()
-        if (!response.isSuccessful) return@withContext null
-        val body = response.body ?: return@withContext null
-        val totalBytes = body.contentLength()
-        val file = File(context.cacheDir, "update.apk")
-        if (file.exists()) file.delete()
-        body.byteStream().use { input ->
-            FileOutputStream(file).use { output ->
-                val buffer = ByteArray(8192)
-                var bytesRead: Int
-                var totalRead = 0L
-                while (input.read(buffer).also { bytesRead = it } != -1) {
-                    output.write(buffer, 0, bytesRead)
-                    totalRead += bytesRead
-                    if (totalBytes > 0) onProgress(totalRead.toFloat() / totalBytes)
-                }
-            }
-        }
-        file
-    } catch (e: Exception) { null }
-}
-
-fun installApk(context: Context, file: File) {
-    try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).setData(Uri.parse("package:" + context.packageName)))
-            return
-        }
-        val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-    } catch (e: Exception) { e.printStackTrace() }
 }
