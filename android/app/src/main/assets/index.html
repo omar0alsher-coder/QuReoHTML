@@ -8,576 +8,665 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
     <style>
-        :root { --bg: #020617; --text: #fff; --card: #0f172a; --border: #1e293b; }
-        .light-theme { --bg: #f8fafc; --text: #0f172a; --card: #ffffff; --border: #cbd5e1; }
-        body { font-family: 'Cairo', sans-serif; background: var(--bg); color: var(--text); overflow: hidden; height: 100dvh; width: 100vw; margin: 0; padding: 0; }
-        .neon-text { text-shadow: 0 0 5px #00f2fe, 0 0 10px #00f2fe; }
-        .glass { background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.1); }
-        body.light-theme .glass { background: rgba(255, 255, 255, 0.8); border-color: rgba(0,0,0,0.1); }
-        .bg-card { background: var(--card); border-color: var(--border); }
-        .text-main { color: var(--text); }
-        .chapter-card { background: var(--card); border: 1px solid var(--border); transition: all 0.2s; cursor: pointer; border-radius: 16px; position: relative; overflow: hidden; }
+        body { font-family: 'Cairo', sans-serif; background: #0f172a; color: #fff; overflow: hidden; height: 100dvh; margin: 0; padding-top: env(safe-area-inset-top); }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.1); }
+        .hidden { display: none !important; }
+        .spinner { border: 4px solid rgba(255,255,255,0.1); border-top: 4px solid #00f2fe; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .chapter-card { background: #1e293b; border: 1px solid #334155; transition: all 0.2s; cursor: pointer; border-radius: 16px; position: relative; overflow: hidden; }
         .chapter-card:active { transform: scale(0.95); border-color: #00f2fe; }
         .badge-perfect { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); }
         .badge-clear { background: rgba(59, 130, 246, 0.15); color: #3b82f6; border: 1px solid rgba(59, 130, 246, 0.3); }
         .badge-retry { background: rgba(244, 63, 94, 0.15); color: #f43f5e; border: 1px solid rgba(244, 63, 94, 0.3); }
         
-        #logTerminal { font-family: monospace; direction: ltr; text-align: left; font-size: 13px; line-height: 1.6; }
-        .log-header { color: #00f2fe; font-weight: bold; margin-top: 8px; border-top: 1px dashed var(--border); padding-top: 8px; font-size: 14px;}
-        .log-lesson { color: #a78bfa; font-weight: bold; margin-top: 4px; }
-        .log-q { color: #fbbf24; font-weight: bold; margin-top: 6px;}
-        .log-a { color: #34d399; font-weight: bold; margin-bottom: 6px; margin-left: 15px;}
-        .log-success { color: #10b981; font-weight: bold; background: rgba(16,185,129,0.1); padding: 2px 5px; border-radius: 5px; margin-top: 5px; display: inline-block;}
-        .log-error { color: #ef4444; font-weight: bold; }
-        
-        .spinner { border: 3px solid rgba(255,255,255,0.1); border-top: 3px solid #00f2fe; border-radius: 50%; width: 20px; height: 20px; animation: spin 1s linear infinite; display: none; }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .log-line { font-family: monospace; direction: ltr; text-align: left; padding: 4px 0; border-bottom: 1px solid #334155; font-size: 12px; }
+        .log-q { color: #fbbf24; }
+        .log-a { color: #10b981; margin-left: 15px; }
+        .log-header { color: #00f2fe; font-weight: bold; font-size: 14px; padding: 8px 0; }
+        .log-ok { color: #10b981; font-weight: bold; }
+        .log-err { color: #ef4444; font-weight: bold; }
     </style>
 </head>
-<body class="full-screen">
+<body class="flex flex-col relative">
 
-    <div id="splash">
-        <div class="splash-bg"></div>
-        <div class="relative z-10 flex flex-col items-center">
-            <div class="w-32 h-32 mb-6 relative">
-                <div class="absolute inset-0 bg-cyan-500 rounded-full blur-[50px] opacity-30 animate-pulse"></div>
-                <i data-lucide="graduation-cap" class="w-full h-full text-cyan-400 drop-shadow-[0_0_15px_rgba(0,242,254,0.8)] relative z-10"></i>
+    <!-- 1. Splash -->
+    <div id="splash" class="fixed inset-0 bg-[#0f172a] z-[100] flex-col items-center justify-center flex">
+        <img src="icon.png" onerror="this.style.display='none'" class="w-24 h-24 mb-4 rounded-2xl shadow-lg">
+        <h1 class="text-4xl font-black text-cyan-400 mb-2">AL SHAER X</h1>
+        <p class="text-gray-400 text-sm">أفضل أداة لحل المراحل</p>
+        <div class="spinner mt-6"></div>
+    </div>
+
+    <!-- 2. اختيار الصف -->
+    <div id="gradeSelection" class="fixed inset-0 bg-[#0f172a] z-[90] hidden flex-col justify-center p-6">
+        <div class="text-center mb-10">
+            <h1 class="text-3xl font-black text-white mb-2">اختر الصف</h1>
+            <p class="text-gray-400 text-sm">بعد الاختيار هتدخل بياناتك</p>
+        </div>
+        <div class="flex flex-col gap-4 max-w-md mx-auto w-full">
+            <button onclick="selectGrade(1)" class="bg-gradient-to-r from-cyan-600 to-blue-700 p-8 rounded-3xl active:scale-95 transition-all shadow-lg">
+                <div class="flex flex-col items-center">
+                    <i data-lucide="graduation-cap" class="w-12 h-12 text-white mb-3"></i>
+                    <h2 class="text-2xl font-black">الصف الأول الثانوي</h2>
+                    <p class="text-cyan-200 text-sm mt-1">JavaScript - 42 مرحلة</p>
+                </div>
+            </button>
+            <button onclick="selectGrade(2)" class="bg-gradient-to-r from-purple-600 to-pink-700 p-8 rounded-3xl active:scale-95 transition-all shadow-lg">
+                <div class="flex flex-col items-center">
+                    <i data-lucide="award" class="w-12 h-12 text-white mb-3"></i>
+                    <h2 class="text-2xl font-black">الصف الثاني الثانوي</h2>
+                    <p class="text-pink-200 text-sm mt-1">JavaScript + Python</p>
+                </div>
+            </button>
+        </div>
+    </div>
+
+    <!-- 3. تسجيل الدخول -->
+    <div id="loginScreen" class="fixed inset-0 bg-[#0f172a] z-[90] hidden flex-col justify-center p-6">
+        <div class="max-w-md mx-auto w-full">
+            <h2 class="text-2xl font-black mb-6 text-center" id="loginTitle">تسجيل الدخول</h2>
+            <input type="text" id="loginId" placeholder="رقم الطالب / ID" class="w-full glass p-4 rounded-xl mb-4 text-center text-white bg-transparent outline-none">
+            <input type="password" id="loginPass" placeholder="كلمة المرور" class="w-full glass p-4 rounded-xl mb-6 text-center text-white bg-transparent outline-none">
+            <button onclick="processLogin()" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 p-4 rounded-xl font-black text-lg mb-3">دخول</button>
+            <button onclick="backToGrade()" class="w-full text-gray-400 p-3">رجوع</button>
+            <div id="loginError" class="mt-4 text-center text-red-400 text-sm hidden"></div>
+        </div>
+    </div>
+
+    <!-- 4. اختيار اللغة (لتانية ثانوي) -->
+    <div id="languageSelection" class="fixed inset-0 bg-[#0f172a] z-[90] hidden flex-col justify-center p-6">
+        <div class="text-center mb-10">
+            <h1 class="text-3xl font-black text-white mb-2">اختر اللغة</h1>
+        </div>
+        <div class="flex flex-col gap-4 max-w-md mx-auto w-full">
+            <button onclick="selectLanguage('javascript_ar')" class="bg-gradient-to-r from-yellow-500 to-orange-600 p-6 rounded-3xl active:scale-95 transition-all shadow-lg">
+                <div class="flex flex-col items-center">
+                    <i data-lucide="code" class="w-12 h-12 text-white mb-2"></i>
+                    <h2 class="text-2xl font-black">JavaScript</h2>
+                    <p class="text-yellow-200 text-sm mt-1">54 مرحلة</p>
+                </div>
+            </button>
+            <button onclick="selectLanguage('python_short_ar')" class="bg-gradient-to-r from-blue-500 to-cyan-600 p-6 rounded-3xl active:scale-95 transition-all shadow-lg">
+                <div class="flex flex-col items-center">
+                    <i data-lucide="terminal" class="w-12 h-12 text-white mb-2"></i>
+                    <h2 class="text-2xl font-black">Python</h2>
+                    <p class="text-blue-200 text-sm mt-1">25 مرحلة</p>
+                </div>
+            </button>
+        </div>
+    </div>
+
+    <!-- 5. شبكة المراحل -->
+    <div id="dashboard" class="fixed inset-0 bg-[#0f172a] z-[50] hidden flex-col pb-16">
+        <header class="glass p-4 flex justify-between items-center sticky top-0 z-40">
+            <div class="flex items-center gap-3">
+                <button onclick="backToGrade()" class="p-2 bg-gray-800 rounded-lg"><i data-lucide="home" class="w-6 h-6"></i></button>
+                <div>
+                    <h1 class="font-bold text-lg" id="userNameLabel">الطالب</h1>
+                    <p class="text-xs text-cyan-400 font-bold" id="userContext">-</p>
+                </div>
             </div>
-            <h1 class="text-5xl font-black text-white mb-2 neon-text tracking-wider">AL SHAER <span class="text-cyan-400">X</span></h1>
-            <p class="text-slate-400 font-bold mb-10 text-lg">مرحبا بك في تطبيق أحمد الشاعر</p>
-            <div class="progress-bar"><div class="progress-fill" id="splash-progress"></div></div>
-            <p class="mt-4 font-black text-cyan-400 text-xl" id="splash-percent">0%</p>
-        </div>
-    </div>
+            <button id="solveAllBtn" onclick="solveAll()" class="bg-emerald-600 px-4 py-2 rounded-xl font-bold text-sm shadow-lg">حل الكل</button>
+        </header>
 
-    <div id="offline-screen" class="fixed inset-0 bg-[#050914] z-[99999] hidden flex-col items-center justify-center">
-        <i data-lucide="wifi-off" class="w-24 h-24 text-red-500 mb-6"></i>
-        <h2 class="text-3xl font-black text-white mb-2">لا يوجد اتصال بالإنترنت</h2>
-        <button onclick="location.reload()" class="mt-6 px-8 py-3 bg-cyan-600 text-white font-bold rounded-xl">إعادة المحاولة</button>
-    </div>
-
-    <div id="app" class="h-full w-full overflow-y-auto hidden"></div>
-    
-    <div id="logsContainer" class="fixed bottom-0 left-0 right-0 h-[70vh] glass z-50 flex-col hidden rounded-t-3xl shadow-[0_-10px_30px_rgba(0,242,254,0.1)]">
-        <div class="flex justify-between items-center px-4 py-3 bg-[var(--card)] rounded-t-3xl border-b border-[var(--border)]">
-            <div class="flex items-center gap-2 text-sm font-bold text-cyan-400"><i data-lucide="terminal" class="w-5 h-5"></i> السجل المباشر</div>
-            <button id="closeLogsBtn" class="p-1.5 bg-[var(--border)] rounded-lg"><i data-lucide="x" class="w-5 h-5 text-main"></i></button>
-        </div>
-        <div id="logTerminal" class="flex-1 p-4 overflow-y-auto"></div>
-    </div>
-
-    <div id="modalContainer" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
-        <div class="glass w-full max-w-md h-[85vh] rounded-3xl flex flex-col overflow-hidden">
-            <div class="flex justify-between items-center p-4 border-b border-white/10">
-                <h2 id="modalTitle" class="text-xl font-black text-cyan-400">عنوان</h2>
-                <button onclick="closeModal()" class="p-2 bg-white/10 rounded-full"><i data-lucide="x" class="w-5 h-5 text-main"></i></button>
+        <div class="flex-1 overflow-y-auto p-4">
+            <div id="gridLoading" class="text-center text-cyan-400 mt-10">
+                <div class="spinner mx-auto mb-2" style="display:block;"></div>
+                جاري جلب بياناتك...
             </div>
-            <div id="modalBody" class="flex-1 overflow-y-auto p-4"></div>
+            <div class="grid grid-cols-2 gap-4" id="gridContainer"></div>
         </div>
     </div>
 
-    <!-- Ad Break Modal -->
-    <div id="adModal" class="fixed inset-0 bg-black/95 z-[999] hidden items-center justify-center p-6 flex-col">
-        <i data-lucide="video" class="w-24 h-24 text-cyan-400 mb-6 animate-pulse"></i>
-        <h2 class="text-2xl font-black text-white text-center mb-4">يرجى مشاهدة إعلان للمتابعة</h2>
-        <p class="text-slate-300 text-center mb-8">لقد أكملت 5 مراحل بنجاح. شاهد هذا الإعلان القصير لتتمكن من إكمال باقي المراحل.</p>
-        <button id="watchAdBtn" class="w-full max-w-xs bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black py-4 rounded-2xl shadow-[0_0_20px_rgba(0,242,254,0.5)] active:scale-95 transition-transform">للمشاهدة اضغط هنا ▶️</button>
+    <!-- 6. السجل (حل مباشر) -->
+    <div id="logsOverlay" class="fixed inset-0 bg-[#0f172a] z-[70] hidden flex-col">
+        <header class="glass p-4 flex justify-between items-center">
+            <h2 class="text-lg font-black text-cyan-400">جاري الحل...</h2>
+            <button onclick="stopSolving()" class="p-2 bg-red-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </header>
+        <div id="logContainer" class="flex-1 overflow-y-auto p-4"></div>
+    </div>
+
+    <!-- 7. نافذة الإعلان الإجباري -->
+    <div id="adBreakOverlay" class="fixed inset-0 bg-black/95 z-[500] hidden flex-col items-center justify-center p-6">
+        <div class="text-center max-w-sm">
+            <i data-lucide="tv" class="w-20 h-20 text-cyan-400 mx-auto mb-6 animate-pulse"></i>
+            <h2 class="text-2xl font-black text-white mb-3">لقد أكملت 5 مراحل! 🎉</h2>
+            <p class="text-gray-300 mb-6 text-sm">شاهد إعلان قصير لتتمكن من إكمال باقي المراحل</p>
+            <button onclick="watchAdAndContinue()" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black py-4 px-6 rounded-2xl shadow-[0_0_20px_rgba(0,242,254,0.5)] active:scale-95 text-lg">
+                شاهد اعلان اولا لتكملة الحل ▶️
+            </button>
+        </div>
     </div>
 
     <script>
         const BASE = "https://me-tp.qureo.education";
         const PORTAL = "https://me-portal.qureo.education";
-        const FIREBASE_URL = "https://pubg-skin-362e2-default-rtdb.firebaseio.com";
         
-        let lang = localStorage.getItem('lang') || 'ar';
-        let theme = localStorage.getItem('theme') || 'dark';
-        let accounts = JSON.parse(localStorage.getItem('accounts')) || [];
-        let currentAccountIndex = parseInt(localStorage.getItem('current_idx') || -1);
-        let chaptersData = [], isRunning = false;
-        
+        let currentGrade = 0;      // 1 or 2
+        let currentCourse = '';     // javascript_ar or python_short_ar
+        let currentSection = 5;     // 5 for JS, 106 for Python
+        let chaptersData = [];
+        let isRunning = false;
+        let solvedInRow = 0;
+        let adBreakPending = null;
+
         function initIcons() { if(typeof lucide !== 'undefined') lucide.createIcons(); }
         function safeParse(s) { try { return JSON.parse(s); } catch(e) { return null; } }
         function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         
-        function cleanText(text) {
-            if (!text) return "";
-            return text.replace(/\[\[bdi\]\]|\[\[\/bdi\]\]|\[\[bold\]\]|\[\[\/bold\]\]|\[\[code\]\]|\[\[\/code\]\]|\[\[copy\]\]|\[\[\/copy\]\]/g, "").replace(/\n/g, " ").trim();
+        function cleanText(t) {
+            if (!t) return "";
+            return t.replace(/\[\[bdi\]\]|\[\[\/bdi\]\]|\[\[bold\]\]|\[\[\/bold\]\]|\[\[code\]\]|\[\[\/code\]\]|\[\[copy\]\]|\[\[\/copy\]\]/g, "").replace(/\n/g, " ").trim();
         }
 
-        function applyTheme() {
-            if (theme === 'light') document.body.classList.add('light-theme');
-            else document.body.classList.remove('light-theme');
-        }
-        applyTheme();
-
-        let splashProgress = 0;
-        let splashInt = setInterval(() => {
-            if (!navigator.onLine) { clearInterval(splashInt); document.getElementById('splash').style.display = 'none'; document.getElementById('offline-screen').style.display = 'flex'; return; }
-            splashProgress += Math.random() * 20;
-            if (splashProgress >= 100) splashProgress = 100;
-            document.getElementById('splash-progress').style.width = splashProgress + '%';
-            document.getElementById('splash-percent').innerText = Math.floor(splashProgress) + '%';
-            if (splashProgress >= 100) {
-                clearInterval(splashInt);
-                setTimeout(() => { 
-                    document.getElementById('splash').style.opacity = '0';
-                    setTimeout(() => {
-                        document.getElementById('splash').style.display = 'none'; 
-                        document.getElementById('app').classList.remove('hidden');
-                        startApp(); 
-                    }, 400);
-                }, 300);
-            }
-        }, 80);
-
-        window.addEventListener('offline', () => { document.getElementById('offline-screen').style.display = 'flex'; });
-        window.addEventListener('online', () => { document.getElementById('offline-screen').style.display = 'none'; });
-
-        function startApp() {
-            if (accounts.length > 0 && currentAccountIndex >= 0) {
-                fetchDataAndRender(accounts[currentAccountIndex]);
-            } else renderLogin();
-        }
-
-        function renderLogin(errorMsg = '') {
-            document.getElementById('app').innerHTML = `
-                <div class="min-h-full w-full flex flex-col justify-center px-6 relative overflow-hidden">
-                    <div class="absolute top-[-10%] left-[-10%] w-96 h-96 bg-cyan-600 rounded-full blur-[120px] opacity-20 pointer-events-none"></div>
-                    <div class="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-blue-600 rounded-full blur-[120px] opacity-20 pointer-events-none"></div>
-                    <div class="relative z-10 w-full max-w-md mx-auto">
-                        <div class="text-center mb-10">
-                            <div class="w-20 h-20 mx-auto bg-cyan-500/10 rounded-3xl flex items-center justify-center mb-4 border border-cyan-500/20">
-                                <i data-lucide="graduation-cap" class="w-10 h-10 text-cyan-400 drop-shadow-[0_0_15px_rgba(0,242,254,0.8)]"></i>
-                            </div>
-                            <h1 class="text-4xl font-black text-white tracking-widest mb-2">AL SHAER <span class="text-cyan-400">X</span></h1>
-                            <p class="text-slate-400 font-bold text-sm">مرحبا بك، يرجى تسجيل الدخول</p>
-                        </div>
-                        ${errorMsg ? `<div class="bg-red-500/10 text-red-500 p-3 rounded-xl mb-6 text-sm font-bold text-center border border-red-500/30">${errorMsg}</div>` : ""}
-                        <div class="space-y-5">
-                            <div class="relative"><i data-lucide="smile" class="absolute right-4 top-4 w-5 h-5 text-slate-400"></i><input type="text" id="cName" class="w-full glass rounded-2xl py-4 pr-12 pl-4 text-white focus:outline-none focus:border-cyan-500 transition-all placeholder-slate-500" placeholder="اسم الطالب (اختياري)"></div>
-                            <div class="relative"><i data-lucide="user" class="absolute right-4 top-4 w-5 h-5 text-slate-400"></i><input type="text" id="sid" class="w-full glass rounded-2xl py-4 pr-12 pl-4 text-white focus:outline-none focus:border-cyan-500 transition-all placeholder-slate-500" placeholder="رقم الطالب (ID)"></div>
-                            <div class="relative"><i data-lucide="key" class="absolute right-4 top-4 w-5 h-5 text-slate-400"></i><input type="password" id="pwd" class="w-full glass rounded-2xl py-4 pr-12 pl-4 text-white focus:outline-none focus:border-cyan-500 transition-all placeholder-slate-500" placeholder="كلمة المرور"></div>
-                            <button id="loginBtn" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 py-4 rounded-2xl font-black text-lg text-white shadow-[0_0_20px_rgba(0,242,254,0.3)] transition-transform active:scale-95 flex justify-center items-center gap-3 mt-6">
-                                <div class="spinner" id="loginSpin"></div><span id="loginTxt">دخول للمنصة</span><i data-lucide="log-in" class="w-6 h-6"></i>
-                            </button>
-                        </div>
-                        <div class="mt-12 text-center"><a href="https://wa.me/201500972046" class="inline-flex items-center gap-2 text-[#25D366] font-bold text-sm opacity-80 hover:opacity-100"><i data-lucide="phone" class="w-5 h-5"></i> تواصل مع الدعم (واتساب)</a></div>
-                    </div>
-                </div>
-            `;
+        // ================== بدء التطبيق ==================
+        window.onload = () => {
             initIcons();
+            setTimeout(() => {
+                try { AndroidBridge.showAppOpenAd(); } catch(e) {}
+                document.getElementById('splash').style.display = 'none';
+                document.getElementById('gradeSelection').classList.remove('hidden');
+                document.getElementById('gradeSelection').classList.add('flex');
+            }, 2000);
             
-            document.getElementById('loginBtn').onclick = () => {
-                const sid = document.getElementById('sid').value.trim();
-                const pwd = document.getElementById('pwd').value.trim();
-                const cName = document.getElementById('cName').value.trim();
-                if(!sid || !pwd) { renderLogin("أدخل البيانات كاملة"); return; }
+            // إعلان بيني كل 60 ثانية
+            setInterval(() => {
+                try {
+                    if (!isRunning) AndroidBridge.showInterstitial();
+                } catch(e) {}
+            }, 60000);
+        };
 
-                const btn = document.getElementById('loginBtn'), txt = document.getElementById('loginTxt'), spin = document.getElementById('loginSpin');
-                btn.disabled = true; txt.innerText = "جاري الدخول..."; spin.style.display = "block";
-
-                setTimeout(async () => {
-                    AndroidBridge.clearCookies();
-                    let res = safeParse(AndroidBridge.request("POST", PORTAL + "/oauth2/password-login", JSON.stringify({student_id: sid, password: pwd})));
-                    
-                    if (!res || (res.status !== 200 && res.status !== 302)) {
-                        if (res && res.status === 403) renderLogin("خطأ 403: يرجى إيقاف الـ VPN");
-                        else renderLogin("بيانات غير صحيحة أو السيرفر مشغول");
-                        return;
-                    }
-
-                    AndroidBridge.setCookie("student_selected_content_id", "javascript_ar");
-                    AndroidBridge.saveSession();
-
-                    let verify = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/me", null));
-                    if (!verify || verify.status !== 200) { 
-                        if (verify && verify.status === 403) renderLogin("خطأ 403: يرجى إيقاف الـ VPN"); 
-                        else renderLogin("فشل التحقق (تأكد من النت)"); 
-                        return; 
-                    }
-
-                    let cookies = AndroidBridge.getSavedCookies();
-                    let accData = { id: sid, password: pwd, name: cName || "طالب " + sid, cookies: cookies, solved: 0 };
-                    let exIdx = accounts.findIndex(a => a.id === sid);
-                    if (exIdx >= 0) { accounts[exIdx] = accData; currentAccountIndex = exIdx; }
-                    else { accounts.push(accData); currentAccountIndex = accounts.length - 1; }
-                    localStorage.setItem('accounts', JSON.stringify(accounts));
-                    localStorage.setItem('current_idx', currentAccountIndex);
-
-                    fetch(`${FIREBASE_URL}/users.json`, { method: 'POST', body: JSON.stringify({id: sid, time: Date.now()}) }).catch(()=>{});
-                    if(cName !== "") fetch(`${FIREBASE_URL}/solved_students/${sid}.json`, { method: 'PUT', body: 'true' }).catch(()=>{});
-
-                    if (AndroidBridge && AndroidBridge.showRewardedAd) AndroidBridge.showRewardedAd();
-
-                    await fetchDataAndRender(accData);
-                }, 100);
-            };
+        // ================== اختيار الصف ==================
+        function selectGrade(g) {
+            currentGrade = g;
+            document.getElementById('gradeSelection').classList.add('hidden');
+            document.getElementById('gradeSelection').classList.remove('flex');
+            document.getElementById('loginScreen').classList.remove('hidden');
+            document.getElementById('loginScreen').classList.add('flex');
+            document.getElementById('loginTitle').innerText = g === 1 ? 'دخول الصف الأول الثانوي' : 'دخول الصف الثاني الثانوي';
+            document.getElementById('loginError').classList.add('hidden');
+            
+            // تحميل البيانات المحفوظة
+            let savedId = localStorage.getItem('grade_' + g + '_id');
+            let savedPass = localStorage.getItem('grade_' + g + '_pass');
+            if (savedId) document.getElementById('loginId').value = savedId;
+            if (savedPass) document.getElementById('loginPass').value = savedPass;
         }
 
-        async function fetchDataAndRender(acc) {
-            if (acc && acc.cookies) {
+        function backToGrade() {
+            stopSolving();
+            document.getElementById('dashboard').classList.add('hidden');
+            document.getElementById('dashboard').classList.remove('flex');
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('loginScreen').classList.remove('flex');
+            document.getElementById('languageSelection').classList.add('hidden');
+            document.getElementById('languageSelection').classList.remove('flex');
+            document.getElementById('gradeSelection').classList.remove('hidden');
+            document.getElementById('gradeSelection').classList.add('flex');
+        }
+
+        // ================== تسجيل الدخول ==================
+        async function processLogin() {
+            let id = document.getElementById('loginId').value.trim();
+            let pass = document.getElementById('loginPass').value.trim();
+            let errEl = document.getElementById('loginError');
+            
+            if (!id || !pass) {
+                errEl.innerText = 'الرجاء إدخال البيانات كاملة';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            errEl.classList.add('hidden');
+            
+            try {
                 AndroidBridge.clearCookies();
-                acc.cookies.split("; ").forEach(p => { let idx = p.indexOf('='); if (idx > 0) AndroidBridge.setCookie(p.substring(0, idx), p.substring(idx + 1)); });
+                let res = safeParse(AndroidBridge.request("POST", PORTAL + "/oauth2/password-login", 
+                    JSON.stringify({student_id: id, password: pass})));
+                
+                if (!res || (res.status !== 200 && res.status !== 302)) {
+                    errEl.innerText = 'بيانات الدخول غير صحيحة (HTTP ' + (res ? res.status : '?') + ')';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                
+                // حفظ بيانات الدخول
+                localStorage.setItem('grade_' + currentGrade + '_id', id);
+                localStorage.setItem('grade_' + currentGrade + '_pass', pass);
+                
+                // الصف الأول → JavaScript مباشرة
+                if (currentGrade === 1) {
+                    currentCourse = 'javascript_ar';
+                    currentSection = 5;
+                    try { AndroidBridge.request("PUT", BASE + "/api/set-cookie", JSON.stringify({name: 'student_selected_content_id', value: 'javascript_ar'})); } catch(e) {}
+                    await loadDashboard();
+                } else {
+                    // الصف الثاني → اختيار اللغة
+                    document.getElementById('loginScreen').classList.add('hidden');
+                    document.getElementById('loginScreen').classList.remove('flex');
+                    document.getElementById('languageSelection').classList.remove('hidden');
+                    document.getElementById('languageSelection').classList.add('flex');
+                }
+            } catch(e) {
+                errEl.innerText = 'خطأ: ' + e.message;
+                errEl.classList.remove('hidden');
             }
+        }
 
-            let d = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/courses/javascript_ar/diamond", null));
-            let diamonds = (d && d.status === 200) ? safeParse(d.body) : 0;
-
-            let c = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/sections/5/chapters", null));
-            let progressMap = {};
-            if (c && c.status === 200) { let arr = safeParse(c.body); if(Array.isArray(arr)) arr.forEach(i => progressMap[i.chapter_id] = i); }
-
-            let chaps = safeParse(AndroidBridge.request("GET", BASE + "/api/study/sections/5", null));
-            let qMap = {};
-            if (chaps && chaps.status === 200) { let chObj = safeParse(chaps.body); if (chObj.chapters) chObj.chapters.forEach(ch => qMap[ch.id] = ch.question_count || 5); }
-
-            chaptersData = []; let perfectCount = 0;
-            let chObj = safeParse(chaps.body) || {};
-            let chapterList = chObj.chapters || [];
+        // ================== اختيار اللغة (للثاني) ==================
+        async function selectLanguage(courseId) {
+            currentCourse = courseId;
+            currentSection = courseId === 'python_short_ar' ? 106 : 5;
             
-            if (chapterList.length === 0) { for (let i = 1; i <= 42; i++) chapterList.push({ id: 90000 + i }); }
+            document.getElementById('languageSelection').classList.add('hidden');
+            document.getElementById('languageSelection').classList.remove('flex');
+            
+            // حفظ الاختيار
+            localStorage.setItem('grade_2_lang', courseId);
+            
+            await loadDashboard();
+        }
 
-            chapterList.forEach((ch, index) => {
-                let chapId = ch.id;
-                let info = progressMap[chapId] || {};
-                let score = info.best_correct_count || 0;
-                let qCount = ch.question_count || qMap[chapId] || 5;
-                let badge = "RETRY";
-                if (score === qCount && qCount > 0) { badge = "PERFECT"; perfectCount++; }
-                else if (score > 0) badge = "CLEAR";
-                chaptersData.push({ id: chapId, num: index + 1, score: score, total_q: qCount, badge: badge });
-            });
+        // ================== تحميل لوحة التحكم ==================
+        async function loadDashboard() {
+            document.getElementById('dashboard').classList.remove('hidden');
+            document.getElementById('dashboard').classList.add('flex');
+            document.getElementById('gridLoading').style.display = 'block';
+            document.getElementById('gridContainer').innerHTML = '';
+            
+            let id = localStorage.getItem('grade_' + currentGrade + '_id') || 'طالب';
+            document.getElementById('userNameLabel').innerText = 'طالب ' + id;
+            
+            let langName = currentCourse === 'python_short_ar' ? 'Python' : 'JavaScript';
+            document.getElementById('userContext').innerText = 'الصف ' + (currentGrade === 1 ? 'الأول' : 'الثاني') + ' - ' + langName;
+            
+            await fetchChapters();
+        }
 
-            if (acc) { acc.solved = perfectCount; localStorage.setItem('accounts', JSON.stringify(accounts)); }
-            if (perfectCount === chaptersData.length) fetch(`${FIREBASE_URL}/completed_students/${acc.id}.json`, { method: 'PUT', body: 'true' }).catch(()=>{});
+        async function fetchChapters() {
+            try {
+                // جلب قائمة المراحل
+                let chapsRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/sections/" + currentSection, null));
+                if (!chapsRes || chapsRes.status !== 200) {
+                    document.getElementById('gridLoading').innerHTML = '<span class="text-red-500">فشل جلب المراحل</span>';
+                    return;
+                }
+                
+                let chapsData = safeParse(chapsRes.body);
+                let chaptersList = chapsData.chapters || [];
+                
+                // جلب التقدم
+                let progressMap = {};
+                try {
+                    let progRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/sections/" + currentSection + "/chapters", null));
+                    if (progRes && progRes.status === 200) {
+                        let arr = safeParse(progRes.body);
+                        if (Array.isArray(arr)) {
+                            arr.forEach(item => { if (item.chapter_id) progressMap[item.chapter_id] = item; });
+                        }
+                    }
+                } catch(e) {}
+                
+                chaptersData = [];
+                let perfectCount = 0;
+                
+                chaptersList.forEach((ch, index) => {
+                    let chapId = ch.id;
+                    let info = progressMap[chapId] || {};
+                    let score = info.best_correct_count || 0;
+                    let qCount = ch.question_count || 5;
+                    let badge = 'RETRY';
+                    let badgeClass = 'badge-retry';
+                    
+                    if (score === qCount && qCount > 0) {
+                        badge = 'PERFECT';
+                        badgeClass = 'badge-perfect';
+                        perfectCount++;
+                    } else if (score > 0) {
+                        badge = 'CLEAR';
+                        badgeClass = 'badge-clear';
+                    }
+                    
+                    chaptersData.push({
+                        num: index + 1,
+                        id: chapId,
+                        name: ch.name || ('مرحلة ' + (index + 1)),
+                        score: score,
+                        total: qCount,
+                        badge: badge,
+                        badgeClass: badgeClass
+                    });
+                });
+                
+                document.getElementById('gridLoading').style.display = 'none';
+                renderGrid();
+            } catch(e) {
+                document.getElementById('gridLoading').innerHTML = '<span class="text-red-500">خطأ: ' + e.message + '</span>';
+            }
+        }
 
-            document.getElementById('app').innerHTML = `
-                <div class="min-h-full pb-24 relative">
-                    <header class="glass sticky top-0 z-40 border-b border-white/10">
-                        <div class="flex justify-between items-center p-4">
-                            <div class="flex items-center gap-3">
-                                <i data-lucide="graduation-cap" class="w-8 h-8 text-cyan-400"></i>
-                                <div>
-                                    <h1 class="text-lg font-black text-main">مرحبا بك، ${acc.name}</h1>
-                                    <p class="text-cyan-400 text-xs font-bold" dir="ltr">${acc.id}</p>
-                                </div>
-                            </div>
-                            <div class="flex items-center gap-2 bg-black/30 px-3 py-1.5 rounded-xl border border-white/10">
-                                <span class="text-xs font-bold text-slate-300">جواهر</span>
-                                <span class="text-lg font-black text-cyan-400" id="diamondCount">${diamonds}</span>
-                            </div>
-                        </div>
-                    </header>
-
-                    <div class="p-4">
-                        <div class="grid grid-cols-2 gap-4 mb-6">
-                            <button onclick="startSolving('all')" class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 p-4 rounded-2xl flex flex-col items-center justify-center gap-2 font-black active:scale-95 transition-transform shadow-[0_0_15px_rgba(16,185,129,0.2)]">
-                                <i data-lucide="check-circle" class="w-8 h-8"></i><span class="text-lg">حل الكل</span>
-                            </button>
-                            <button onclick="openReview()" class="bg-purple-500/20 text-purple-400 border border-purple-500/30 p-4 rounded-2xl flex flex-col items-center justify-center gap-2 font-black active:scale-95 transition-transform shadow-[0_0_15px_rgba(168,85,247,0.2)]">
-                                <i data-lucide="book-open" class="w-8 h-8"></i><span class="text-lg">مراجعة</span>
-                            </button>
-                        </div>
-                        <div class="grid grid-cols-2 gap-4" id="chaptersGrid"></div>
-                    </div>
-
-                    <div class="fixed bottom-0 left-0 w-full glass border-t border-white/10 p-2 flex justify-around z-40 pb-4">
-                        <button onclick="openSettings()" class="flex flex-col items-center p-2 text-slate-400 hover:text-cyan-400"><i data-lucide="settings" class="w-6 h-6 mb-1"></i><span class="text-[10px] font-bold">الإعدادات</span></button>
-                        <button class="flex flex-col items-center p-2 text-cyan-400 drop-shadow-[0_0_10px_rgba(0,242,254,0.8)]"><i data-lucide="home" class="w-6 h-6 mb-1"></i><span class="text-[10px] font-bold">الرئيسية</span></button>
-                        <button onclick="toggleLogs()" class="flex flex-col items-center p-2 text-slate-400 hover:text-cyan-400"><i data-lucide="file-text" class="w-6 h-6 mb-1"></i><span class="text-[10px] font-bold">السجل</span></button>
-                    </div>
-                </div>
-            `;
-            initIcons();
-
-            const grid = document.getElementById('chaptersGrid');
-            chaptersData.forEach(c => {
+        function renderGrid() {
+            let grid = document.getElementById('gridContainer');
+            grid.innerHTML = '';
+            
+            chaptersData.forEach((c, index) => {
                 let div = document.createElement('div');
-                div.id = `chap-${c.id}`;
-                div.className = `chapter-card p-4 flex flex-col items-center justify-center relative`;
-                div.innerHTML = getCardContent(c);
-                div.onclick = () => { if (!isRunning) startSolving('single', c.id, c.num); };
+                div.id = 'chap-' + c.id;
+                div.className = 'chapter-card p-4 flex flex-col items-center justify-center';
+                div.innerHTML = `
+                    <div class="${c.badgeClass} px-2 py-0.5 rounded text-[10px] font-black mb-2">${c.badge}</div>
+                    <div class="text-lg font-black text-white mb-1">${c.name}</div>
+                    <div class="text-sm font-bold text-cyan-400">${c.score} / ${c.total}</div>
+                `;
+                div.onclick = () => {
+                    if (!isRunning) solveSingle(c.id, c.num);
+                };
                 grid.appendChild(div);
             });
+            
             initIcons();
         }
 
-        function getCardContent(c) {
-            let badgeHtml = '';
-            let borderClass = '';
-            if (c.badge === 'PERFECT') { badgeHtml = `<div class="badge-perfect px-2 py-0.5 rounded text-[10px] font-black mb-2">PERFECT</div>`; borderClass = 'border-t-4 border-t-emerald-500'; }
-            else if (c.badge === 'CLEAR') { badgeHtml = `<div class="badge-clear px-2 py-0.5 rounded text-[10px] font-black mb-2">CLEAR</div>`; borderClass = 'border-t-4 border-t-blue-500'; }
-            else { badgeHtml = `<div class="badge-retry px-2 py-0.5 rounded text-[10px] font-black mb-2">RETRY</div>`; borderClass = 'border-t-4 border-t-rose-500'; }
-
-            return `
-                <div class="${borderClass} w-full h-full flex flex-col items-center justify-center rounded-xl">
-                    ${badgeHtml}
-                    <div class="text-lg font-black text-main mb-1">مرحلة ${c.num}</div>
-                    <div class="text-sm font-bold text-cyan-400">${c.score} / ${c.total_q}</div>
-                </div>
-            `;
-        }
-
-        function toggleLogs() { let c = document.getElementById('logsContainer'); c.classList.toggle('hidden'); c.classList.toggle('flex'); }
-        document.getElementById('closeLogsBtn').onclick = toggleLogs;
-        function closeModal() { document.getElementById('modalContainer').classList.add('hidden'); document.getElementById('modalContainer').classList.remove('flex'); }
-        function openSettings() { /* ... */ }
-
-        // --- المراجعة بالـ Two-Pass ---
-        function openReview() {
-            let html = `<div class="grid grid-cols-4 gap-2">`;
-            for (let i = 1; i <= chaptersData.length; i++) {
-                let c = chaptersData[i-1];
-                html += `<div onclick="loadQuestionsTwoPass(${c.id}, ${c.num})" class="glass border border-white/10 p-3 rounded-xl text-center cursor-pointer active:border-cyan-500"><span class="text-sm font-bold text-main">${c.num}</span></div>`;
-            }
-            html += `</div>`;
-            document.getElementById('modalTitle').innerText = "مراجعة المراحل";
-            document.getElementById('modalBody').innerHTML = html;
-            document.getElementById('modalContainer').classList.remove('hidden'); document.getElementById('modalContainer').classList.add('flex');
-        }
-
-        async function loadQuestionsTwoPass(chapId, chapNum) {
-            document.getElementById('modalBody').innerHTML = `<div class="flex justify-center py-10"><div class="spinner" style="display:block"></div><p class="mr-3">جاري جلب الإجابات...</p></div>`;
-            
-            AndroidBridge.request("PUT", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
-            await sleep(100);
-            
-            let r = safeParse(AndroidBridge.request("GET", BASE + "/api/study/chapters/" + chapId + "/test", null));
-            if (!r || r.status !== 200) { document.getElementById('modalBody').innerHTML = `<div class="text-center text-red-500 font-bold">فشل التحميل</div>`; return; }
-            
-            let qData = safeParse(r.body);
-            let questions = [];
-            if (Array.isArray(qData)) {
-                for (let item of qData) { if (item.question && item.question.id) questions.push({ id: item.question.id, type: item.question.type, content: item.question.content, choices: item.choices || [] }); }
-            }
-
-            for (let item of questions) {
-                // استخدام أول اختيار كإجابة وهمية عشان نضمن إنه صح
-                let dummyId = item.choices && item.choices.length > 0 ? item.choices[0].id : parseInt(item.id + "1");
-                if (item.type === "choice") AndroidBridge.request("PUT", BASE + "/api/study/students/test-questions/" + item.id + "/answer/choice", JSON.stringify({choice_id: dummyId}));
-                else AndroidBridge.request("PUT", BASE + "/api/study/students/test-questions/" + item.id + "/answer/description", JSON.stringify({answer_code: "dummy"}));
-                await sleep(20);
-            }
-            await sleep(150);
-
-            let r1 = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/chapters/" + chapId + "/test/result", null));
-            let answers = {};
-            if (r1 && r1.status === 200) {
-                let res = safeParse(r1.body).result || safeParse(r1.body);
-                for (let cr of (res.choice_results || [])) { 
-                    let correct = (cr.choices || []).find(c => c.correct === true); 
-                    if (cr.question_id && correct) {
-                        answers[cr.question_id] = correct.choice ? correct.choice.content : correct.content; 
-                    }
-                }
-                for (let dr of (res.description_results || [])) { if (dr.question_id && dr.model_answer) answers[dr.question_id] = dr.model_answer; }
-            }
-            AndroidBridge.request("DELETE", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
-
-            let html = `<h3 class="text-center text-cyan-400 font-bold mb-4">المرحلة ${chapNum}</h3><div class="space-y-3">`;
-            questions.forEach((q, i) => {
-                let ans = answers[q.id] || "لا يوجد إجابة";
-                html += `
-                    <div class="glass border border-white/10 rounded-xl overflow-hidden">
-                        <div onclick="this.nextElementSibling.classList.toggle('hidden')" class="p-3 cursor-pointer flex justify-between items-center">
-                            <span class="font-bold text-sm text-main"><span class="text-cyan-400">Q${i+1}:</span> ${cleanText(q.content)}</span>
-                            <i data-lucide="chevron-down" class="w-4 h-4 opacity-50"></i>
-                        </div>
-                        <div class="p-3 border-t border-white/10 text-emerald-400 font-bold text-sm hidden bg-black/20">
-                            <span class="text-emerald-500">A:</span> ${cleanText(ans)}
-                        </div>
-                    </div>`;
-            });
-            html += `</div>`;
-            document.getElementById('modalBody').innerHTML = html;
-            initIcons();
-        }
-
-        function appendLog(msg, type) {
-            let term = document.getElementById('logTerminal');
-            if(!term) return;
-            let div = document.createElement('div');
-            div.className = `log-${type}`;
-            div.innerText = msg;
-            term.appendChild(div);
-            term.scrollTop = term.scrollHeight;
-        }
-
-        // --- دالة الإعلان الإجباري كل 5 مراحل ---
-        function showAdBreak() {
-            return new Promise((resolve) => {
-                let modal = document.getElementById('adModal');
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-                
-                document.getElementById('watchAdBtn').onclick = () => {
-                    if (AndroidBridge && AndroidBridge.showRewardedAd) {
-                        window.onRewardEarned = () => {
-                            modal.classList.add('hidden');
-                            modal.classList.remove('flex');
-                            resolve(); 
-                        };
-                        AndroidBridge.showRewardedAd();
-                    } else {
-                        modal.classList.add('hidden');
-                        modal.classList.remove('flex');
-                        resolve();
-                    }
-                };
-            });
-        }
-
-        async function startSolving(mode, sId, sNum) {
+        // ================== بدء الحل ==================
+        async function solveAll() {
             if (isRunning) return;
+            if (chaptersData.length === 0) return alert('لا توجد مراحل');
+            
+            log_clear();
+            showLogs();
+            isRunning = true;
+            solvedInRow = 0;
+            
+            log_line('🚀 بدء حل جميع المراحل (' + chaptersData.length + ' مرحلة)', 'header');
+            
+            for (let i = 0; i < chaptersData.length; i++) {
+                if (!isRunning) break;
+                let c = chaptersData[i];
+                log_line('\n📚 المرحلة ' + c.num + ' - ' + c.name, 'header');
+                
+                try {
+                    let score = await solveChapter(c.id, c.num);
+                    
+                    if (score >= 0) {
+                        solvedInRow++;
+                        
+                        // كل 5 مراحل → إعلان
+                        if (solvedInRow >= 5 && i < chaptersData.length - 1) {
+                            log_line('\n🎉 تم حل 5 مراحل! شاهد إعلان للمتابعة', 'ok');
+                            await showAdBreak();
+                            solvedInRow = 0;
+                        }
+                    }
+                } catch(e) {
+                    log_line('خطأ: ' + e.message, 'err');
+                }
+                
+                await sleep(500);
+            }
+            
+            isRunning = false;
+            log_line('\n🎊 انتهى الحل!', 'ok');
+            setTimeout(() => {
+                hideLogs();
+                fetchChapters();
+            }, 2000);
+        }
+
+        async function solveSingle(chapId, chapNum) {
+            if (isRunning) return;
+            log_clear();
+            showLogs();
             isRunning = true;
             
-            if (AndroidBridge && AndroidBridge.showInterstitialAd) AndroidBridge.showInterstitialAd();
+            log_line('🚀 بدء حل المرحلة ' + chapNum, 'header');
             
-            AndroidBridge.startBackgroundService();
-            document.getElementById('logsContainer').classList.remove('hidden'); document.getElementById('logsContainer').classList.add('flex');
-            document.getElementById('logTerminal').innerHTML = '';
-            
-            let solvedCount = 0;
-            let targets = mode === 'single' ? [{ id: sId, num: sNum }] : chaptersData.filter(c => c.badge !== 'PERFECT');
-            
-            for (let t of targets) {
-                appendLog(`المرحلة ${t.num}`, 'header');
-                await solveChapter(t.id, t.num);
-                AndroidBridge.sendNotification("تم حل المرحلة " + t.num, "AL SHAER X");
-                
-                solvedCount++;
-                if (solvedCount > 0 && solvedCount % 5 === 0) {
-                    appendLog(`--- توقف مؤقت: يرجى مشاهدة إعلان للمتابعة ---`, 'error');
-                    await showAdBreak();
-                    appendLog(`--- جاري استكمال الحل... ---`, 'success');
-                }
-                await sleep(50); 
+            try {
+                await solveChapter(chapId, chapNum);
+            } catch(e) {
+                log_line('خطأ: ' + e.message, 'err');
             }
+            
             isRunning = false;
-            AndroidBridge.stopBackgroundService();
-            alert("تم إنهاء الحل بنجاح!");
+            setTimeout(() => {
+                hideLogs();
+                fetchChapters();
+            }, 2000);
         }
 
+        function stopSolving() {
+            isRunning = false;
+            log_line('\n⏹️ تم إيقاف الحل', 'err');
+            setTimeout(() => hideLogs(), 1000);
+        }
+
+        function showLogs() {
+            document.getElementById('logsOverlay').classList.remove('hidden');
+            document.getElementById('logsOverlay').classList.add('flex');
+        }
+
+        function hideLogs() {
+            document.getElementById('logsOverlay').classList.add('hidden');
+            document.getElementById('logsOverlay').classList.remove('flex');
+        }
+
+        function log_clear() {
+            document.getElementById('logContainer').innerHTML = '';
+        }
+
+        function log_line(msg, cls = '') {
+            let div = document.createElement('div');
+            div.className = 'log-line ' + (cls ? 'log-' + cls : '');
+            div.innerText = msg;
+            let container = document.getElementById('logContainer');
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // ================== حل مرحلة واحدة ==================
         async function solveChapter(chapId, chapNum) {
-            let r = safeParse(AndroidBridge.request("GET", BASE + "/api/study/chapters/" + chapId, null));
-            if (!r || r.status !== 200) return;
-            let data = safeParse(r.body) || {};
-            let lectures = data.lectures || [];
-            let testType = (data.chapter && data.chapter.test_type) || "test";
-
-            for (let lec of lectures) {
-                AndroidBridge.request("PUT", BASE + "/api/study/students/lectures/" + lec.id, null);
-                await sleep(30);
-                AndroidBridge.request("PUT", BASE + "/api/study/students/lectures/" + lec.id + "/complete", null);
-                await sleep(30);
-                let d = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/courses/javascript_ar/diamond", null));
-                if (d && d.status === 200) { let el = document.getElementById('diamondCount'); if(el) el.innerText = safeParse(d.body); }
+            try {
+                let chapRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/chapters/" + chapId, null));
+                if (!chapRes || chapRes.status !== 200) {
+                    log_line('❌ فشل جلب بيانات الفصل', 'err');
+                    return -1;
+                }
+                
+                let data = safeParse(chapRes.body) || {};
+                let lectures = data.lectures || [];
+                let testType = (data.chapter && data.chapter.test_type) || 'test';
+                
+                // 1. حل الدروس مع talks
+                for (let lec of lectures) {
+                    if (!isRunning) return -1;
+                    
+                    try {
+                        AndroidBridge.request("PUT", BASE + "/api/study/students/lectures/" + lec.id, null);
+                        await sleep(150);
+                        
+                        // جلب الدرس عشان نلاقي talks
+                        let lecRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/lectures/" + lec.id, null));
+                        if (lecRes && lecRes.status === 200) {
+                            let lecData = safeParse(lecRes.body) || {};
+                            let talks = lecData.talks || [];
+                            
+                            for (let talk of talks) {
+                                if (!isRunning) return -1;
+                                if (talk.type === 'try') {
+                                    let codes = (talk.body && talk.body.codes) || [];
+                                    if (codes.length > 0 && codes[0].model_answer) {
+                                        let payload = JSON.stringify({
+                                            value: { try: { lang: codes[0].lang || 'python', answer: codes[0].model_answer }}
+                                        });
+                                        AndroidBridge.request("PUT", BASE + "/api/study/students/lecture-talks/" + talk.id, payload);
+                                        await sleep(100);
+                                    }
+                                }
+                            }
+                        }
+                        
+                        AndroidBridge.request("PUT", BASE + "/api/study/students/lectures/" + lec.id + "/complete", null);
+                        await sleep(150);
+                    } catch(e) {}
+                }
+                
+                // 2. جلب الأسئلة
+                let qRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/chapters/" + chapId + "/test", null));
+                if (!qRes || qRes.status !== 200) {
+                    log_line('❌ فشل جلب الأسئلة', 'err');
+                    return -1;
+                }
+                
+                let qData = safeParse(qRes.body);
+                let questions = [];
+                if (Array.isArray(qData)) {
+                    qData.forEach(item => {
+                        if (item.question && item.question.id) {
+                            questions.push({
+                                id: item.question.id,
+                                type: item.question.type,
+                                content: item.question.content || '',
+                                choices: item.choices || []
+                            });
+                        }
+                    });
+                }
+                
+                if (questions.length === 0) {
+                    log_line('⚠️ لا توجد أسئلة', 'err');
+                    return 0;
+                }
+                
+                let prefix = testType === 'test' ? 'test' : 'review';
+                let ep = '/api/study/students/' + prefix + '-questions';
+                
+                // PASS 1: إجابات وهمية
+                AndroidBridge.request("DELETE", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
+                AndroidBridge.request("PUT", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
+                await sleep(200);
+                
+                for (let item of questions) {
+                    if (!isRunning) return -1;
+                    try {
+                        if (item.type === 'choice') {
+                            let dummy = item.choices.length > 0 ? item.choices[0].id : parseInt(item.id + "1");
+                            AndroidBridge.request("PUT", BASE + ep + "/" + item.id + "/answer/choice", JSON.stringify({choice_id: dummy}));
+                        } else {
+                            AndroidBridge.request("PUT", BASE + ep + "/" + item.id + "/answer/description", JSON.stringify({answer_code: "let _x=0;"}));
+                        }
+                    } catch(e) {}
+                    await sleep(80);
+                }
+                
+                await sleep(300);
+                
+                // جلب الإجابات الصح
+                let answers = {};
+                let resultRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/chapters/" + chapId + "/" + prefix + "/result", null));
+                if (resultRes && resultRes.status === 200) {
+                    let resData = safeParse(resultRes.body) || {};
+                    let result = resData.result || resData;
+                    
+                    (result.choice_results || []).forEach(cr => {
+                        let correct = (cr.choices || []).find(c => c.correct === true);
+                        if (cr.question_id && correct && correct.choice) {
+                            answers[cr.question_id] = {
+                                choice_id: correct.choice.id,
+                                text: correct.choice.content || ''
+                            };
+                        }
+                    });
+                    
+                    (result.description_results || []).forEach(dr => {
+                        if (dr.question_id && dr.model_answer) {
+                            answers[dr.question_id] = {
+                                answer_code: dr.model_answer
+                            };
+                        }
+                    });
+                }
+                
+                // PASS 2: الإجابات الصح
+                AndroidBridge.request("DELETE", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
+                AndroidBridge.request("PUT", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
+                await sleep(200);
+                
+                let solved = 0;
+                for (let idx = 0; idx < questions.length; idx++) {
+                    if (!isRunning) return -1;
+                    let item = questions[idx];
+                    
+                    if (answers[item.id]) {
+                        let ans = answers[item.id];
+                        try {
+                            if (item.type === 'choice') {
+                                AndroidBridge.request("PUT", BASE + ep + "/" + item.id + "/answer/choice", JSON.stringify({choice_id: ans.choice_id}));
+                                log_line('Q: ' + cleanText(item.content).substring(0, 70), 'q');
+                                log_line('A: ' + cleanText(ans.text || '').substring(0, 60), 'a');
+                            } else {
+                                AndroidBridge.request("PUT", BASE + ep + "/" + item.id + "/answer/description", JSON.stringify({answer_code: ans.answer_code}));
+                                log_line('Q: ' + cleanText(item.content).substring(0, 70), 'q');
+                                log_line('A: ' + (ans.answer_code || '').substring(0, 60), 'a');
+                            }
+                            solved++;
+                        } catch(e) {}
+                    }
+                    await sleep(80);
+                }
+                
+                await sleep(400);
+                
+                // جلب النتيجة النهائية
+                let finalRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/chapters/" + chapId + "/" + prefix + "/result", null));
+                let score = solved;
+                if (finalRes && finalRes.status === 200) {
+                    let resData = safeParse(finalRes.body) || {};
+                    let result = resData.result || resData;
+                    score = Math.max(score, result.correct_count || 0);
+                }
+                
+                log_line('\n🎯 النتيجة: ' + score + '/' + questions.length, score === questions.length ? 'ok' : 'err');
+                
+                return score;
+            } catch(e) {
+                log_line('❌ خطأ: ' + e.message, 'err');
+                return -1;
             }
-
-            let q = safeParse(AndroidBridge.request("GET", BASE + "/api/study/chapters/" + chapId + "/test", null));
-            if (!q || q.status !== 200) return;
-            let questions = [];
-            if (Array.isArray(safeParse(q.body))) {
-                safeParse(q.body).forEach(i => { if (i.question && i.question.id) questions.push({ id: i.question.id, type: i.question.type, content: i.question.content, choices: i.choices || [] }); });
-            }
-            if (questions.length === 0) return;
-
-            await solveTwoPass(chapId, chapNum, questions, testType);
         }
 
-        async function solveTwoPass(chapId, chapNum, questions, testType) {
-            let total = questions.length;
-            let prefix = testType === "test" ? "test" : "review";
-            let ep = "/api/study/students/" + prefix + "-questions";
-            let answers = {};
+        // ================== نافذة الإعلان الإجباري ==================
+        function showAdBreak() {
+            return new Promise((resolve) => {
+                adBreakPending = resolve;
+                document.getElementById('adBreakOverlay').classList.remove('hidden');
+                document.getElementById('adBreakOverlay').classList.add('flex');
+            });
+        }
 
-            AndroidBridge.request("DELETE", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
-            AndroidBridge.request("PUT", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
-            await sleep(50);
-
-            // PASS 1
-            for (let item of questions) {
-                let dummyId = item.choices && item.choices.length > 0 ? item.choices[0].id : parseInt(item.id + "1");
-                if (item.type === "choice") AndroidBridge.request("PUT", BASE + ep + "/" + item.id + "/answer/choice", JSON.stringify({choice_id: dummyId}));
-                else AndroidBridge.request("PUT", BASE + ep + "/" + item.id + "/answer/description", JSON.stringify({answer_code: "let _x = 0;"}));
-                await sleep(30);
-            }
-            await sleep(150);
-
-            let r1 = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/chapters/" + chapId + "/" + prefix + "/result", null));
-            if (r1 && r1.status === 200) {
-                let res = safeParse(r1.body).result || safeParse(r1.body);
-                for (let cr of (res.choice_results || [])) { 
-                    let correct = (cr.choices || []).find(c => c.correct === true); 
-                    if (cr.question_id && correct) {
-                        // استخراج الإجابة الصح بشكل صحيح
-                        answers[cr.question_id] = { 
-                            choice_id: correct.choice ? correct.choice.id : correct.id, 
-                            text: correct.choice ? correct.choice.content : correct.content 
-                        }; 
-                    }
+        function watchAdAndContinue() {
+            try {
+                AndroidBridge.showRewarded();
+            } catch(e) {
+                // لو مفيش إعلان، كمل عادي
+                if (adBreakPending) {
+                    document.getElementById('adBreakOverlay').classList.add('hidden');
+                    document.getElementById('adBreakOverlay').classList.remove('flex');
+                    let r = adBreakPending;
+                    adBreakPending = null;
+                    r();
                 }
-                for (let dr of (res.description_results || [])) { if (dr.question_id && dr.model_answer) answers[dr.question_id] = { answer_code: dr.model_answer }; }
             }
+        }
 
-            // PASS 2
-            AndroidBridge.request("DELETE", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
-            AndroidBridge.request("PUT", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
-            await sleep(50);
-
-            let solved = 0;
-            for (let idx = 0; idx < questions.length; idx++) {
-                let item = questions[idx];
-                if (answers[item.id]) {
-                    let ans = answers[item.id];
-                    let cleanQ = cleanText(item.content);
-                    let cleanA = item.type === "choice" ? cleanText(ans.text) : ans.answer_code;
-                    
-                    appendLog(`السؤال: ${cleanQ}`, "q");
-                    appendLog(`الإجابة: ${cleanA}`, "a");
-
-                    if (item.type === "choice") { 
-                        let r = safeParse(AndroidBridge.request("PUT", BASE + ep + "/" + item.id + "/answer/choice", JSON.stringify({choice_id: ans.choice_id}))); 
-                        if (r && r.status === 200) {
-                            solved++;
-                            appendLog(`  ✅ تم تسجيل الإجابة`, 'success');
-                        } else {
-                            appendLog(`  ❌ فشل تسجيل الإجابة (HTTP ${r ? r.status : 'Error'})`, 'error');
-                        }
-                    }
-                    else { 
-                        let r = safeParse(AndroidBridge.request("PUT", BASE + ep + "/" + item.id + "/answer/description", JSON.stringify({answer_code: ans.answer_code}))); 
-                        if (r && r.status === 200) {
-                            solved++; 
-                            appendLog(`  ✅ تم تسجيل الإجابة`, 'success');
-                        } else {
-                            appendLog(`  ❌ فشل تسجيل الإجابة (HTTP ${r ? r.status : 'Error'})`, 'error');
-                        }
-                    }
-                }
-                await sleep(50); // تأخير بسيط لضمان التسجيل
+        function onRewardEarned() {
+            if (adBreakPending) {
+                document.getElementById('adBreakOverlay').classList.add('hidden');
+                document.getElementById('adBreakOverlay').classList.remove('flex');
+                let r = adBreakPending;
+                adBreakPending = null;
+                r();
             }
-            
-            await sleep(150);
-            let rf = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/chapters/" + chapId + "/" + prefix + "/result", null));
-            let score = solved; 
-            if (rf && rf.status === 200) { let res = safeParse(rf.body).result || safeParse(rf.body); score = Math.max(score, res.correct_count || 0); }
-            
-            let isPerfect = (score >= total);
-            appendLog(`النتيجة: ${score}/${total} ${isPerfect ? '🔥' : ''}`, isPerfect ? "success" : "error");
-            
-            if(isPerfect) fetch(`${FIREBASE_URL}/solved_stages/${chapId}.json`, { method: 'PUT', body: 'true' }).catch(()=>{});
-
-            let c = chaptersData.find(x => x.id === chapId);
-            if (c) {
-                c.score = score; c.badge = isPerfect ? 'PERFECT' : (score > 0 ? 'CLEAR' : 'RETRY');
-                let card = document.getElementById(`chap-${chapId}`);
-                if (card) card.innerHTML = getCardContent(c);
-                initIcons();
-            }
-
-            let d = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/courses/javascript_ar/diamond", null));
-            if (d && d.status === 200) { let el = document.getElementById('diamondCount'); if(el) el.innerText = safeParse(d.body); }
         }
     </script>
 </body>
