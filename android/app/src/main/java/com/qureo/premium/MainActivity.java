@@ -114,18 +114,24 @@ public class MainActivity extends Activity {
         isLoadingAppOpen = true;
         try {
             AppOpenAd.load(this, APP_OPEN_ID, new AdRequest.Builder().build(), new AppOpenAd.AppOpenAdLoadCallback() {
-                @Override public void onAdLoaded(AppOpenAd ad) { 
-                    appOpenAd = ad; 
-                    isLoadingAppOpen = false;
-                }
-                @Override public void onAdFailedToLoad(LoadAdError error) { 
-                    isLoadingAppOpen = false;
-                }
+                @Override public void onAdLoaded(AppOpenAd ad) { appOpenAd = ad; isLoadingAppOpen = false; }
+                @Override public void onAdFailedToLoad(LoadAdError error) { isLoadingAppOpen = false; }
             });
         } catch (Exception e) { isLoadingAppOpen = false; }
     }
 
     public class Bridge {
+        @JavascriptInterface
+        public void setCookie(String name, String value) {
+            if (name != null && !name.isEmpty()) cookies.put(name, value == null ? "" : value);
+        }
+
+        @JavascriptInterface
+        public void clearCookies() { cookies.clear(); }
+
+        @JavascriptInterface
+        public String getLastCookies() { return serializeCookies(); }
+
         @JavascriptInterface
         public void showAppOpenAd() {
             runOnUiThread(() -> {
@@ -169,9 +175,6 @@ public class MainActivity extends Activity {
                 }
             });
         }
-
-        @JavascriptInterface
-        public void clearCookies() { cookies.clear(); }
 
         @JavascriptInterface
         public String request(String method, String urlStr, String body) {

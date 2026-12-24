@@ -6,6 +6,8 @@
     <title>AL SHAER X</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Cairo', sans-serif; background: #0f172a; color: #fff; overflow: hidden; height: 100dvh; margin: 0; padding-top: env(safe-area-inset-top); }
@@ -26,35 +28,60 @@
         .log-header { color: #00f2fe; font-weight: bold; font-size: 14px; padding: 8px 0; }
         .log-ok { color: #10b981; font-weight: bold; }
         .log-err { color: #ef4444; font-weight: bold; }
+        
+        .progress-bar { width: 80%; max-width: 300px; height: 8px; background: #1e293b; border-radius: 10px; overflow: hidden; margin-top: 20px; border: 1px solid #334155; }
+        .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #00f2fe, #4facfe); box-shadow: 0 0 10px #00f2fe; transition: width 0.2s; }
     </style>
 </head>
 <body class="flex flex-col relative">
 
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAtiHPmqWr06rBy-5WU4aXUWJlE_fex7nI",
+            authDomain: "pubg-skin-362e2.firebaseapp.com",
+            databaseURL: "https://pubg-skin-362e2-default-rtdb.firebaseio.com",
+            projectId: "pubg-skin-362e2",
+            storageBucket: "pubg-skin-362e2.firebasestorage.app",
+            messagingSenderId: "49417816855",
+            appId: "1:49417816855:android:bb152cc9d4aa251cfc8552"
+        };
+        let db = null;
+        try {
+            if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.database();
+            }
+        } catch(e) {}
+    </script>
+
     <!-- 1. Splash -->
     <div id="splash" class="fixed inset-0 bg-[#0f172a] z-[100] flex-col items-center justify-center flex">
-        <img src="icon.png" onerror="this.style.display='none'" class="w-24 h-24 mb-4 rounded-2xl shadow-lg">
-        <h1 class="text-4xl font-black text-cyan-400 mb-2">AL SHAER X</h1>
-        <p class="text-gray-400 text-sm">أفضل أداة لحل المراحل</p>
-        <div class="spinner mt-6"></div>
+        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center mb-4 shadow-[0_0_40px_rgba(0,242,254,0.4)]">
+            <i data-lucide="graduation-cap" class="w-10 h-10 text-white"></i>
+        </div>
+        <h1 class="text-4xl font-black text-white tracking-widest mb-2">AL SHAER <span class="text-cyan-400">X</span></h1>
+        <p class="text-slate-400 text-sm">مرحبا بك في تطبيق أحمد الشاعر</p>
+        <div class="progress-bar"><div class="progress-fill" id="splashProgress"></div></div>
+        <p class="mt-3 font-bold text-cyan-400 text-lg" id="splashPercent">0%</p>
     </div>
 
-    <!-- 2. اختيار الصف -->
+    <!-- 2. Grade Selection -->
     <div id="gradeSelection" class="fixed inset-0 bg-[#0f172a] z-[90] hidden flex-col justify-center p-6">
-        <div class="text-center mb-10">
-            <h1 class="text-3xl font-black text-white mb-2">اختر الصف</h1>
-            <p class="text-gray-400 text-sm">بعد الاختيار هتدخل بياناتك</p>
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-black text-white mb-2">اختر الصف الدراسي</h1>
+            <p class="text-gray-400 text-sm">سيتم تحميل المنصة المناسبة</p>
         </div>
         <div class="flex flex-col gap-4 max-w-md mx-auto w-full">
-            <button onclick="selectGrade(1)" class="bg-gradient-to-r from-cyan-600 to-blue-700 p-8 rounded-3xl active:scale-95 transition-all shadow-lg">
+            <button onclick="selectGrade(1)" class="bg-gradient-to-r from-cyan-600 to-blue-700 p-8 rounded-3xl active:scale-95 transition-all shadow-[0_10px_30px_rgba(0,242,254,0.2)]">
                 <div class="flex flex-col items-center">
-                    <i data-lucide="graduation-cap" class="w-12 h-12 text-white mb-3"></i>
+                    <i data-lucide="graduation-cap" class="w-14 h-14 text-white mb-3"></i>
                     <h2 class="text-2xl font-black">الصف الأول الثانوي</h2>
-                    <p class="text-cyan-200 text-sm mt-1">JavaScript - 42 مرحلة</p>
+                    <p class="text-cyan-200 text-sm mt-1">JavaScript • 42 مرحلة</p>
                 </div>
             </button>
-            <button onclick="selectGrade(2)" class="bg-gradient-to-r from-purple-600 to-pink-700 p-8 rounded-3xl active:scale-95 transition-all shadow-lg">
+            <button onclick="selectGrade(2)" class="bg-gradient-to-r from-purple-600 to-pink-700 p-8 rounded-3xl active:scale-95 transition-all shadow-[0_10px_30px_rgba(168,85,247,0.2)]">
                 <div class="flex flex-col items-center">
-                    <i data-lucide="award" class="w-12 h-12 text-white mb-3"></i>
+                    <i data-lucide="award" class="w-14 h-14 text-white mb-3"></i>
                     <h2 class="text-2xl font-black">الصف الثاني الثانوي</h2>
                     <p class="text-pink-200 text-sm mt-1">JavaScript + Python</p>
                 </div>
@@ -62,95 +89,168 @@
         </div>
     </div>
 
-    <!-- 3. تسجيل الدخول -->
+    <!-- 3. Login Screen (old design) -->
     <div id="loginScreen" class="fixed inset-0 bg-[#0f172a] z-[90] hidden flex-col justify-center p-6">
         <div class="max-w-md mx-auto w-full">
-            <h2 class="text-2xl font-black mb-6 text-center" id="loginTitle">تسجيل الدخول</h2>
-            <input type="text" id="loginId" placeholder="رقم الطالب / ID" class="w-full glass p-4 rounded-xl mb-4 text-center text-white bg-transparent outline-none">
-            <input type="password" id="loginPass" placeholder="كلمة المرور" class="w-full glass p-4 rounded-xl mb-6 text-center text-white bg-transparent outline-none">
-            <button onclick="processLogin()" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 p-4 rounded-xl font-black text-lg mb-3">دخول</button>
-            <button onclick="backToGrade()" class="w-full text-gray-400 p-3">رجوع</button>
-            <div id="loginError" class="mt-4 text-center text-red-400 text-sm hidden"></div>
+            <div class="text-center mb-8">
+                <div class="w-16 h-16 mx-auto bg-cyan-500/10 rounded-3xl flex items-center justify-center mb-4 border border-cyan-500/20">
+                    <i data-lucide="shield" class="w-8 h-8 text-cyan-400"></i>
+                </div>
+                <h1 class="text-3xl font-black text-white mb-1">AL SHAER <span class="text-cyan-400">X</span></h1>
+                <p class="text-slate-400 text-sm" id="loginSubtitle">مرحبا بك، يرجى تسجيل الدخول</p>
+            </div>
+            <div id="loginError" class="bg-red-500/10 text-red-500 p-3 rounded-xl mb-4 text-sm font-bold text-center border border-red-500/30 hidden"></div>
+            <div class="space-y-4">
+                <div class="relative">
+                    <i data-lucide="smile" class="absolute right-4 top-4 w-5 h-5 text-slate-400"></i>
+                    <input type="text" id="loginName" placeholder="اسم الطالب (اختياري)" class="w-full glass rounded-2xl py-4 pr-12 pl-4 text-white focus:outline-none focus:border-cyan-500 placeholder-slate-500">
+                </div>
+                <div class="relative">
+                    <i data-lucide="user" class="absolute right-4 top-4 w-5 h-5 text-slate-400"></i>
+                    <input type="text" id="loginId" placeholder="رقم الطالب (ID)" class="w-full glass rounded-2xl py-4 pr-12 pl-4 text-white focus:outline-none focus:border-cyan-500 placeholder-slate-500">
+                </div>
+                <div class="relative">
+                    <i data-lucide="key" class="absolute right-4 top-4 w-5 h-5 text-slate-400"></i>
+                    <input type="password" id="loginPass" placeholder="كلمة المرور" class="w-full glass rounded-2xl py-4 pr-12 pl-4 text-white focus:outline-none focus:border-cyan-500 placeholder-slate-500">
+                </div>
+                <button id="loginBtn" onclick="processLogin()" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 py-4 rounded-2xl font-black text-lg text-white shadow-[0_0_20px_rgba(0,242,254,0.3)] active:scale-95 transition-all flex justify-center items-center gap-3 mt-6">
+                    <span id="loginBtnText">دخول للمنصة</span>
+                    <i data-lucide="log-in" class="w-6 h-6"></i>
+                </button>
+                <button onclick="backToGrade()" class="w-full text-gray-400 py-3">رجوع</button>
+            </div>
+            <div class="mt-8 text-center">
+                <a href="https://wa.me/201500972046" class="inline-flex items-center gap-2 text-[#25D366] font-bold text-sm opacity-80">
+                    <i data-lucide="phone" class="w-5 h-5"></i> تواصل مع الدعم (واتساب)
+                </a>
+            </div>
         </div>
     </div>
 
-    <!-- 4. اختيار اللغة (لتانية ثانوي) -->
+    <!-- 4. Language Selection (grade 2) -->
     <div id="languageSelection" class="fixed inset-0 bg-[#0f172a] z-[90] hidden flex-col justify-center p-6">
-        <div class="text-center mb-10">
+        <div class="text-center mb-8">
             <h1 class="text-3xl font-black text-white mb-2">اختر اللغة</h1>
+            <p class="text-gray-400 text-sm">اختر لغة البرمجة اللي عايز تتعلمها</p>
         </div>
         <div class="flex flex-col gap-4 max-w-md mx-auto w-full">
             <button onclick="selectLanguage('javascript_ar')" class="bg-gradient-to-r from-yellow-500 to-orange-600 p-6 rounded-3xl active:scale-95 transition-all shadow-lg">
                 <div class="flex flex-col items-center">
-                    <i data-lucide="code" class="w-12 h-12 text-white mb-2"></i>
+                    <i data-lucide="code" class="w-14 h-14 text-white mb-2"></i>
                     <h2 class="text-2xl font-black">JavaScript</h2>
-                    <p class="text-yellow-200 text-sm mt-1">54 مرحلة</p>
+                    <p class="text-yellow-100 text-sm mt-1">54 مرحلة</p>
                 </div>
             </button>
             <button onclick="selectLanguage('python_short_ar')" class="bg-gradient-to-r from-blue-500 to-cyan-600 p-6 rounded-3xl active:scale-95 transition-all shadow-lg">
                 <div class="flex flex-col items-center">
-                    <i data-lucide="terminal" class="w-12 h-12 text-white mb-2"></i>
+                    <i data-lucide="terminal" class="w-14 h-14 text-white mb-2"></i>
                     <h2 class="text-2xl font-black">Python</h2>
-                    <p class="text-blue-200 text-sm mt-1">25 مرحلة</p>
+                    <p class="text-blue-100 text-sm mt-1">25 مرحلة</p>
                 </div>
             </button>
         </div>
     </div>
 
-    <!-- 5. شبكة المراحل -->
+    <!-- 5. Dashboard (old design) -->
     <div id="dashboard" class="fixed inset-0 bg-[#0f172a] z-[50] hidden flex-col pb-16">
-        <header class="glass p-4 flex justify-between items-center sticky top-0 z-40">
+        <header class="glass p-4 flex justify-between items-center sticky top-0 z-40 border-b border-white/10">
             <div class="flex items-center gap-3">
-                <button onclick="backToGrade()" class="p-2 bg-gray-800 rounded-lg"><i data-lucide="home" class="w-6 h-6"></i></button>
+                <div class="w-10 h-10 rounded-xl bg-cyan-500/20 flex items-center justify-center">
+                    <i data-lucide="graduation-cap" class="w-6 h-6 text-cyan-400"></i>
+                </div>
                 <div>
-                    <h1 class="font-bold text-lg" id="userNameLabel">الطالب</h1>
-                    <p class="text-xs text-cyan-400 font-bold" id="userContext">-</p>
+                    <h1 class="text-lg font-black text-white" id="userNameLabel">مرحبا بك</h1>
+                    <p class="text-xs text-cyan-400 font-bold" dir="ltr" id="userIdLabel">-</p>
                 </div>
             </div>
-            <button id="solveAllBtn" onclick="solveAll()" class="bg-emerald-600 px-4 py-2 rounded-xl font-bold text-sm shadow-lg">حل الكل</button>
+            <div class="flex items-center gap-2 bg-black/30 px-3 py-1.5 rounded-xl border border-white/10">
+                <span class="text-xs font-bold text-slate-300">جواهر</span>
+                <span class="text-lg font-black text-cyan-400" id="diamondCount">0</span>
+            </div>
         </header>
 
-        <div class="flex-1 overflow-y-auto p-4">
-            <div id="gridLoading" class="text-center text-cyan-400 mt-10">
-                <div class="spinner mx-auto mb-2" style="display:block;"></div>
-                جاري جلب بياناتك...
+        <div id="homeTab" class="flex-1 overflow-y-auto p-4">
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <button onclick="solveAll(false)" class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 p-6 rounded-2xl flex flex-col items-center justify-center gap-2 font-black active:scale-95 transition-transform shadow-[0_0_15px_rgba(16,185,129,0.15)]">
+                    <i data-lucide="check-circle" class="w-8 h-8"></i>
+                    <span class="text-lg">حل الكل</span>
+                </button>
+                <button onclick="solveAll(true)" class="bg-purple-500/20 text-purple-400 border border-purple-500/30 p-6 rounded-2xl flex flex-col items-center justify-center gap-2 font-black active:scale-95 transition-transform shadow-[0_0_15px_rgba(168,85,247,0.15)]">
+                    <i data-lucide="book-open" class="w-8 h-8"></i>
+                    <span class="text-lg">مراجعة الكل</span>
+                </button>
             </div>
+
+            <h2 class="text-xl font-bold mb-4">المراحل</h2>
             <div class="grid grid-cols-2 gap-4" id="gridContainer"></div>
+        </div>
+
+        <div id="settingsTab" class="flex-1 overflow-y-auto p-4 hidden">
+            <h2 class="text-xl font-bold mb-4">الإعدادات</h2>
+            <div class="glass p-4 rounded-xl mb-4 space-y-3">
+                <h3 class="text-sm font-bold text-cyan-400 border-b border-white/10 pb-2 mb-2">إحصائيات المنصة (Firebase)</h3>
+                <div class="flex justify-between"><span class="text-sm opacity-80">إجمالي المستخدمين</span><span class="font-black text-cyan-400" id="stat-users">0</span></div>
+                <div class="flex justify-between"><span class="text-sm opacity-80">إجمالي المراحل المحلولة</span><span class="font-black text-emerald-400" id="stat-stages">0</span></div>
+                <div class="flex justify-between"><span class="text-sm opacity-80">طلاب أنهوا 42 مرحلة</span><span class="font-black text-purple-400" id="stat-completed">0</span></div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <button class="p-3 glass border border-white/10 rounded-xl flex items-center justify-center gap-2 font-bold text-sm">
+                    <i data-lucide="languages" class="w-4 h-4"></i> English
+                </button>
+                <button class="p-3 glass border border-white/10 rounded-xl flex items-center justify-center gap-2 font-bold text-sm">
+                    <i data-lucide="sun" class="w-4 h-4"></i> نهاري
+                </button>
+            </div>
+            <a href="https://chat.whatsapp.com/DrLD3MFAEUu91T7KcRKr5h?s=cl&p=a&iam=2" class="w-full py-3 bg-[#25D366]/20 text-[#25D366] border border-[#25D366]/30 rounded-xl font-bold flex justify-center items-center gap-2 mb-3">
+                <i data-lucide="users" class="w-5 h-5"></i> انضم لجروب الواتساب
+            </a>
+            <a href="https://wa.me/201500972046" class="w-full py-3 bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 rounded-xl font-bold flex justify-center items-center gap-2 mb-3">
+                <i data-lucide="phone" class="w-5 h-5"></i> تواصل مع المطور
+            </a>
+            <button onclick="logout()" class="w-full py-3 bg-red-500/10 text-red-500 border border-red-500/30 rounded-xl font-bold">تسجيل خروج</button>
+        </div>
+
+        <div class="fixed bottom-0 left-0 w-full glass border-t border-white/10 p-2 flex justify-around z-50 pb-4">
+            <button onclick="switchTab('home')" id="btnHome" class="flex flex-col items-center p-2 text-cyan-400"><i data-lucide="home" class="w-6 h-6"></i><span class="text-[10px]">الرئيسية</span></button>
+            <button onclick="showLogsOverlay()" id="btnLogs" class="flex flex-col items-center p-2 text-gray-400"><i data-lucide="file-text" class="w-6 h-6"></i><span class="text-[10px]">السجل</span></button>
+            <button onclick="switchTab('settings')" id="btnSettings" class="flex flex-col items-center p-2 text-gray-400"><i data-lucide="settings" class="w-6 h-6"></i><span class="text-[10px]">الإعدادات</span></button>
         </div>
     </div>
 
-    <!-- 6. السجل (حل مباشر) -->
+    <!-- 6. Logs Overlay -->
     <div id="logsOverlay" class="fixed inset-0 bg-[#0f172a] z-[70] hidden flex-col">
-        <header class="glass p-4 flex justify-between items-center">
-            <h2 class="text-lg font-black text-cyan-400">جاري الحل...</h2>
-            <button onclick="stopSolving()" class="p-2 bg-red-600 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <header class="glass p-4 flex justify-between items-center border-b border-white/10">
+            <div class="flex items-center gap-2 text-cyan-400 font-bold">
+                <i data-lucide="terminal" class="w-5 h-5"></i>
+                <span>السجل المباشر</span>
+            </div>
+            <button onclick="hideLogsOverlay()" class="p-2 bg-white/10 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
         </header>
         <div id="logContainer" class="flex-1 overflow-y-auto p-4"></div>
     </div>
 
-    <!-- 7. نافذة الإعلان الإجباري -->
+    <!-- 7. Ad Break Overlay -->
     <div id="adBreakOverlay" class="fixed inset-0 bg-black/95 z-[500] hidden flex-col items-center justify-center p-6">
-        <div class="text-center max-w-sm">
-            <i data-lucide="tv" class="w-20 h-20 text-cyan-400 mx-auto mb-6 animate-pulse"></i>
-            <h2 class="text-2xl font-black text-white mb-3">لقد أكملت 5 مراحل! 🎉</h2>
-            <p class="text-gray-300 mb-6 text-sm">شاهد إعلان قصير لتتمكن من إكمال باقي المراحل</p>
-            <button onclick="watchAdAndContinue()" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black py-4 px-6 rounded-2xl shadow-[0_0_20px_rgba(0,242,254,0.5)] active:scale-95 text-lg">
-                شاهد اعلان اولا لتكملة الحل ▶️
-            </button>
-        </div>
+        <i data-lucide="tv" class="w-20 h-20 text-cyan-400 mb-6 animate-pulse"></i>
+        <h2 class="text-2xl font-black text-white text-center mb-3">لقد أكملت 5 مراحل! 🎉</h2>
+        <p class="text-gray-300 text-center mb-6 text-sm">شاهد إعلان قصير لتتمكن من إكمال الحل</p>
+        <button onclick="watchAdAndContinue()" class="w-full max-w-xs bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black py-4 px-6 rounded-2xl shadow-[0_0_20px_rgba(0,242,254,0.5)] active:scale-95 text-lg">شاهد اعلان اولا لتكملة الحل ▶️</button>
     </div>
 
     <script>
         const BASE = "https://me-tp.qureo.education";
         const PORTAL = "https://me-portal.qureo.education";
         
-        let currentGrade = 0;      // 1 or 2
-        let currentCourse = '';     // javascript_ar or python_short_ar
-        let currentSection = 5;     // 5 for JS, 106 for Python
+        let currentGrade = 0;
+        let currentCourse = 'javascript_ar';
+        let currentSection = 5;
         let chaptersData = [];
         let isRunning = false;
         let solvedInRow = 0;
-        let adBreakPending = null;
+        let adBreakResolver = null;
+        let userId = '';
+        let userPass = '';
+        let userName = '';
 
         function initIcons() { if(typeof lucide !== 'undefined') lucide.createIcons(); }
         function safeParse(s) { try { return JSON.parse(s); } catch(e) { return null; } }
@@ -161,35 +261,66 @@
             return t.replace(/\[\[bdi\]\]|\[\[\/bdi\]\]|\[\[bold\]\]|\[\[\/bold\]\]|\[\[code\]\]|\[\[\/code\]\]|\[\[copy\]\]|\[\[\/copy\]\]/g, "").replace(/\n/g, " ").trim();
         }
 
-        // ================== بدء التطبيق ==================
+        // ================== Splash ==================
+        let splashPct = 0;
+        let splashInt = setInterval(() => {
+            splashPct += Math.random() * 20;
+            if (splashPct >= 100) splashPct = 100;
+            let p = document.getElementById('splashProgress');
+            let pc = document.getElementById('splashPercent');
+            if (p) p.style.width = splashPct + '%';
+            if (pc) pc.innerText = Math.floor(splashPct) + '%';
+            
+            if (splashPct >= 100) {
+                clearInterval(splashInt);
+                setTimeout(() => {
+                    try { AndroidBridge.showAppOpenAd(); } catch(e) {}
+                    document.getElementById('splash').style.display = 'none';
+                    document.getElementById('gradeSelection').classList.remove('hidden');
+                    document.getElementById('gradeSelection').classList.add('flex');
+                }, 300);
+            }
+        }, 150);
+
         window.onload = () => {
             initIcons();
-            setTimeout(() => {
-                try { AndroidBridge.showAppOpenAd(); } catch(e) {}
-                document.getElementById('splash').style.display = 'none';
-                document.getElementById('gradeSelection').classList.remove('hidden');
-                document.getElementById('gradeSelection').classList.add('flex');
-            }, 2000);
             
-            // إعلان بيني كل 60 ثانية
-            setInterval(() => {
+            // Stats
+            if (db) {
                 try {
-                    if (!isRunning) AndroidBridge.showInterstitial();
+                    db.ref('users').on('value', s => {
+                        let el = document.getElementById('stat-users');
+                        if (el) el.innerText = s.val() ? Object.keys(s.val()).length : 0;
+                    });
+                    db.ref('stats/solved_stages').on('value', s => {
+                        let el = document.getElementById('stat-stages');
+                        if (el) el.innerText = s.val() || 0;
+                    });
+                    db.ref('completed_students').on('value', s => {
+                        let el = document.getElementById('stat-completed');
+                        if (el) el.innerText = s.val() ? Object.keys(s.val()).length : 0;
+                    });
                 } catch(e) {}
+            }
+            
+            setInterval(() => {
+                if (!isRunning) {
+                    try { AndroidBridge.showInterstitial(); } catch(e) {}
+                }
             }, 60000);
         };
 
-        // ================== اختيار الصف ==================
+        // ================== Grade Selection ==================
         function selectGrade(g) {
             currentGrade = g;
             document.getElementById('gradeSelection').classList.add('hidden');
             document.getElementById('gradeSelection').classList.remove('flex');
             document.getElementById('loginScreen').classList.remove('hidden');
             document.getElementById('loginScreen').classList.add('flex');
-            document.getElementById('loginTitle').innerText = g === 1 ? 'دخول الصف الأول الثانوي' : 'دخول الصف الثاني الثانوي';
+            
+            document.getElementById('loginSubtitle').innerText = g === 1 ? 'الصف الأول الثانوي' : 'الصف الثاني الثانوي';
             document.getElementById('loginError').classList.add('hidden');
             
-            // تحميل البيانات المحفوظة
             let savedId = localStorage.getItem('grade_' + g + '_id');
             let savedPass = localStorage.getItem('grade_' + g + '_pass');
             if (savedId) document.getElementById('loginId').value = savedId;
@@ -208,10 +339,11 @@
             document.getElementById('gradeSelection').classList.add('flex');
         }
 
-        // ================== تسجيل الدخول ==================
+        // ================== Login ==================
         async function processLogin() {
             let id = document.getElementById('loginId').value.trim();
             let pass = document.getElementById('loginPass').value.trim();
+            let name = document.getElementById('loginName').value.trim();
             let errEl = document.getElementById('loginError');
             
             if (!id || !pass) {
@@ -232,18 +364,20 @@
                     return;
                 }
                 
-                // حفظ بيانات الدخول
                 localStorage.setItem('grade_' + currentGrade + '_id', id);
                 localStorage.setItem('grade_' + currentGrade + '_pass', pass);
+                localStorage.setItem('grade_' + currentGrade + '_name', name);
                 
-                // الصف الأول → JavaScript مباشرة
+                userId = id;
+                userPass = pass;
+                userName = name || 'طالب';
+                
                 if (currentGrade === 1) {
                     currentCourse = 'javascript_ar';
                     currentSection = 5;
-                    try { AndroidBridge.request("PUT", BASE + "/api/set-cookie", JSON.stringify({name: 'student_selected_content_id', value: 'javascript_ar'})); } catch(e) {}
+                    AndroidBridge.setCookie('student_selected_content_id', 'javascript_ar');
                     await loadDashboard();
                 } else {
-                    // الصف الثاني → اختيار اللغة
                     document.getElementById('loginScreen').classList.add('hidden');
                     document.getElementById('loginScreen').classList.remove('flex');
                     document.getElementById('languageSelection').classList.remove('hidden');
@@ -255,63 +389,79 @@
             }
         }
 
-        // ================== اختيار اللغة (للثاني) ==================
+        // ================== Language Selection ==================
         async function selectLanguage(courseId) {
             currentCourse = courseId;
             currentSection = courseId === 'python_short_ar' ? 106 : 5;
             
+            AndroidBridge.setCookie('student_selected_content_id', courseId);
+            localStorage.setItem('grade_2_lang', courseId);
+            
             document.getElementById('languageSelection').classList.add('hidden');
             document.getElementById('languageSelection').classList.remove('flex');
-            
-            // حفظ الاختيار
-            localStorage.setItem('grade_2_lang', courseId);
             
             await loadDashboard();
         }
 
-        // ================== تحميل لوحة التحكم ==================
+        // ================== Dashboard ==================
         async function loadDashboard() {
             document.getElementById('dashboard').classList.remove('hidden');
             document.getElementById('dashboard').classList.add('flex');
-            document.getElementById('gridLoading').style.display = 'block';
-            document.getElementById('gridContainer').innerHTML = '';
+            document.getElementById('gridContainer').innerHTML = '<div class="col-span-2 text-center text-cyan-400 mt-10"><div class="spinner mx-auto mb-2" style="display:block;"></div>جاري جلب بياناتك...</div>';
             
-            let id = localStorage.getItem('grade_' + currentGrade + '_id') || 'طالب';
-            document.getElementById('userNameLabel').innerText = 'طالب ' + id;
+            // Track user
+            if (db) {
+                try {
+                    let deviceId = localStorage.getItem('deviceId') || 'dev_' + Math.random().toString(36).substr(2, 9);
+                    localStorage.setItem('deviceId', deviceId);
+                    db.ref('users/' + deviceId).set({time: Date.now()});
+                } catch(e) {}
+            }
             
-            let langName = currentCourse === 'python_short_ar' ? 'Python' : 'JavaScript';
-            document.getElementById('userContext').innerText = 'الصف ' + (currentGrade === 1 ? 'الأول' : 'الثاني') + ' - ' + langName;
+            try {
+                let meRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/me", null));
+                if (meRes && meRes.status === 200) {
+                    let me = safeParse(meRes.body);
+                    let displayName = userName || (me && me.name) || 'طالب';
+                    document.getElementById('userNameLabel').innerText = 'مرحبا بك، ' + displayName;
+                }
+            } catch(e) {
+                document.getElementById('userNameLabel').innerText = 'مرحبا بك، ' + userName;
+            }
+            
+            document.getElementById('userIdLabel').innerText = userId;
+            
+            try {
+                let dRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/courses/" + currentCourse + "/diamond", null));
+                if (dRes && dRes.status === 200) {
+                    document.getElementById('diamondCount').innerText = safeParse(dRes.body) || 0;
+                }
+            } catch(e) {}
             
             await fetchChapters();
         }
 
         async function fetchChapters() {
             try {
-                // جلب قائمة المراحل
                 let chapsRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/sections/" + currentSection, null));
                 if (!chapsRes || chapsRes.status !== 200) {
-                    document.getElementById('gridLoading').innerHTML = '<span class="text-red-500">فشل جلب المراحل</span>';
+                    document.getElementById('gridContainer').innerHTML = '<div class="col-span-2 text-center text-red-500 mt-10">فشل جلب المراحل</div>';
                     return;
                 }
                 
                 let chapsData = safeParse(chapsRes.body);
                 let chaptersList = chapsData.chapters || [];
                 
-                // جلب التقدم
                 let progressMap = {};
                 try {
                     let progRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/sections/" + currentSection + "/chapters", null));
                     if (progRes && progRes.status === 200) {
                         let arr = safeParse(progRes.body);
-                        if (Array.isArray(arr)) {
-                            arr.forEach(item => { if (item.chapter_id) progressMap[item.chapter_id] = item; });
-                        }
+                        if (Array.isArray(arr)) arr.forEach(item => { if (item.chapter_id) progressMap[item.chapter_id] = item; });
                     }
                 } catch(e) {}
                 
                 chaptersData = [];
-                let perfectCount = 0;
-                
                 chaptersList.forEach((ch, index) => {
                     let chapId = ch.id;
                     let info = progressMap[chapId] || {};
@@ -320,14 +470,8 @@
                     let badge = 'RETRY';
                     let badgeClass = 'badge-retry';
                     
-                    if (score === qCount && qCount > 0) {
-                        badge = 'PERFECT';
-                        badgeClass = 'badge-perfect';
-                        perfectCount++;
-                    } else if (score > 0) {
-                        badge = 'CLEAR';
-                        badgeClass = 'badge-clear';
-                    }
+                    if (score === qCount && qCount > 0) { badge = 'PERFECT'; badgeClass = 'badge-perfect'; }
+                    else if (score > 0) { badge = 'CLEAR'; badgeClass = 'badge-clear'; }
                     
                     chaptersData.push({
                         num: index + 1,
@@ -340,10 +484,9 @@
                     });
                 });
                 
-                document.getElementById('gridLoading').style.display = 'none';
                 renderGrid();
             } catch(e) {
-                document.getElementById('gridLoading').innerHTML = '<span class="text-red-500">خطأ: ' + e.message + '</span>';
+                document.getElementById('gridContainer').innerHTML = '<div class="col-span-2 text-center text-red-500 mt-10">خطأ: ' + e.message + '</div>';
             }
         }
 
@@ -351,7 +494,7 @@
             let grid = document.getElementById('gridContainer');
             grid.innerHTML = '';
             
-            chaptersData.forEach((c, index) => {
+            chaptersData.forEach((c) => {
                 let div = document.createElement('div');
                 div.id = 'chap-' + c.id;
                 div.className = 'chapter-card p-4 flex flex-col items-center justify-center';
@@ -369,30 +512,75 @@
             initIcons();
         }
 
-        // ================== بدء الحل ==================
-        async function solveAll() {
+        // ================== Tabs ==================
+        function switchTab(tab) {
+            ['homeTab', 'settingsTab'].forEach(t => {
+                let el = document.getElementById(t);
+                if (el) el.classList.add('hidden');
+            });
+            let target = document.getElementById(tab + 'Tab');
+            if (target) target.classList.remove('hidden');
+            
+            ['btnHome', 'btnSettings'].forEach(b => {
+                let el = document.getElementById(b);
+                if (el) el.className = 'flex flex-col items-center p-2 text-gray-400';
+            });
+            let btn = document.getElementById('btn' + tab.charAt(0).toUpperCase() + tab.slice(1));
+            if (btn) btn.className = 'flex flex-col items-center p-2 text-cyan-400';
+        }
+
+        function showLogsOverlay() {
+            document.getElementById('logsOverlay').classList.remove('hidden');
+            document.getElementById('logsOverlay').classList.add('flex');
+        }
+
+        function hideLogsOverlay() {
+            document.getElementById('logsOverlay').classList.add('hidden');
+            document.getElementById('logsOverlay').classList.remove('flex');
+        }
+
+        // ================== Logging ==================
+        function log_line(msg, cls = '') {
+            let div = document.createElement('div');
+            div.className = 'log-line' + (cls ? ' log-' + cls : '');
+            div.innerText = msg;
+            let container = document.getElementById('logContainer');
+            if (container) {
+                container.appendChild(div);
+                container.scrollTop = container.scrollHeight;
+            }
+        }
+
+        function log_clear() {
+            let container = document.getElementById('logContainer');
+            if (container) container.innerHTML = '';
+        }
+
+        // ================== Solving ==================
+        async function solveAll(reviewMode) {
             if (isRunning) return;
             if (chaptersData.length === 0) return alert('لا توجد مراحل');
             
             log_clear();
-            showLogs();
+            showLogsOverlay();
             isRunning = true;
             solvedInRow = 0;
             
-            log_line('🚀 بدء حل جميع المراحل (' + chaptersData.length + ' مرحلة)', 'header');
+            log_line('🚀 بدء ' + (reviewMode ? 'المراجعة' : 'الحل') + ' (' + chaptersData.length + ' مرحلة)', 'header');
             
             for (let i = 0; i < chaptersData.length; i++) {
                 if (!isRunning) break;
                 let c = chaptersData[i];
+                
+                if (!reviewMode && c.badge === 'PERFECT') continue;
+                
                 log_line('\n📚 المرحلة ' + c.num + ' - ' + c.name, 'header');
                 
                 try {
                     let score = await solveChapter(c.id, c.num);
-                    
                     if (score >= 0) {
                         solvedInRow++;
                         
-                        // كل 5 مراحل → إعلان
                         if (solvedInRow >= 5 && i < chaptersData.length - 1) {
                             log_line('\n🎉 تم حل 5 مراحل! شاهد إعلان للمتابعة', 'ok');
                             await showAdBreak();
@@ -402,14 +590,13 @@
                 } catch(e) {
                     log_line('خطأ: ' + e.message, 'err');
                 }
-                
-                await sleep(500);
+                await sleep(400);
             }
             
             isRunning = false;
-            log_line('\n🎊 انتهى الحل!', 'ok');
+            log_line('\n🎊 انتهى!', 'ok');
             setTimeout(() => {
-                hideLogs();
+                hideLogsOverlay();
                 fetchChapters();
             }, 2000);
         }
@@ -417,54 +604,71 @@
         async function solveSingle(chapId, chapNum) {
             if (isRunning) return;
             log_clear();
-            showLogs();
+            showLogsOverlay();
             isRunning = true;
             
             log_line('🚀 بدء حل المرحلة ' + chapNum, 'header');
-            
             try {
                 await solveChapter(chapId, chapNum);
             } catch(e) {
                 log_line('خطأ: ' + e.message, 'err');
             }
-            
             isRunning = false;
             setTimeout(() => {
-                hideLogs();
+                hideLogsOverlay();
                 fetchChapters();
             }, 2000);
         }
 
         function stopSolving() {
             isRunning = false;
-            log_line('\n⏹️ تم إيقاف الحل', 'err');
-            setTimeout(() => hideLogs(), 1000);
+            if (adBreakResolver) {
+                document.getElementById('adBreakOverlay').classList.add('hidden');
+                document.getElementById('adBreakOverlay').classList.remove('flex');
+                adBreakResolver();
+                adBreakResolver = null;
+            }
         }
 
-        function showLogs() {
-            document.getElementById('logsOverlay').classList.remove('hidden');
-            document.getElementById('logsOverlay').classList.add('flex');
+        function logout() {
+            try { AndroidBridge.clearCookies(); } catch(e) {}
+            backToGrade();
         }
 
-        function hideLogs() {
-            document.getElementById('logsOverlay').classList.add('hidden');
-            document.getElementById('logsOverlay').classList.remove('flex');
+        // ================== Ad Break ==================
+        function showAdBreak() {
+            return new Promise((resolve) => {
+                adBreakResolver = resolve;
+                document.getElementById('adBreakOverlay').classList.remove('hidden');
+                document.getElementById('adBreakOverlay').classList.add('flex');
+            });
         }
 
-        function log_clear() {
-            document.getElementById('logContainer').innerHTML = '';
+        function watchAdAndContinue() {
+            try {
+                AndroidBridge.showRewarded();
+            } catch(e) {
+                if (adBreakResolver) {
+                    document.getElementById('adBreakOverlay').classList.add('hidden');
+                    document.getElementById('adBreakOverlay').classList.remove('flex');
+                    let r = adBreakResolver;
+                    adBreakResolver = null;
+                    r();
+                }
+            }
         }
 
-        function log_line(msg, cls = '') {
-            let div = document.createElement('div');
-            div.className = 'log-line ' + (cls ? 'log-' + cls : '');
-            div.innerText = msg;
-            let container = document.getElementById('logContainer');
-            container.appendChild(div);
-            container.scrollTop = container.scrollHeight;
+        function onRewardEarned() {
+            if (adBreakResolver) {
+                document.getElementById('adBreakOverlay').classList.add('hidden');
+                document.getElementById('adBreakOverlay').classList.remove('flex');
+                let r = adBreakResolver;
+                adBreakResolver = null;
+                r();
+            }
         }
 
-        // ================== حل مرحلة واحدة ==================
+        // ================== Solve Chapter ==================
         async function solveChapter(chapId, chapNum) {
             try {
                 let chapRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/chapters/" + chapId, null));
@@ -477,7 +681,7 @@
                 let lectures = data.lectures || [];
                 let testType = (data.chapter && data.chapter.test_type) || 'test';
                 
-                // 1. حل الدروس مع talks
+                // 1. Lectures + talks
                 for (let lec of lectures) {
                     if (!isRunning) return -1;
                     
@@ -485,7 +689,6 @@
                         AndroidBridge.request("PUT", BASE + "/api/study/students/lectures/" + lec.id, null);
                         await sleep(150);
                         
-                        // جلب الدرس عشان نلاقي talks
                         let lecRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/lectures/" + lec.id, null));
                         if (lecRes && lecRes.status === 200) {
                             let lecData = safeParse(lecRes.body) || {};
@@ -496,8 +699,9 @@
                                 if (talk.type === 'try') {
                                     let codes = (talk.body && talk.body.codes) || [];
                                     if (codes.length > 0 && codes[0].model_answer) {
+                                        let lang = codes[0].lang || (currentCourse.includes('python') ? 'python' : 'javascript');
                                         let payload = JSON.stringify({
-                                            value: { try: { lang: codes[0].lang || 'python', answer: codes[0].model_answer }}
+                                            value: { try: { lang: lang, answer: codes[0].model_answer }}
                                         });
                                         AndroidBridge.request("PUT", BASE + "/api/study/students/lecture-talks/" + talk.id, payload);
                                         await sleep(100);
@@ -511,7 +715,7 @@
                     } catch(e) {}
                 }
                 
-                // 2. جلب الأسئلة
+                // 2. Questions
                 let qRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/chapters/" + chapId + "/test", null));
                 if (!qRes || qRes.status !== 200) {
                     log_line('❌ فشل جلب الأسئلة', 'err');
@@ -541,7 +745,7 @@
                 let prefix = testType === 'test' ? 'test' : 'review';
                 let ep = '/api/study/students/' + prefix + '-questions';
                 
-                // PASS 1: إجابات وهمية
+                // Pass 1
                 AndroidBridge.request("DELETE", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
                 AndroidBridge.request("PUT", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
                 await sleep(200);
@@ -561,7 +765,7 @@
                 
                 await sleep(300);
                 
-                // جلب الإجابات الصح
+                // Get correct
                 let answers = {};
                 let resultRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/chapters/" + chapId + "/" + prefix + "/result", null));
                 if (resultRes && resultRes.status === 200) {
@@ -580,22 +784,19 @@
                     
                     (result.description_results || []).forEach(dr => {
                         if (dr.question_id && dr.model_answer) {
-                            answers[dr.question_id] = {
-                                answer_code: dr.model_answer
-                            };
+                            answers[dr.question_id] = { answer_code: dr.model_answer };
                         }
                     });
                 }
                 
-                // PASS 2: الإجابات الصح
+                // Pass 2
                 AndroidBridge.request("DELETE", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
                 AndroidBridge.request("PUT", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
                 await sleep(200);
                 
                 let solved = 0;
-                for (let idx = 0; idx < questions.length; idx++) {
+                for (let item of questions) {
                     if (!isRunning) return -1;
-                    let item = questions[idx];
                     
                     if (answers[item.id]) {
                         let ans = answers[item.id];
@@ -617,7 +818,6 @@
                 
                 await sleep(400);
                 
-                // جلب النتيجة النهائية
                 let finalRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/chapters/" + chapId + "/" + prefix + "/result", null));
                 let score = solved;
                 if (finalRes && finalRes.status === 200) {
@@ -628,44 +828,14 @@
                 
                 log_line('\n🎯 النتيجة: ' + score + '/' + questions.length, score === questions.length ? 'ok' : 'err');
                 
+                if (db) {
+                    try { db.ref('stats/solved_stages').transaction(v => (v || 0) + score); } catch(e) {}
+                }
+                
                 return score;
             } catch(e) {
                 log_line('❌ خطأ: ' + e.message, 'err');
                 return -1;
-            }
-        }
-
-        // ================== نافذة الإعلان الإجباري ==================
-        function showAdBreak() {
-            return new Promise((resolve) => {
-                adBreakPending = resolve;
-                document.getElementById('adBreakOverlay').classList.remove('hidden');
-                document.getElementById('adBreakOverlay').classList.add('flex');
-            });
-        }
-
-        function watchAdAndContinue() {
-            try {
-                AndroidBridge.showRewarded();
-            } catch(e) {
-                // لو مفيش إعلان، كمل عادي
-                if (adBreakPending) {
-                    document.getElementById('adBreakOverlay').classList.add('hidden');
-                    document.getElementById('adBreakOverlay').classList.remove('flex');
-                    let r = adBreakPending;
-                    adBreakPending = null;
-                    r();
-                }
-            }
-        }
-
-        function onRewardEarned() {
-            if (adBreakPending) {
-                document.getElementById('adBreakOverlay').classList.add('hidden');
-                document.getElementById('adBreakOverlay').classList.remove('flex');
-                let r = adBreakPending;
-                adBreakPending = null;
-                r();
             }
         }
     </script>
