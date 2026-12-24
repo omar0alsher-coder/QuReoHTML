@@ -10,7 +10,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Cairo', sans-serif; background: #0f172a; color: #fff; overflow: hidden; height: 100dvh; margin: 0; padding-top: env(safe-area-inset-top); }
+        body { font-family: 'Cairo', sans-serif; background: #0f172a; color: #fff; overflow: hidden; height: 100dvh; margin: 0; }
         .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.1); }
         .hidden { display: none !important; }
         .spinner { border: 4px solid rgba(255,255,255,0.1); border-top: 4px solid #00f2fe; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
@@ -31,6 +31,8 @@
         
         .progress-bar { width: 80%; max-width: 300px; height: 8px; background: #1e293b; border-radius: 10px; overflow: hidden; margin-top: 20px; border: 1px solid #334155; }
         .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #00f2fe, #4facfe); box-shadow: 0 0 10px #00f2fe; transition: width 0.2s; }
+        
+        .neon-text { text-shadow: 0 0 10px #00f2fe, 0 0 20px rgba(0,242,254,0.5); }
     </style>
 </head>
 <body class="flex flex-col relative">
@@ -54,53 +56,34 @@
         } catch(e) {}
     </script>
 
-    <!-- 1. Splash -->
-    <div id="splash" class="fixed inset-0 bg-[#0f172a] z-[100] flex-col items-center justify-center flex">
-        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center mb-4 shadow-[0_0_40px_rgba(0,242,254,0.4)]">
-            <i data-lucide="graduation-cap" class="w-10 h-10 text-white"></i>
-        </div>
-        <h1 class="text-4xl font-black text-white tracking-widest mb-2">AL SHAER <span class="text-cyan-400">X</span></h1>
-        <p class="text-slate-400 text-sm">مرحبا بك في تطبيق أحمد الشاعر</p>
-        <div class="progress-bar"><div class="progress-fill" id="splashProgress"></div></div>
-        <p class="mt-3 font-bold text-cyan-400 text-lg" id="splashPercent">0%</p>
-    </div>
-
-    <!-- 2. Grade Selection -->
-    <div id="gradeSelection" class="fixed inset-0 bg-[#0f172a] z-[90] hidden flex-col justify-center p-6">
-        <div class="text-center mb-8">
-            <h1 class="text-3xl font-black text-white mb-2">اختر الصف الدراسي</h1>
-            <p class="text-gray-400 text-sm">سيتم تحميل المنصة المناسبة</p>
-        </div>
-        <div class="flex flex-col gap-4 max-w-md mx-auto w-full">
-            <button onclick="selectGrade(1)" class="bg-gradient-to-r from-cyan-600 to-blue-700 p-8 rounded-3xl active:scale-95 transition-all shadow-[0_10px_30px_rgba(0,242,254,0.2)]">
-                <div class="flex flex-col items-center">
-                    <i data-lucide="graduation-cap" class="w-14 h-14 text-white mb-3"></i>
-                    <h2 class="text-2xl font-black">الصف الأول الثانوي</h2>
-                    <p class="text-cyan-200 text-sm mt-1">JavaScript • 42 مرحلة</p>
-                </div>
-            </button>
-            <button onclick="selectGrade(2)" class="bg-gradient-to-r from-purple-600 to-pink-700 p-8 rounded-3xl active:scale-95 transition-all shadow-[0_10px_30px_rgba(168,85,247,0.2)]">
-                <div class="flex flex-col items-center">
-                    <i data-lucide="award" class="w-14 h-14 text-white mb-3"></i>
-                    <h2 class="text-2xl font-black">الصف الثاني الثانوي</h2>
-                    <p class="text-pink-200 text-sm mt-1">JavaScript + Python</p>
-                </div>
-            </button>
-        </div>
-    </div>
-
-    <!-- 3. Login Screen (old design) -->
-    <div id="loginScreen" class="fixed inset-0 bg-[#0f172a] z-[90] hidden flex-col justify-center p-6">
-        <div class="max-w-md mx-auto w-full">
-            <div class="text-center mb-8">
-                <div class="w-16 h-16 mx-auto bg-cyan-500/10 rounded-3xl flex items-center justify-center mb-4 border border-cyan-500/20">
-                    <i data-lucide="shield" class="w-8 h-8 text-cyan-400"></i>
-                </div>
-                <h1 class="text-3xl font-black text-white mb-1">AL SHAER <span class="text-cyan-400">X</span></h1>
-                <p class="text-slate-400 text-sm" id="loginSubtitle">مرحبا بك، يرجى تسجيل الدخول</p>
+    <!-- 1. Splash (التصميم القديم) -->
+    <div id="splash" class="fixed inset-0 z-[100] flex-col items-center justify-center flex" style="background: radial-gradient(circle at center, rgba(0,242,254,0.15) 0%, #020617 70%);">
+        <div class="w-32 h-32 mb-6 relative">
+            <div class="absolute inset-0 bg-cyan-500 rounded-full blur-[50px] opacity-30 animate-pulse"></div>
+            <div class="w-full h-full rounded-2xl bg-[#0f172a] border border-cyan-500/30 flex items-center justify-center relative z-10">
+                <i data-lucide="graduation-cap" class="w-16 h-16 text-cyan-400 drop-shadow-[0_0_15px_rgba(0,242,254,0.8)]"></i>
             </div>
-            <div id="loginError" class="bg-red-500/10 text-red-500 p-3 rounded-xl mb-4 text-sm font-bold text-center border border-red-500/30 hidden"></div>
-            <div class="space-y-4">
+        </div>
+        <h1 class="text-5xl font-black text-white mb-2 tracking-wider neon-text">AL SHAER <span class="text-cyan-400">X</span></h1>
+        <p class="text-slate-400 font-bold mb-10 text-lg">مرحبا بك في تطبيق أحمد الشاعر</p>
+        <div class="progress-bar"><div class="progress-fill" id="splashProgress"></div></div>
+        <p class="mt-4 font-black text-cyan-400 text-xl" id="splashPercent">0%</p>
+    </div>
+
+    <!-- 2. Login (التصميم القديم) -->
+    <div id="loginScreen" class="fixed inset-0 bg-[#0f172a] z-[90] hidden flex-col justify-center p-6">
+        <div class="relative z-10 w-full max-w-md mx-auto">
+            <div class="text-center mb-8">
+                <div class="w-20 h-20 mx-auto bg-cyan-500/10 rounded-3xl flex items-center justify-center mb-4 border border-cyan-500/20">
+                    <i data-lucide="graduation-cap" class="w-10 h-10 text-cyan-400 drop-shadow-[0_0_15px_rgba(0,242,254,0.8)]"></i>
+                </div>
+                <h1 class="text-4xl font-black text-white tracking-widest mb-2">AL SHAER <span class="text-cyan-400">X</span></h1>
+                <p class="text-slate-400 font-bold text-sm">مرحبا بك، يرجى تسجيل الدخول</p>
+            </div>
+            
+            <div id="loginError" class="bg-red-500/10 text-red-500 p-3 rounded-xl mb-6 text-sm font-bold text-center border border-red-500/30 hidden"></div>
+            
+            <div class="space-y-5">
                 <div class="relative">
                     <i data-lucide="smile" class="absolute right-4 top-4 w-5 h-5 text-slate-400"></i>
                     <input type="text" id="loginName" placeholder="اسم الطالب (اختياري)" class="w-full glass rounded-2xl py-4 pr-12 pl-4 text-white focus:outline-none focus:border-cyan-500 placeholder-slate-500">
@@ -116,10 +99,11 @@
                 <button id="loginBtn" onclick="processLogin()" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 py-4 rounded-2xl font-black text-lg text-white shadow-[0_0_20px_rgba(0,242,254,0.3)] active:scale-95 transition-all flex justify-center items-center gap-3 mt-6">
                     <span id="loginBtnText">دخول للمنصة</span>
                     <i data-lucide="log-in" class="w-6 h-6"></i>
+                    <div class="spinner" id="loginSpinner" style="display:none;width:20px;height:20px;border-width:3px;"></div>
                 </button>
-                <button onclick="backToGrade()" class="w-full text-gray-400 py-3">رجوع</button>
             </div>
-            <div class="mt-8 text-center">
+            
+            <div class="mt-10 text-center">
                 <a href="https://wa.me/201500972046" class="inline-flex items-center gap-2 text-[#25D366] font-bold text-sm opacity-80">
                     <i data-lucide="phone" class="w-5 h-5"></i> تواصل مع الدعم (واتساب)
                 </a>
@@ -127,31 +111,7 @@
         </div>
     </div>
 
-    <!-- 4. Language Selection (grade 2) -->
-    <div id="languageSelection" class="fixed inset-0 bg-[#0f172a] z-[90] hidden flex-col justify-center p-6">
-        <div class="text-center mb-8">
-            <h1 class="text-3xl font-black text-white mb-2">اختر اللغة</h1>
-            <p class="text-gray-400 text-sm">اختر لغة البرمجة اللي عايز تتعلمها</p>
-        </div>
-        <div class="flex flex-col gap-4 max-w-md mx-auto w-full">
-            <button onclick="selectLanguage('javascript_ar')" class="bg-gradient-to-r from-yellow-500 to-orange-600 p-6 rounded-3xl active:scale-95 transition-all shadow-lg">
-                <div class="flex flex-col items-center">
-                    <i data-lucide="code" class="w-14 h-14 text-white mb-2"></i>
-                    <h2 class="text-2xl font-black">JavaScript</h2>
-                    <p class="text-yellow-100 text-sm mt-1">54 مرحلة</p>
-                </div>
-            </button>
-            <button onclick="selectLanguage('python_short_ar')" class="bg-gradient-to-r from-blue-500 to-cyan-600 p-6 rounded-3xl active:scale-95 transition-all shadow-lg">
-                <div class="flex flex-col items-center">
-                    <i data-lucide="terminal" class="w-14 h-14 text-white mb-2"></i>
-                    <h2 class="text-2xl font-black">Python</h2>
-                    <p class="text-blue-100 text-sm mt-1">25 مرحلة</p>
-                </div>
-            </button>
-        </div>
-    </div>
-
-    <!-- 5. Dashboard (old design) -->
+    <!-- 3. Dashboard (التصميم القديم) -->
     <div id="dashboard" class="fixed inset-0 bg-[#0f172a] z-[50] hidden flex-col pb-16">
         <header class="glass p-4 flex justify-between items-center sticky top-0 z-40 border-b border-white/10">
             <div class="flex items-center gap-3">
@@ -193,14 +153,6 @@
                 <div class="flex justify-between"><span class="text-sm opacity-80">إجمالي المراحل المحلولة</span><span class="font-black text-emerald-400" id="stat-stages">0</span></div>
                 <div class="flex justify-between"><span class="text-sm opacity-80">طلاب أنهوا 42 مرحلة</span><span class="font-black text-purple-400" id="stat-completed">0</span></div>
             </div>
-            <div class="grid grid-cols-2 gap-3 mb-4">
-                <button class="p-3 glass border border-white/10 rounded-xl flex items-center justify-center gap-2 font-bold text-sm">
-                    <i data-lucide="languages" class="w-4 h-4"></i> English
-                </button>
-                <button class="p-3 glass border border-white/10 rounded-xl flex items-center justify-center gap-2 font-bold text-sm">
-                    <i data-lucide="sun" class="w-4 h-4"></i> نهاري
-                </button>
-            </div>
             <a href="https://chat.whatsapp.com/DrLD3MFAEUu91T7KcRKr5h?s=cl&p=a&iam=2" class="w-full py-3 bg-[#25D366]/20 text-[#25D366] border border-[#25D366]/30 rounded-xl font-bold flex justify-center items-center gap-2 mb-3">
                 <i data-lucide="users" class="w-5 h-5"></i> انضم لجروب الواتساب
             </a>
@@ -212,24 +164,24 @@
 
         <div class="fixed bottom-0 left-0 w-full glass border-t border-white/10 p-2 flex justify-around z-50 pb-4">
             <button onclick="switchTab('home')" id="btnHome" class="flex flex-col items-center p-2 text-cyan-400"><i data-lucide="home" class="w-6 h-6"></i><span class="text-[10px]">الرئيسية</span></button>
-            <button onclick="showLogsOverlay()" id="btnLogs" class="flex flex-col items-center p-2 text-gray-400"><i data-lucide="file-text" class="w-6 h-6"></i><span class="text-[10px]">السجل</span></button>
+            <button onclick="showLogs()" id="btnLogs" class="flex flex-col items-center p-2 text-gray-400"><i data-lucide="file-text" class="w-6 h-6"></i><span class="text-[10px]">السجل</span></button>
             <button onclick="switchTab('settings')" id="btnSettings" class="flex flex-col items-center p-2 text-gray-400"><i data-lucide="settings" class="w-6 h-6"></i><span class="text-[10px]">الإعدادات</span></button>
         </div>
     </div>
 
-    <!-- 6. Logs Overlay -->
+    <!-- 4. Logs Overlay -->
     <div id="logsOverlay" class="fixed inset-0 bg-[#0f172a] z-[70] hidden flex-col">
         <header class="glass p-4 flex justify-between items-center border-b border-white/10">
             <div class="flex items-center gap-2 text-cyan-400 font-bold">
                 <i data-lucide="terminal" class="w-5 h-5"></i>
                 <span>السجل المباشر</span>
             </div>
-            <button onclick="hideLogsOverlay()" class="p-2 bg-white/10 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+            <button onclick="hideLogs()" class="p-2 bg-white/10 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
         </header>
         <div id="logContainer" class="flex-1 overflow-y-auto p-4"></div>
     </div>
 
-    <!-- 7. Ad Break Overlay -->
+    <!-- 5. Ad Break Overlay -->
     <div id="adBreakOverlay" class="fixed inset-0 bg-black/95 z-[500] hidden flex-col items-center justify-center p-6">
         <i data-lucide="tv" class="w-20 h-20 text-cyan-400 mb-6 animate-pulse"></i>
         <h2 class="text-2xl font-black text-white text-center mb-3">لقد أكملت 5 مراحل! 🎉</h2>
@@ -241,7 +193,6 @@
         const BASE = "https://me-tp.qureo.education";
         const PORTAL = "https://me-portal.qureo.education";
         
-        let currentGrade = 0;
         let currentCourse = 'javascript_ar';
         let currentSection = 5;
         let chaptersData = [];
@@ -266,18 +217,26 @@
         let splashInt = setInterval(() => {
             splashPct += Math.random() * 20;
             if (splashPct >= 100) splashPct = 100;
-            let p = document.getElementById('splashProgress');
-            let pc = document.getElementById('splashPercent');
-            if (p) p.style.width = splashPct + '%';
-            if (pc) pc.innerText = Math.floor(splashPct) + '%';
+            document.getElementById('splashProgress').style.width = splashPct + '%';
+            document.getElementById('splashPercent').innerText = Math.floor(splashPct) + '%';
             
             if (splashPct >= 100) {
                 clearInterval(splashInt);
                 setTimeout(() => {
                     try { AndroidBridge.showAppOpenAd(); } catch(e) {}
                     document.getElementById('splash').style.display = 'none';
-                    document.getElementById('gradeSelection').classList.remove('hidden');
-                    document.getElementById('gradeSelection').classList.add('flex');
+                    
+                    // تحقق من جلسة محفوظة
+                    let savedId = localStorage.getItem('user_id');
+                    let savedPass = localStorage.getItem('user_pass');
+                    if (savedId && savedPass) {
+                        userId = savedId;
+                        userPass = savedPass;
+                        userName = localStorage.getItem('user_name') || 'طالب';
+                        autoLogin();
+                    } else {
+                        showLogin();
+                    }
                 }, 300);
             }
         }, 150);
@@ -285,7 +244,6 @@
         window.onload = () => {
             initIcons();
             
-            // Stats
             if (db) {
                 try {
                     db.ref('users').on('value', s => {
@@ -304,47 +262,30 @@
             }
             
             setInterval(() => {
-                if (!isRunning) {
+                if (!isRunning && !document.getElementById('dashboard').classList.contains('hidden')) {
                     try { AndroidBridge.showInterstitial(); } catch(e) {}
                 }
             }, 60000);
         };
 
-        // ================== Grade Selection ==================
-        function selectGrade(g) {
-            currentGrade = g;
-            document.getElementById('gradeSelection').classList.add('hidden');
-            document.getElementById('gradeSelection').classList.remove('flex');
+        function showLogin() {
             document.getElementById('loginScreen').classList.remove('hidden');
             document.getElementById('loginScreen').classList.add('flex');
-            
-            document.getElementById('loginSubtitle').innerText = g === 1 ? 'الصف الأول الثانوي' : 'الصف الثاني الثانوي';
-            document.getElementById('loginError').classList.add('hidden');
-            
-            let savedId = localStorage.getItem('grade_' + g + '_id');
-            let savedPass = localStorage.getItem('grade_' + g + '_pass');
+            let savedId = localStorage.getItem('user_id');
+            let savedPass = localStorage.getItem('user_pass');
             if (savedId) document.getElementById('loginId').value = savedId;
             if (savedPass) document.getElementById('loginPass').value = savedPass;
         }
 
-        function backToGrade() {
-            stopSolving();
-            document.getElementById('dashboard').classList.add('hidden');
-            document.getElementById('dashboard').classList.remove('flex');
-            document.getElementById('loginScreen').classList.add('hidden');
-            document.getElementById('loginScreen').classList.remove('flex');
-            document.getElementById('languageSelection').classList.add('hidden');
-            document.getElementById('languageSelection').classList.remove('flex');
-            document.getElementById('gradeSelection').classList.remove('hidden');
-            document.getElementById('gradeSelection').classList.add('flex');
-        }
-
-        // ================== Login ==================
+        // ================== تسجيل الدخول (بدون اختيار صف) ==================
         async function processLogin() {
             let id = document.getElementById('loginId').value.trim();
             let pass = document.getElementById('loginPass').value.trim();
             let name = document.getElementById('loginName').value.trim();
             let errEl = document.getElementById('loginError');
+            let btn = document.getElementById('loginBtn');
+            let btnText = document.getElementById('loginBtnText');
+            let spinner = document.getElementById('loginSpinner');
             
             if (!id || !pass) {
                 errEl.innerText = 'الرجاء إدخال البيانات كاملة';
@@ -353,63 +294,121 @@
             }
             errEl.classList.add('hidden');
             
+            // حالة التحميل
+            btn.disabled = true;
+            btnText.innerText = 'جاري الدخول...';
+            spinner.style.display = 'block';
+            
             try {
                 AndroidBridge.clearCookies();
                 let res = safeParse(AndroidBridge.request("POST", PORTAL + "/oauth2/password-login", 
                     JSON.stringify({student_id: id, password: pass})));
                 
                 if (!res || (res.status !== 200 && res.status !== 302)) {
-                    errEl.innerText = 'بيانات الدخول غير صحيحة (HTTP ' + (res ? res.status : '?') + ')';
+                    let errMsg = 'بيانات الدخول غير صحيحة';
+                    if (res) {
+                        try {
+                            let body = JSON.parse(res.body);
+                            if (body.error_description) errMsg = body.error_description;
+                            else if (body.error) errMsg = body.error;
+                        } catch(e) {}
+                    }
+                    errEl.innerText = errMsg;
                     errEl.classList.remove('hidden');
                     return;
                 }
-                
-                localStorage.setItem('grade_' + currentGrade + '_id', id);
-                localStorage.setItem('grade_' + currentGrade + '_pass', pass);
-                localStorage.setItem('grade_' + currentGrade + '_name', name);
                 
                 userId = id;
                 userPass = pass;
                 userName = name || 'طالب';
                 
-                if (currentGrade === 1) {
-                    currentCourse = 'javascript_ar';
-                    currentSection = 5;
-                    AndroidBridge.setCookie('student_selected_content_id', 'javascript_ar');
-                    await loadDashboard();
-                } else {
-                    document.getElementById('loginScreen').classList.add('hidden');
-                    document.getElementById('loginScreen').classList.remove('flex');
-                    document.getElementById('languageSelection').classList.remove('hidden');
-                    document.getElementById('languageSelection').classList.add('flex');
-                }
+                localStorage.setItem('user_id', id);
+                localStorage.setItem('user_pass', pass);
+                localStorage.setItem('user_name', name);
+                
+                // ⭐ اكتشاف الكورس تلقائياً من الـ JWT
+                await detectAndStart();
             } catch(e) {
                 errEl.innerText = 'خطأ: ' + e.message;
                 errEl.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btnText.innerText = 'دخول للمنصة';
+                spinner.style.display = 'none';
             }
         }
 
-        // ================== Language Selection ==================
-        async function selectLanguage(courseId) {
-            currentCourse = courseId;
-            currentSection = courseId === 'python_short_ar' ? 106 : 5;
+        // ================== Auto Login ==================
+        async function autoLogin() {
+            try {
+                AndroidBridge.clearCookies();
+                let res = safeParse(AndroidBridge.request("POST", PORTAL + "/oauth2/password-login", 
+                    JSON.stringify({student_id: userId, password: userPass})));
+                
+                if (!res || (res.status !== 200 && res.status !== 302)) {
+                    localStorage.removeItem('user_id');
+                    localStorage.removeItem('user_pass');
+                    showLogin();
+                    return;
+                }
+                
+                await detectAndStart();
+            } catch(e) {
+                showLogin();
+            }
+        }
+
+        // ================== اكتشاف الكورس تلقائياً ==================
+        async function detectAndStart() {
+            // 1. حاول اكتشاف الكورس من الـ JWT
+            let courseId = '';
+            try {
+                courseId = AndroidBridge.getCurrentCourseId() || '';
+            } catch(e) {}
             
-            AndroidBridge.setCookie('student_selected_content_id', courseId);
-            localStorage.setItem('grade_2_lang', courseId);
+            // 2. لو مش موجود، جرب القيم المحتملة
+            let courses = [courseId, 'python_short_ar', 'javascript_ar'].filter(c => c);
+            let sections = { 'python_short_ar': 106, 'javascript_ar': 5, 'python_ar': 106 };
             
-            document.getElementById('languageSelection').classList.add('hidden');
-            document.getElementById('languageSelection').classList.remove('flex');
+            let foundCourse = null;
+            let foundSection = null;
+            
+            for (let c of courses) {
+                let s = sections[c] || 5;
+                AndroidBridge.setCookie('student_selected_content_id', c);
+                
+                let chapsRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/sections/" + s, null));
+                if (chapsRes && chapsRes.status === 200) {
+                    let data = safeParse(chapsRes.body);
+                    if (data && data.chapters && data.chapters.length > 0) {
+                        foundCourse = c;
+                        foundSection = s;
+                        break;
+                    }
+                }
+            }
+            
+            if (!foundCourse) {
+                // fallback للـ JS
+                foundCourse = 'javascript_ar';
+                foundSection = 5;
+                AndroidBridge.setCookie('student_selected_content_id', 'javascript_ar');
+            }
+            
+            currentCourse = foundCourse;
+            currentSection = foundSection;
             
             await loadDashboard();
         }
 
         // ================== Dashboard ==================
         async function loadDashboard() {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('loginScreen').classList.remove('flex');
             document.getElementById('dashboard').classList.remove('hidden');
             document.getElementById('dashboard').classList.add('flex');
             document.getElementById('gridContainer').innerHTML = '<div class="col-span-2 text-center text-cyan-400 mt-10"><div class="spinner mx-auto mb-2" style="display:block;"></div>جاري جلب بياناتك...</div>';
             
-            // Track user
             if (db) {
                 try {
                     let deviceId = localStorage.getItem('deviceId') || 'dev_' + Math.random().toString(36).substr(2, 9);
@@ -424,6 +423,8 @@
                     let me = safeParse(meRes.body);
                     let displayName = userName || (me && me.name) || 'طالب';
                     document.getElementById('userNameLabel').innerText = 'مرحبا بك، ' + displayName;
+                } else {
+                    document.getElementById('userNameLabel').innerText = 'مرحبا بك، ' + userName;
                 }
             } catch(e) {
                 document.getElementById('userNameLabel').innerText = 'مرحبا بك، ' + userName;
@@ -512,7 +513,6 @@
             initIcons();
         }
 
-        // ================== Tabs ==================
         function switchTab(tab) {
             ['homeTab', 'settingsTab'].forEach(t => {
                 let el = document.getElementById(t);
@@ -529,17 +529,16 @@
             if (btn) btn.className = 'flex flex-col items-center p-2 text-cyan-400';
         }
 
-        function showLogsOverlay() {
+        function showLogs() {
             document.getElementById('logsOverlay').classList.remove('hidden');
             document.getElementById('logsOverlay').classList.add('flex');
         }
 
-        function hideLogsOverlay() {
+        function hideLogs() {
             document.getElementById('logsOverlay').classList.add('hidden');
             document.getElementById('logsOverlay').classList.remove('flex');
         }
 
-        // ================== Logging ==================
         function log_line(msg, cls = '') {
             let div = document.createElement('div');
             div.className = 'log-line' + (cls ? ' log-' + cls : '');
@@ -562,7 +561,7 @@
             if (chaptersData.length === 0) return alert('لا توجد مراحل');
             
             log_clear();
-            showLogsOverlay();
+            showLogs();
             isRunning = true;
             solvedInRow = 0;
             
@@ -596,7 +595,7 @@
             isRunning = false;
             log_line('\n🎊 انتهى!', 'ok');
             setTimeout(() => {
-                hideLogsOverlay();
+                hideLogs();
                 fetchChapters();
             }, 2000);
         }
@@ -604,7 +603,7 @@
         async function solveSingle(chapId, chapNum) {
             if (isRunning) return;
             log_clear();
-            showLogsOverlay();
+            showLogs();
             isRunning = true;
             
             log_line('🚀 بدء حل المرحلة ' + chapNum, 'header');
@@ -615,24 +614,20 @@
             }
             isRunning = false;
             setTimeout(() => {
-                hideLogsOverlay();
+                hideLogs();
                 fetchChapters();
             }, 2000);
         }
 
-        function stopSolving() {
-            isRunning = false;
-            if (adBreakResolver) {
-                document.getElementById('adBreakOverlay').classList.add('hidden');
-                document.getElementById('adBreakOverlay').classList.remove('flex');
-                adBreakResolver();
-                adBreakResolver = null;
-            }
-        }
-
         function logout() {
             try { AndroidBridge.clearCookies(); } catch(e) {}
-            backToGrade();
+            localStorage.removeItem('user_id');
+            localStorage.removeItem('user_pass');
+            localStorage.removeItem('user_name');
+            
+            document.getElementById('dashboard').classList.add('hidden');
+            document.getElementById('dashboard').classList.remove('flex');
+            showLogin();
         }
 
         // ================== Ad Break ==================
@@ -647,6 +642,16 @@
         function watchAdAndContinue() {
             try {
                 AndroidBridge.showRewarded();
+                // Fallback: لو الإعلان مش متاح، كمل بعد 3 ثواني
+                setTimeout(() => {
+                    if (adBreakResolver) {
+                        document.getElementById('adBreakOverlay').classList.add('hidden');
+                        document.getElementById('adBreakOverlay').classList.remove('flex');
+                        let r = adBreakResolver;
+                        adBreakResolver = null;
+                        r();
+                    }
+                }, 3000);
             } catch(e) {
                 if (adBreakResolver) {
                     document.getElementById('adBreakOverlay').classList.add('hidden');
