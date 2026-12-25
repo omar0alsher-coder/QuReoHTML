@@ -71,6 +71,112 @@
         /* hide number spin buttons */
         input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
     </style>
+    <style id="ashLook">
+        /* ==== AL SHAER X : unique neon design ==== */
+        html { background: #020617; }
+        body { background: transparent !important; overflow: hidden; height: 100dvh; margin: 0; }
+        body::before { content: ''; position: fixed; inset: -25%; z-index: -2; pointer-events: none; background: radial-gradient(42% 36% at 12% 8%, rgba(0,242,254,0.17), transparent 62%), radial-gradient(40% 34% at 90% 18%, rgba(124,58,237,0.16), transparent 62%), radial-gradient(46% 40% at 50% 105%, rgba(37,99,235,0.20), transparent 66%), linear-gradient(180deg, #051021 0%, #020617 60%); animation: ashAurora 20s ease-in-out infinite alternate; }
+        body::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .4; background-image: radial-gradient(rgba(125,211,252,0.18) 1px, transparent 1.3px); background-size: 28px 28px; -webkit-mask-image: radial-gradient(ellipse at 50% 18%, #000 0%, transparent 72%); mask-image: radial-gradient(ellipse at 50% 18%, #000 0%, transparent 72%); }
+        @keyframes ashAurora { from { transform: translate3d(-2%, -1%, 0) scale(1); } to { transform: translate3d(2%, 2%, 0) scale(1.06); } }
+
+        /* Header */
+        #dashboard > header { margin: 10px 12px 0; padding: 12px 14px; border-radius: 22px; top: 10px; background: linear-gradient(140deg, rgba(15,23,42,0.92), rgba(2,6,23,0.78)); border: 1px solid rgba(0,242,254,0.16); box-shadow: 0 10px 30px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05); }
+        .ash-logo { width: 42px; height: 42px; border-radius: 15px; display: flex; align-items: center; justify-content: center; background: linear-gradient(140deg, rgba(0,242,254,0.18), rgba(37,99,235,0.12)); border: 1px solid rgba(0,242,254,0.3); box-shadow: 0 0 18px rgba(0,242,254,0.16), inset 0 0 12px rgba(0,242,254,0.08); }
+        .ash-gems { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 14px; background: rgba(2,6,23,0.55); border: 1px solid rgba(0,242,254,0.22); box-shadow: inset 0 0 14px rgba(0,242,254,0.06); }
+
+        /* Quick actions */
+        .quick-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .action-card { position: relative; overflow: hidden; border-radius: 24px; padding: 16px 12px 14px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; border: 1px solid rgba(255,255,255,0.08); transition: transform .18s ease, box-shadow .2s ease; }
+        .action-card:active { transform: scale(0.96); }
+        .action-card::before { content: ''; position: absolute; top: -45%; left: -65%; width: 80%; height: 190%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.10), transparent); transform: rotate(20deg); pointer-events: none; }
+        .action-solve { background: linear-gradient(155deg, rgba(16,185,129,0.30), rgba(6,78,59,0.22) 55%, rgba(2,6,23,0.72)); border-color: rgba(52,211,153,0.30); box-shadow: 0 12px 28px rgba(16,185,129,0.14), inset 0 1px 0 rgba(255,255,255,0.07); }
+        .action-review { background: linear-gradient(155deg, rgba(168,85,247,0.30), rgba(76,29,149,0.22) 55%, rgba(2,6,23,0.72)); border-color: rgba(192,132,252,0.30); box-shadow: 0 12px 28px rgba(168,85,247,0.14), inset 0 1px 0 rgba(255,255,255,0.07); }
+        .action-icon { width: 44px; height: 44px; border-radius: 16px; display: flex; align-items: center; justify-content: center; margin-bottom: 2px; background: rgba(2,6,23,0.42); border: 1px solid rgba(255,255,255,0.12); }
+        .action-solve .action-icon { color: #34d399; box-shadow: 0 0 18px rgba(16,185,129,0.25); }
+        .action-review .action-icon { color: #c084fc; box-shadow: 0 0 18px rgba(168,85,247,0.25); }
+        .action-title { font-size: 18px; font-weight: 900; color: #f8fafc; }
+        .action-sub { font-size: 10.5px; font-weight: 700; color: rgba(203,213,225,0.72); line-height: 1.45; }
+
+        /* Section title */
+        .ash-section-title { display: flex; align-items: center; gap: 8px; }
+        .ash-section-title::before { content: ''; width: 4px; height: 20px; border-radius: 4px; background: linear-gradient(180deg, #00f2fe, #4facfe); box-shadow: 0 0 12px rgba(0,242,254,0.6); }
+
+        /* Track buttons */
+        #trackBar { gap: 10px; }
+        .track-btn { position: relative; overflow: hidden; border-radius: 20px; padding: 13px 12px; background: linear-gradient(145deg, rgba(15,23,42,0.88), rgba(30,41,59,0.55)); border: 1px solid rgba(255,255,255,0.08); }
+        .track-btn.track-active { background: linear-gradient(135deg, rgba(0,242,254,0.22), rgba(79,172,254,0.12)); border-color: rgba(0,242,254,0.55); box-shadow: 0 0 24px rgba(0,242,254,0.18), inset 0 0 18px rgba(0,242,254,0.06); }
+        .track-btn.track-active::after { content: ''; position: absolute; bottom: 0; left: 14px; right: 14px; height: 2px; background: linear-gradient(90deg, transparent, #00f2fe, transparent); }
+
+        /* Stage cards */
+        #gridContainer { gap: 12px; }
+        .chapter-card { padding: 14px 12px 12px; border-radius: 22px; background: linear-gradient(155deg, rgba(30,41,59,0.80), rgba(15,23,42,0.94)); border: 1px solid rgba(56,189,248,0.16); box-shadow: 0 8px 22px rgba(0,0,0,0.30), inset 0 1px 0 rgba(255,255,255,0.05); }
+        .chapter-card:active { transform: scale(0.955); border-color: #00f2fe; box-shadow: 0 0 22px rgba(0,242,254,0.24); }
+        .chap-wrap { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+        .chap-num { position: absolute; top: -10px; left: -6px; font-size: 32px; font-weight: 900; line-height: 1; color: rgba(148,163,184,0.12); pointer-events: none; direction: ltr; }
+        .chap-badge { padding: 2px 9px; border-radius: 999px; font-size: 9.5px; font-weight: 900; letter-spacing: .4px; }
+        .chap-name { font-size: 15.5px; font-weight: 900; color: #f8fafc; line-height: 1.4; text-align: center; min-height: 43px; display: flex; align-items: center; justify-content: center; }
+        .chap-foot { display: flex; align-items: center; gap: 8px; width: 100%; }
+        .chap-progress { flex: 1; height: 5px; border-radius: 999px; background: rgba(2,6,23,0.75); overflow: hidden; border: 1px solid rgba(255,255,255,0.05); }
+        .chap-progress span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #00f2fe, #4facfe); box-shadow: 0 0 8px rgba(0,242,254,0.5); }
+        .chap-score { font-size: 12px; font-weight: 900; color: #22d3ee; direction: ltr; }
+
+        /* Bottom nav */
+        .bottom-nav { background: linear-gradient(150deg, rgba(15,23,42,0.94), rgba(2,6,23,0.9)); border-color: rgba(0,242,254,0.14); }
+        .nav-btn.nav-active { box-shadow: inset 0 0 0 1px rgba(0,242,254,0.3), 0 0 20px rgba(0,242,254,0.18); }
+
+        /* Login */
+        #loginScreen { background: radial-gradient(circle at 50% 0%, #0d2342 0%, #071226 45%, #020617 100%) !important; }
+        #loginScreen .glass { background: rgba(15,23,42,0.74) !important; border-color: rgba(255,255,255,0.1) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,0.05); }
+        #loginBtn { background: linear-gradient(135deg, #00c6ff 0%, #2563eb 55%, #4f46e5 100%) !important; box-shadow: 0 12px 30px rgba(0,198,255,0.28) !important; }
+
+        /* Solve log: bottom half sheet */
+        #logsOverlay.logs-passive { top: auto; bottom: 0; left: 0; right: 0; height: 50dvh; pointer-events: auto; background: linear-gradient(180deg, rgba(15,23,42,0.94), rgba(2,6,23,0.96)); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-radius: 26px 26px 0 0; border-top: 1px solid rgba(0,242,254,0.35); box-shadow: 0 -14px 40px rgba(0,0,0,0.55), 0 -1px 26px rgba(0,242,254,0.10); }
+        #logsOverlay.logs-passive::before { content: ''; position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 46px; height: 4px; border-radius: 999px; background: rgba(148,163,184,0.35); pointer-events: none; }
+        #logsOverlay.logs-passive header { pointer-events: auto; padding: 16px 16px 10px; background: transparent; border-bottom: 1px solid rgba(0,242,254,0.14); }
+        #logsOverlay.logs-passive #logContainer { pointer-events: auto; padding: 10px 16px 84px; }
+        #logsOverlay.logs-passive .log-line { text-shadow: none; border-bottom-color: rgba(51,65,85,0.55); white-space: normal; overflow-wrap: anywhere; }
+        #logsOverlay.logs-passive .log-header { text-shadow: none; }
+        #logsOverlay.logs-full #logContainer { padding-bottom: 90px; }
+        #logsOverlay.logs-passive #stopSolveBtn { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+        .log-line { border-bottom-color: rgba(51,65,85,0.55); overflow-wrap: anywhere; }
+
+        /* Review page */
+        #reviewPage { background: radial-gradient(circle at 50% 0%, #0c2544 0%, #04101f 45%, #020617 100%); z-index: 60; }
+        .review-header { display: flex; align-items: center; gap: 12px; padding: 16px 16px 14px; background: linear-gradient(180deg, rgba(2,6,23,0.9), rgba(2,6,23,0.25)); border-bottom: 1px solid rgba(0,242,254,0.12); }
+        .review-back-btn { flex: 0 0 auto; width: 42px; height: 42px; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #67e8f9; background: rgba(0,242,254,0.10); border: 1px solid rgba(0,242,254,0.28); transition: transform .15s ease; }
+        .review-back-btn:active { transform: scale(0.92); }
+        .review-emblem { flex: 0 0 auto; width: 42px; height: 42px; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #c084fc; background: linear-gradient(140deg, rgba(168,85,247,0.26), rgba(76,29,149,0.14)); border: 1px solid rgba(192,132,252,0.32); box-shadow: 0 0 18px rgba(168,85,247,0.18); }
+        #reviewTrackBar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 16px 2px; }
+        #reviewContent { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 14px 16px 40px; }
+        #reviewStages { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .rv-stage { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; text-align: right; padding: 12px; border-radius: 20px; background: linear-gradient(155deg, rgba(30,41,59,0.82), rgba(15,23,42,0.94)); border: 1px solid rgba(56,189,248,0.16); box-shadow: 0 8px 20px rgba(0,0,0,0.26), inset 0 1px 0 rgba(255,255,255,0.05); transition: transform .15s ease, border-color .2s ease; }
+        .rv-stage:active { transform: scale(0.96); border-color: #00f2fe; }
+        .rv-stage.done { border-color: rgba(16,185,129,0.30); }
+        .rv-stage::after { content: ''; position: absolute; top: 0; right: 0; width: 34px; height: 34px; background: radial-gradient(circle at 100% 0%, rgba(0,242,254,0.18), transparent 70%); pointer-events: none; }
+        .rv-stage.done::after { background: radial-gradient(circle at 100% 0%, rgba(16,185,129,0.22), transparent 70%); }
+        .rv-stage-num { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 15px; color: #020617; background: linear-gradient(140deg, #67e8f9, #38bdf8); box-shadow: 0 0 16px rgba(0,242,254,0.30); direction: ltr; }
+        .rv-stage.done .rv-stage-num { background: linear-gradient(140deg, #6ee7b7, #10b981); box-shadow: 0 0 16px rgba(16,185,129,0.30); }
+        .rv-stage-info { min-width: 0; flex: 1; }
+        .rv-stage-name { font-weight: 900; font-size: 13.5px; color: #f8fafc; line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+        .rv-stage-meta { font-size: 10.5px; font-weight: 800; color: #7dd3fc; margin-top: 3px; direction: ltr; text-align: right; }
+        .rv-detail-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+        .rv-chip-back { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; color: #67e8f9; background: rgba(0,242,254,0.10); border: 1px solid rgba(0,242,254,0.28); }
+        .rv-chip-back:active { transform: scale(0.94); }
+        .rv-chapter-title { font-size: 17px; font-weight: 900; color: #fff; }
+        .rv-q-card { border-radius: 22px; padding: 14px; margin-bottom: 14px; background: linear-gradient(160deg, rgba(30,41,59,0.76), rgba(15,23,42,0.95)); border: 1px solid rgba(148,163,184,0.14); box-shadow: 0 10px 24px rgba(0,0,0,0.26), inset 0 1px 0 rgba(255,255,255,0.04); }
+        .rv-q-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .rv-q-no { width: 26px; height: 26px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px; color: #020617; background: linear-gradient(140deg, #fde68a, #f59e0b); direction: ltr; }
+        .rv-q-type { font-size: 10px; font-weight: 900; padding: 3px 9px; border-radius: 999px; color: #a5b4fc; background: rgba(99,102,241,0.15); border: 1px solid rgba(99,102,241,0.3); }
+        .rv-q-text { font-size: 14px; font-weight: 700; color: #e2e8f0; line-height: 1.85; white-space: pre-wrap; margin-bottom: 10px; }
+        .rv-choice { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 14px; margin-top: 6px; font-size: 13px; font-weight: 700; color: #cbd5e1; background: rgba(2,6,23,0.45); border: 1px solid rgba(255,255,255,0.06); line-height: 1.65; word-break: break-word; }
+        .rv-choice.correct { color: #6ee7b7; background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.45); box-shadow: 0 0 16px rgba(16,185,129,0.10); }
+        .rv-choice .rv-mark { flex: 0 0 auto; font-weight: 900; min-width: 16px; text-align: center; }
+        .rv-choice > span:last-child { unicode-bidi: plaintext; }
+        .rv-answer-label { font-size: 11px; font-weight: 900; color: #34d399; margin: 10px 0 6px; display: flex; align-items: center; gap: 6px; }
+        .rv-code { direction: ltr; text-align: left; font-family: monospace; font-size: 12.5px; line-height: 1.7; color: #a7f3d0; background: rgba(2,6,23,0.78); border: 1px solid rgba(16,185,129,0.28); border-radius: 14px; padding: 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
+        .rv-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 54px 0; color: #94a3b8; font-weight: 800; font-size: 13px; }
+        .rv-empty { grid-column: 1 / -1; text-align: center; }
+    </style>
 </head>
 <body class="flex flex-col relative">
 
@@ -130,7 +236,7 @@
                 </div>
                 <div class="relative">
                     <i data-lucide="user" class="absolute right-4 top-4 w-5 h-5 text-slate-400"></i>
-                    <input type="text" id="loginId" placeholder="رقم الطالب (ID)" class="w-full glass rounded-2xl py-4 pr-12 pl-4 text-white focus:outline-none focus:border-cyan-500 placeholder-slate-500" style="border:1px solid rgba(255,255,255,0.1);">
+                    <input type="text" id="loginId" oninput="onLoginIdChanged()" placeholder="رقم الطالب (ID)" class="w-full glass rounded-2xl py-4 pr-12 pl-4 text-white focus:outline-none focus:border-cyan-500 placeholder-slate-500" style="border:1px solid rgba(255,255,255,0.1);">
                 </div>
                 <div class="relative">
                     <i data-lucide="key" class="absolute right-4 top-4 w-5 h-5 text-slate-400"></i>
@@ -161,37 +267,40 @@
 
     <!-- 3. Dashboard -->
     <div id="dashboard" class="fixed inset-0 z-[50] hidden flex-col pb-24">
-        <header class="glass p-4 flex justify-between items-center sticky top-0 z-40" style="border-bottom:1px solid rgba(255,255,255,0.05);">
+        <header class="glass flex justify-between items-center sticky top-0 z-40">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-cyan-500/10 flex items-center justify-center" style="opacity:0.8; border:1px solid rgba(0,242,254,0.25);">
+                <div class="ash-logo">
                     <i data-lucide="graduation-cap" class="w-6 h-6 text-cyan-300" style="filter: drop-shadow(0 0 8px rgba(0,242,254,0.7));"></i>
                 </div>
                 <div>
-                    <h1 class="text-lg font-black text-white" id="userNameLabel">مرحبا بك</h1>
-                    <p class="text-xs text-cyan-400 font-bold" dir="ltr" id="userIdLabel">-</p>
+                    <h1 class="text-lg font-black text-white leading-tight" id="userNameLabel">مرحبا بك</h1>
+                    <p class="text-[11px] text-cyan-400 font-bold tracking-wider" dir="ltr" id="userIdLabel">-</p>
                 </div>
             </div>
-            <div class="flex items-center gap-2 bg-black/30 px-3 py-1.5 rounded-xl" style="border:1px solid rgba(255,255,255,0.08);">
-                <span class="text-xs font-bold text-slate-300">جواهر</span>
-                <span class="text-lg font-black text-cyan-400" id="diamondCount">0</span>
+            <div class="ash-gems">
+                <i data-lucide="star" class="w-4 h-4 text-cyan-300"></i>
+                <span class="text-[11px] font-bold text-slate-300">جواهر</span>
+                <span class="text-lg font-black text-cyan-300" id="diamondCount" dir="ltr">0</span>
             </div>
         </header>
 
-        <div id="homeTab" class="flex-1 overflow-y-auto p-4">
-            <div class="grid grid-cols-2 gap-4 mb-6">
-                <button onclick="solveAll(false)" class="bg-emerald-500/20 text-emerald-400 p-6 rounded-2xl flex flex-col items-center justify-center gap-2 font-black active:scale-95 transition-transform shadow-[0_0_15px_rgba(16,185,129,0.15)]" style="border:1px solid rgba(16,185,129,0.3);">
-                    <i data-lucide="check-circle" class="w-8 h-8"></i>
-                    <span class="text-lg">حل الكل</span>
+        <div id="homeTab" class="flex-1 overflow-y-auto p-4 pt-5">
+            <div class="quick-actions mb-6">
+                <button onclick="solveAll(false)" class="action-card action-solve">
+                    <span class="action-icon"><i data-lucide="check-circle" class="w-7 h-7"></i></span>
+                    <span class="action-title">حل الكل</span>
+                    <span class="action-sub">حل كل المراحل المتبقية تلقائياً</span>
                 </button>
-                <button onclick="solveAll(true)" class="bg-purple-500/20 text-purple-400 p-6 rounded-2xl flex flex-col items-center justify-center gap-2 font-black active:scale-95 transition-transform shadow-[0_0_15px_rgba(168,85,247,0.15)]" style="border:1px solid rgba(168,85,247,0.3);">
-                    <i data-lucide="book-open" class="w-8 h-8"></i>
-                    <span class="text-lg">مراجعة الكل</span>
+                <button onclick="openReviewPage()" class="action-card action-review">
+                    <span class="action-icon"><i data-lucide="book-open" class="w-7 h-7"></i></span>
+                    <span class="action-title">مراجعة الكل</span>
+                    <span class="action-sub">أسئلة وإجابات كل مرحلة للمذاكرة</span>
                 </button>
             </div>
 
             <div id="trackBar" class="hidden grid grid-cols-2 gap-3 mb-5"></div>
-            <h2 class="text-xl font-bold mb-4">المراحل</h2>
-            <div class="grid grid-cols-2 gap-4" id="gridContainer"></div>
+            <h2 class="text-xl font-black mb-4 ash-section-title">المراحل</h2>
+            <div class="grid grid-cols-2" id="gridContainer"></div>
         </div>
 
         <div id="settingsTab" class="flex-1 overflow-y-auto p-4 hidden">
@@ -215,6 +324,23 @@
             <button onclick="switchTab('home')" id="btnHome" class="nav-btn nav-active"><i data-lucide="home" class="w-6 h-6"></i><span>الرئيسية</span></button>
             <button onclick="showLogs()" id="btnLogs" class="nav-btn"><i data-lucide="file-text" class="w-6 h-6"></i><span>السجل</span></button>
             <button onclick="switchTab('settings')" id="btnSettings" class="nav-btn"><i data-lucide="settings" class="w-6 h-6"></i><span>الإعدادات</span></button>
+        </div>
+    </div>
+
+    <!-- 3.5 Review page (study) -->
+    <div id="reviewPage" class="fixed inset-0 z-[60] hidden flex-col">
+        <header class="review-header">
+            <button type="button" onclick="closeReviewPage()" class="review-back-btn"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+            <div class="flex-1 min-w-0">
+                <h2 class="font-black text-lg text-white leading-tight">مراجعة الكل</h2>
+                <p class="text-[11px] text-cyan-300/80 font-bold" id="reviewSubTitle">اختر مرحلة لعرض الأسئلة والإجابات</p>
+            </div>
+            <div class="review-emblem"><i data-lucide="book-open" class="w-5 h-5"></i></div>
+        </header>
+        <div id="reviewTrackBar" class="hidden"></div>
+        <div id="reviewContent" class="flex-1 overflow-y-auto">
+            <div id="reviewStages"></div>
+            <div id="reviewDetail" class="hidden"></div>
         </div>
     </div>
 
@@ -255,6 +381,8 @@
         let courseCache = {};
         let saw403 = false;
         let chaptersData = [];
+        let lastQA = [];
+        let quietLog = false;
         let isRunning = false;
         let solvedInRow = 0;
         let adBreakResolver = null;
@@ -299,6 +427,28 @@
         function cleanText(t) {
             if (!t) return "";
             return t.replace(/\[\[bdi\]\]|\[\[\/bdi\]\]|\[\[bold\]\]|\[\[\/bold\]\]|\[\[code\]\]|\[\[\/code\]\]|\[\[copy\]\]|\[\[\/copy\]\]/g, "").replace(/\n/g, " ").trim();
+        }
+
+        function escapeHtml(t) {
+            return String(t == null ? '' : t).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+        }
+
+        function translateLoginError(raw) {
+            let s = (raw == null ? '' : String(raw)).trim();
+            let low = s.toLowerCase();
+            if (low.indexOf('idまたはパスワード') >= 0 || low.indexOf('password') >= 0 || low.indexOf('incorrect') >= 0 || low.indexOf('invalid') >= 0 || low.indexOf('unauthorized') >= 0) {
+                return 'رقم الطالب أو كلمة المرور غير صحيحة. تأكد أن كلمة المرور تخص هذا الرقم.';
+            }
+            if (low.indexOf('not found') >= 0) return 'رقم الطالب غير موجود.';
+            return s || 'بيانات الدخول غير صحيحة';
+        }
+
+        function onLoginIdChanged() {
+            let idEl = document.getElementById('loginId');
+            let passEl = document.getElementById('loginPass');
+            let savedId = localStorage.getItem('user_id') || '';
+            if (!idEl || !passEl || !savedId) return;
+            if (idEl.value.trim() !== savedId) passEl.value = '';
         }
 
         // ================== Password Toggle ==================
@@ -585,10 +735,12 @@
                     if (res) {
                         try {
                             let body = JSON.parse(res.body);
-                            if (body.error_description) errMsg = body.error_description;
-                            else if (body.error) errMsg = body.error;
+                            if (body.error_description) errMsg = translateLoginError(body.error_description);
+                            else if (body.error) errMsg = translateLoginError(body.error);
                         } catch(e) {}
+                        if (res.status === 401) errMsg = translateLoginError('IDまたはパスワードが間違っています');
                     }
+                    loginLog('Login failed: ' + errMsg);
                     throw new Error(errMsg);
                 }
                 
@@ -748,11 +900,18 @@
             chaptersData.forEach((c) => {
                 let div = document.createElement('div');
                 div.id = 'chap-' + c.id;
-                div.className = 'chapter-card p-4 flex flex-col items-center justify-center';
+                div.className = 'chapter-card flex flex-col items-center justify-center';
+                let pct = c.total > 0 ? Math.round((c.score / c.total) * 100) : 0;
                 div.innerHTML = `
-                    <div class="${c.badgeClass} px-2 py-0.5 rounded text-[10px] font-black mb-2">${c.badge}</div>
-                    <div class="text-lg font-black text-white mb-1">${c.name}</div>
-                    <div class="text-sm font-bold text-cyan-400">${c.score} / ${c.total}</div>
+                    <div class="chap-wrap">
+                        <div class="chap-num">${c.num}</div>
+                        <div class="${c.badgeClass} chap-badge">${c.badge}</div>
+                        <div class="chap-name">${escapeHtml(c.name)}</div>
+                        <div class="chap-foot">
+                            <div class="chap-progress"><span style="width:${pct}%"></span></div>
+                            <div class="chap-score">${c.score}/${c.total}</div>
+                        </div>
+                    </div>
                 `;
                 div.onclick = () => {
                     if (!isRunning) solveSingle(c.id, c.num);
@@ -902,6 +1061,7 @@
         }
 
         function log_line(msg, cls = '') {
+            if (quietLog) return;
             let div = document.createElement('div');
             div.className = 'log-line' + (cls ? ' log-' + cls : '');
             div.innerText = msg;
@@ -916,6 +1076,155 @@
         function log_clear() {
             let container = document.getElementById('logContainer');
             if (container) container.innerHTML = '';
+        }
+
+        // ================== Review page (study) ==================
+        function openReviewPage() {
+            if (isRunning) return;
+            let page = document.getElementById('reviewPage');
+            page.classList.remove('hidden');
+            page.classList.add('flex');
+            showReviewStages();
+            renderReviewTrackBar();
+            renderReviewStages();
+            initIcons();
+        }
+
+        function closeReviewPage() {
+            if (isRunning) return;
+            let page = document.getElementById('reviewPage');
+            page.classList.add('hidden');
+            page.classList.remove('flex');
+            showReviewStages();
+        }
+
+        function showReviewStages() {
+            document.getElementById('reviewStages').classList.remove('hidden');
+            document.getElementById('reviewDetail').classList.add('hidden');
+            document.getElementById('reviewSubTitle').innerText = 'اختر مرحلة لعرض الأسئلة والإجابات';
+        }
+
+        function renderReviewTrackBar() {
+            let bar = document.getElementById('reviewTrackBar');
+            if (!bar) return;
+            if (gradeMode !== 2 || tracks.length < 2) {
+                bar.classList.add('hidden');
+                bar.innerHTML = '';
+                return;
+            }
+            bar.classList.remove('hidden');
+            bar.innerHTML = '';
+            tracks.forEach(t => {
+                let btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'track-btn' + (t.id === activeTrackId ? ' track-active' : '');
+                btn.innerHTML = '<i data-lucide="' + t.icon + '" class="w-5 h-5"></i>' +
+                    '<div class="text-right leading-tight"><div class="font-black text-sm">' + t.label + '</div>' +
+                    '<div class="text-[10px] opacity-80 font-bold">' + t.sub + '</div></div>';
+                btn.onclick = () => switchReviewTrack(t.id);
+                bar.appendChild(btn);
+            });
+            initIcons();
+        }
+
+        async function switchReviewTrack(courseId) {
+            if (isRunning || courseId === activeTrackId) return;
+            await selectTrack(courseId);
+            if (activeTrackId === courseId) {
+                renderReviewTrackBar();
+                showReviewStages();
+                renderReviewStages();
+            }
+        }
+
+        function renderReviewStages() {
+            let box = document.getElementById('reviewStages');
+            if (!box) return;
+            box.innerHTML = '';
+            if (!chaptersData || chaptersData.length === 0) {
+                box.innerHTML = '<div class="rv-loading rv-empty">لا توجد مراحل</div>';
+                return;
+            }
+            let frag = document.createDocumentFragment();
+            chaptersData.forEach((c, idx) => {
+                let btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'rv-stage' + (c.badge === 'PERFECT' ? ' done' : '');
+                btn.innerHTML =
+                    '<div class="rv-stage-num">' + c.num + '</div>' +
+                    '<div class="rv-stage-info">' +
+                        '<div class="rv-stage-name">' + escapeHtml(c.name) + '</div>' +
+                        '<div class="rv-stage-meta">' + c.score + ' / ' + c.total + ' • ' + c.badge + '</div>' +
+                    '</div>';
+                btn.onclick = () => openReviewChapter(idx);
+                frag.appendChild(btn);
+            });
+            box.appendChild(frag);
+        }
+
+        async function openReviewChapter(idx) {
+            if (isRunning) return;
+            let c = chaptersData[idx];
+            if (!c) return;
+            let detail = document.getElementById('reviewDetail');
+            document.getElementById('reviewStages').classList.add('hidden');
+            detail.classList.remove('hidden');
+            document.getElementById('reviewSubTitle').innerText = 'المرحلة ' + c.num + ' - ' + c.name;
+            detail.innerHTML = '<div class="rv-loading"><div class="spinner"></div><div>جاري تجهيز الأسئلة والإجابات...</div></div>';
+            document.getElementById('reviewContent').scrollTop = 0;
+            isRunning = true;
+            quietLog = true;
+            let ok = false;
+            try {
+                let score = await solveChapter(c.id, c.num, { collect: true });
+                ok = score >= 0;
+            } catch(e) {}
+            quietLog = false;
+            isRunning = false;
+            if (!ok) {
+                detail.innerHTML = '<div class="rv-detail-head"><button type="button" class="rv-chip-back" onclick="showReviewStages()"><i data-lucide="chevron-right" class="w-4 h-4"></i> كل المراحل</button></div><div class="rv-loading">تعذر جلب الأسئلة. حاول مرة أخرى.</div>';
+                initIcons();
+                return;
+            }
+            renderReviewDetail(c);
+            refreshChapters();
+            refreshDiamond();
+        }
+
+        function renderReviewDetail(c) {
+            let detail = document.getElementById('reviewDetail');
+            let items = lastQA || [];
+            let letters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
+            let html = '<div class="rv-detail-head">' +
+                '<button type="button" class="rv-chip-back" onclick="showReviewStages()"><i data-lucide="chevron-right" class="w-4 h-4"></i> كل المراحل</button>' +
+                '<div class="rv-chapter-title">' + escapeHtml(c.name) + '</div>' +
+                '</div>';
+            if (items.length === 0) {
+                html += '<div class="rv-loading">لا توجد أسئلة في هذه المرحلة</div>';
+            }
+            items.forEach((q, i) => {
+                let typeLabel = q.type === 'choice' ? 'اختيار من متعدد' : 'سؤال برمجي';
+                html += '<div class="rv-q-card">' +
+                    '<div class="rv-q-top"><div class="rv-q-no">' + (i + 1) + '</div><div class="rv-q-type">' + typeLabel + '</div></div>' +
+                    '<div class="rv-q-text">' + escapeHtml(q.content || '') + '</div>';
+                if (q.type === 'choice') {
+                    (q.choices || []).forEach((ch, ci) => {
+                        let mark = ch.correct ? '✓' : (letters[ci] || (ci + 1));
+                        html += '<div class="rv-choice' + (ch.correct ? ' correct' : '') + '">' +
+                            '<span class="rv-mark">' + mark + '</span>' +
+                            '<span>' + escapeHtml(ch.text || '') + '</span>' +
+                        '</div>';
+                    });
+                } else {
+                    html += '<div class="rv-answer-label">✅ الإجابة النموذجية</div>';
+                    if (q.answerCode) html += '<pre class="rv-code">' + escapeHtml(q.answerCode) + '</pre>';
+                    else html += '<div class="rv-choice">لا توجد إجابة</div>';
+                }
+                html += '</div>';
+            });
+            detail.innerHTML = html;
+            document.getElementById('reviewContent').scrollTop = 0;
+            initIcons();
         }
 
         // ================== Solving ==================
@@ -1025,7 +1334,9 @@
             }
         }
 
-        async function solveChapter(chapId, chapNum) {
+        async function solveChapter(chapId, chapNum, opts = {}) {
+            let qaList = [];
+            if (opts.collect) lastQA = [];
             try {
                 AndroidBridge.setCookie('student_selected_content_id', currentCourse);
                 
@@ -1155,21 +1466,30 @@
                 let solved = 0;
                 for (let item of questions) {
                     if (!isRunning) return -1;
+                    let ans = answers[item.id];
                     
-                    if (answers[item.id]) {
-                        let ans = answers[item.id];
+                    if (ans) {
                         try {
                             if (item.type === 'choice') {
                                 AndroidBridge.request("PUT", BASE + ep + "/" + item.id + "/answer/choice", JSON.stringify({choice_id: ans.choice_id}));
-                                log_line('Q: ' + cleanText(item.content).substring(0, 70), 'q');
-                                log_line('A: ' + cleanText(ans.text || '').substring(0, 60), 'a');
+                                log_line('Q: ' + cleanText(item.content).substring(0, 90), 'q');
+                                log_line('A: ' + cleanText(ans.text || '').substring(0, 80), 'a');
                             } else {
                                 AndroidBridge.request("PUT", BASE + ep + "/" + item.id + "/answer/description", JSON.stringify({answer_code: ans.answer_code}));
-                                log_line('Q: ' + cleanText(item.content).substring(0, 70), 'q');
-                                log_line('A: ' + (ans.answer_code || '').substring(0, 60), 'a');
+                                log_line('Q: ' + cleanText(item.content).substring(0, 90), 'q');
+                                log_line('A: ' + (ans.answer_code || '').substring(0, 80), 'a');
                             }
                             solved++;
                         } catch(e) {}
+                    }
+                    if (opts.collect) {
+                        qaList.push({
+                            id: item.id,
+                            type: item.type,
+                            content: cleanText(item.content),
+                            choices: (item.choices || []).map(ch => ({ text: cleanText(ch.content), correct: !!(ans && ans.choice_id === ch.id) })),
+                            answerCode: ans && ans.answer_code ? ans.answer_code : ''
+                        });
                     }
                     await sleep(45);
                 }
@@ -1187,7 +1507,8 @@
                 
                 log_line('\n🎯 النتيجة: ' + score + '/' + questions.length, score === questions.length ? 'ok' : 'err');
                 
-                if (db) {
+                if (opts.collect) lastQA = qaList;
+                if (db && !quietLog) {
                     try { db.ref('stats/solved_stages').transaction(v => (v || 0) + score); } catch(e) {}
                 }
                 
