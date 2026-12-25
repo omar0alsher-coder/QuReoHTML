@@ -158,7 +158,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getLastCookies() { return serializeCookies(); }
 
-        // فك الـ JWT بأمان
         @JavascriptInterface
         public String getCurrentCourseId() {
             try {
@@ -192,20 +191,17 @@ public class MainActivity extends Activity {
                 String jsonStr = new String(decoded, "UTF-8");
                 JSONObject json = new JSONObject(jsonStr);
                 
-                // 1. selected_course (لو موجود)
                 JSONObject sel = json.optJSONObject("selected_course");
                 if (sel != null) {
                     String cid = sel.optString("content_id", "");
                     if (!cid.isEmpty()) return cid;
                 }
                 
-                // 2. permissions (أولوية: python → javascript)
                 String perms = json.optString("permissions", "");
                 if (perms.contains("python_short")) return "python_short_ar";
                 if (perms.contains("python")) return "python_ar";
                 if (perms.contains("javascript")) return "javascript_ar";
                 
-                // 3. available_courses (أول واحد مش trial)
                 org.json.JSONArray avail = json.optJSONArray("available_courses");
                 if (avail != null && avail.length() > 0) {
                     for (int i = 0; i < avail.length(); i++) {
@@ -264,57 +260,102 @@ public class MainActivity extends Activity {
             });
         }
 
+        // ⭐ دالة request المحسّنة - بتتابع الـ redirects (307/302/301/303/308)
         @JavascriptInterface
         public String request(String method, String urlStr, String body) {
             HttpURLConnection conn = null;
             try {
                 URL url = new URL(urlStr);
-                conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestMethod(method);
-                conn.setInstanceFollowRedirects(false);
-                conn.setConnectTimeout(20000);
-                conn.setReadTimeout(20000);
-                conn.setRequestProperty("Content-Type", "application/json");
-                conn.setRequestProperty("Accept", "*/*");
-                conn.setRequestProperty("Origin", "https://" + url.getHost());
-                conn.setRequestProperty("Referer", "https://" + url.getHost() + "/");
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
-                conn.setRequestProperty("X-Requested-With", "mark.via.gp");
+                int redirects = 0;
+                int maxRedirects = 10;
+                int code = 0;
+                String finalMethod = method;
+                String finalBody = body;
+                StringBuilder responseBody = new StringBuilder();
+                StringBuilder debugInfo = new StringBuilder();
+                
+                while (redirects <= maxRedirects) {
+                    conn = (HttpURLConnection) url.openConnection();
+                    conn.setRequestMethod(finalMethod);
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setUseCaches(false);
+                    conn.setConnectTimeout(20000);
+                    conn.setReadTimeout(20000);
+                    conn.setRequestProperty("Content-Type", "application/json");
+                    conn.setRequestProperty("Accept", "*/*");
+                    conn.setRequestProperty("Origin", "https://" + url.getHost());
+                    conn.setRequestProperty("Referer", "https://" + url.getHost() + "/");
+                    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+                    conn.setRequestProperty("X-Requested-With", "mark.via.gp");
 
-                String cookieStr = serializeCookies();
-                if (!cookieStr.isEmpty()) conn.setRequestProperty("Cookie", cookieStr);
+                    String cookieStr = serializeCookies();
+                    if (!cookieStr.isEmpty()) conn.setRequestProperty("Cookie", cookieStr);
 
-                if (body != null && !body.isEmpty() && (method.equals("POST") || method.equals("PUT"))) {
-                    conn.setDoOutput(true);
-                    OutputStream os = conn.getOutputStream();
-                    os.write(body.getBytes("UTF-8"));
-                    os.flush();
-                    os.close();
-                }
-
-                int code = conn.getResponseCode();
-                Map<String, List<String>> headers = conn.getHeaderFields();
-                // بحث عن Set-Cookie بأي case
-                List<String> setCookies = null;
-                for (Map.Entry<String, List<String>> e : headers.entrySet()) {
-                    if (e.getKey() != null && e.getKey().equalsIgnoreCase("set-cookie")) {
-                        setCookies = e.getValue();
-                        break;
+                    if (finalBody != null && !finalBody.isEmpty() && (finalMethod.equals("POST") || finalMethod.equals("PUT"))) {
+                        conn.setDoOutput(true);
+                        OutputStream os = conn.getOutputStream();
+                        os.write(finalBody.getBytes("UTF-8"));
+                        os.flush();
+                        os.close();
                     }
-                }
-                if (setCookies != null) for (String c : setCookies) mergeCookie(c);
 
-                InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
-                StringBuilder sb = new StringBuilder();
-                if (is != null) {
-                    BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"));
-                    String line;
-                    while ((line = br.readLine()) != null) sb.append(line);
-                    br.close();
+                    code = conn.getResponseCode();
+                    
+                    // قراءة الكوكيز من الرد
+                    Map<String, List<String>> headers = conn.getHeaderFields();
+                    for (Map.Entry<String, List<String>> e : headers.entrySet()) {
+                        if (e.getKey() != null && e.getKey().equalsIgnoreCase("set-cookie")) {
+                            for (String c : e.getValue()) mergeCookie(c);
+                        }
+                    }
+                    
+                    // قراءة الـ body
+                    responseBody = new StringBuilder();
+                    try {
+                        InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
+                        if (is != null) {
+                            BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"));
+                            String line;
+                            while ((line = br.readLine()) != null) responseBody.append(line);
+                            br.close();
+                        }
+                    } catch (Exception e) {}
+                    
+                    // ⭐ معالجة الـ Redirect
+                    if (code >= 300 && code < 400) {
+                        String location = conn.getHeaderField("Location");
+                        if (location != null && !location.isEmpty()) {
+                            debugInfo.append("R").append(redirects).append("[").append(code).append("]");
+                            
+                            URL newUrl;
+                            if (location.startsWith("http://") || location.startsWith("https://")) {
+                                newUrl = new URL(location);
+                            } else if (location.startsWith("/")) {
+                                newUrl = new URL(url.getProtocol() + "://" + url.getHost() + (url.getPort() != -1 ? ":" + url.getPort() : "") + location);
+                            } else {
+                                newUrl = new URL(url, location);
+                            }
+                            url = newUrl;
+                            
+                            // 301/302/303 → GET (مش هينفع نبعت body تاني)
+                            if (code == 301 || code == 302 || code == 303) {
+                                finalMethod = "GET";
+                                finalBody = null;
+                            }
+                            // 307/308 → نفس الـ method والـ body
+                            
+                            redirects++;
+                            conn.disconnect();
+                            continue;
+                        }
+                    }
+                    
+                    break;
                 }
-                return "{\"status\":" + code + ",\"body\":" + JSONObject.quote(sb.toString()) + "}";
+                
+                return "{\"status\":" + code + ",\"body\":" + JSONObject.quote(responseBody.toString()) + ",\"debug\":" + JSONObject.quote(debugInfo.toString()) + "}";
             } catch (Exception e) {
-                return "{\"status\":0,\"body\":" + JSONObject.quote("{\"error\":\"" + e.getMessage() + "\"}") + "}";
+                return "{\"status\":0,\"body\":" + JSONObject.quote("{\"error\":\"" + e.getMessage() + "\"}") + ",\"debug\":\"\"}";
             } finally {
                 if (conn != null) conn.disconnect();
             }
@@ -330,7 +371,22 @@ public class MainActivity extends Activity {
         String name = pair.substring(0, eq).trim();
         String value = pair.substring(eq + 1).trim();
         if (name.isEmpty()) return;
-        cookies.put(name, value);
+        
+        // فحص لو الكوكي محذوفة (max-age=0)
+        boolean isDelete = false;
+        for (int i = 1; i < parts.length; i++) {
+            String attr = parts[i].trim().toLowerCase();
+            if (attr.equals("max-age=0") || attr.startsWith("max-age=-")) {
+                isDelete = true;
+                break;
+            }
+        }
+        
+        if (isDelete) {
+            cookies.remove(name);
+        } else {
+            cookies.put(name, value);
+        }
     }
 
     private String serializeCookies() {
