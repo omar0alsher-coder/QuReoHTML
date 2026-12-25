@@ -731,81 +731,67 @@ const ADMIN_HTML = `<!DOCTYPE html>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap">
 <title>ALSHER X — لوحة التحكم</title>
 <style>
-* { box-sizing: border-box; }
-:root { --bg:#020617; --card:rgba(15,23,42,.72); --card2:rgba(30,41,59,.55); --border:rgba(0,242,254,.22); --border2:rgba(148,163,184,.16); --cyan:#22d3ee; --cyan2:#00f2fe; --violet:#7c3aed; --muted:#94a3b8; --text:#e2e8f0; }
-html,body { margin:0; }
-body { font-family: 'Cairo', system-ui, Tahoma, Arial, sans-serif; background: radial-gradient(circle at 20% 0%, #0c2544 0%, #04101f 45%, #020617 100%); color: var(--text); min-height:100vh; font-size:16px; background-attachment: fixed; }
-body::before { content:''; position:fixed; inset:-25%; z-index:-2; pointer-events:none; background: radial-gradient(42% 36% at 12% 8%, rgba(0,242,254,.17), transparent 62%), radial-gradient(40% 34% at 90% 18%, rgba(124,58,237,.16), transparent 62%), radial-gradient(46% 40% at 50% 105%, rgba(37,99,235,.20), transparent 66%), linear-gradient(180deg,#051021 0%,#020617 60%); animation: aurora 20s ease-in-out infinite alternate; }
-body::after { content:''; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.35; background-image: radial-gradient(rgba(125,211,252,.18) 1px, transparent 1.3px); background-size: 28px 28px; -webkit-mask-image: radial-gradient(ellipse at 50% 18%, #000 0%, transparent 72%); mask-image: radial-gradient(ellipse at 50% 18%, #000 0%, transparent 72%); }
-@keyframes aurora { 0%{transform:translate3d(0,0,0) scale(1)} 100%{transform:translate3d(-2%,1%,0) scale(1.05)} }
-.wrap { max-width: 1240px; margin:0 auto; padding:24px 18px 90px; }
-h1 { font-size:30px; margin:6px 0; font-weight:900; letter-spacing:-.5px; }
-h2 { font-size:20px; margin:0; }
-.cyan { color: var(--cyan2); text-shadow:0 0 18px rgba(0,242,254,.35); }
-.muted { color: var(--muted); font-size:14px; }
-.card { background: linear-gradient(180deg, rgba(15,23,42,.78), rgba(2,6,23,.62)); border:1px solid var(--border); border-radius:26px; padding:22px; margin-top:18px; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 18px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); position: relative; overflow: hidden; }
-.card::before { content:''; position:absolute; inset:0; pointer-events:none; background: radial-gradient(120% 80% at 0% 0%, rgba(0,242,254,.08), transparent 55%); }
-.row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
-.grow { flex:1; min-width:0; }
-input, textarea, select { width:100%; background:rgba(2,6,23,.6); border:1px solid var(--border2); color:#f1f5f9; border-radius:16px; padding:14px 16px; font-family:inherit; font-size:16px; transition: border-color .2s, box-shadow .2s, background .2s; }
-input:focus, textarea:focus, select:focus { outline:none; border-color:var(--cyan2); box-shadow:0 0 0 4px rgba(0,242,254,.12); background:rgba(2,6,23,.8); }
-button { border:0; cursor:pointer; border-radius:16px; padding:14px 22px; font-weight:800; font-size:16px; font-family:inherit; color:#fff; background:linear-gradient(135deg,#00c6ff,#2563eb); box-shadow:0 10px 28px rgba(0,198,255,.28); transition:transform .15s, filter .15s, box-shadow .15s; }
-button:hover { filter:brightness(1.08); box-shadow:0 12px 34px rgba(0,198,255,.38); }
-button:active { transform:translateY(1px); }
-button.ghost { background:rgba(148,163,184,.12); color:#cbd5e1; box-shadow:none; border:1px solid var(--border2); }
-button.ghost:hover { background:rgba(148,163,184,.2); }
-button.danger { background:rgba(239,68,68,.16); color:#fca5a5; box-shadow:none; border:1px solid rgba(239,68,68,.25); }
-button.small { padding:9px 16px; font-size:14px; border-radius:12px; }
-.tabs { display:flex; gap:10px; margin-top:20px; flex-wrap:wrap; padding:6px; border-radius:999px; background:rgba(2,6,23,.45); border:1px solid var(--border2); }
-.tab { padding:12px 22px; border-radius:999px; background:transparent; border:0; color:#94a3b8; font-weight:800; font-size:15px; cursor:pointer; transition:all .2s; box-shadow:none; }
-.tab:hover { color:#e2e8f0; }
-.tab.active { background:linear-gradient(135deg,#00c6ff,#2563eb); color:#fff; box-shadow:0 6px 18px rgba(0,198,255,.3); }
-.hidden { display:none !important; }
-.msg { padding:12px 16px; border-radius:14px; margin-top:14px; font-weight:700; font-size:15px; }
-.msg.ok { background:rgba(16,185,129,.14); color:#6ee7b7; border:1px solid rgba(16,185,129,.25); }
-.msg.err { background:rgba(239,68,68,.14); color:#fca5a5; border:1px solid rgba(239,68,68,.25); }
-.stat { display:grid; grid-template-columns: repeat(4,1fr); gap:14px; }
-.stat .box { background:linear-gradient(180deg, rgba(2,6,23,.7), rgba(2,6,23,.4)); border:1px solid var(--border2); border-radius:20px; padding:20px; text-align:center; transition: transform .2s, border-color .2s; }
-.stat .box:hover { transform: translateY(-3px); border-color:var(--border); }
-.stat .num { font-size:34px; font-weight:900; color:var(--cyan2); text-shadow:0 0 20px rgba(0,242,254,.3); }
-.stat .lbl { font-size:13px; color:var(--muted); font-weight:700; margin-top:6px; }
-@media (max-width: 900px) { .stat { grid-template-columns:1fr 1fr; } }
-@media (max-width: 520px) { .stat { grid-template-columns:1fr; } }
-.bubble { max-width:90%; padding:12px 16px; border-radius:18px; font-size:15px; line-height:1.7; white-space:pre-wrap; word-break:break-word; margin-top:8px; box-shadow:0 6px 18px rgba(0,0,0,.25); }
-.bubble.user { background:rgba(30,41,59,.9); border:1px solid rgba(148,163,184,.2); }
-.bubble.admin { background:rgba(0,242,254,.12); border:1px solid rgba(0,242,254,.3); margin-right:auto; }
-.bar { height:14px; border-radius:999px; background:rgba(2,6,23,.75); overflow:hidden; border:1px solid rgba(255,255,255,.08); margin-top:12px; }
-.bar > div { height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg,#00f2fe,#4facfe,#7c3aed); transition:width .2s; box-shadow:0 0 12px rgba(0,242,254,.4); }
-.chat-thread { background:rgba(2,6,23,.55); border:1px solid var(--border2); border-radius:20px; padding:16px; max-height:340px; overflow-y:auto; }
-.chat-input { display:flex; gap:10px; margin-top:10px; }
-.chat-input textarea { flex:1; min-height:56px; resize:vertical; }
-.report-card { background:linear-gradient(180deg, rgba(2,6,23,.62), rgba(2,6,23,.4)); border:1px solid var(--border2); border-radius:22px; padding:18px; margin-top:16px; transition: border-color .2s; }
-.report-card:hover { border-color:var(--border); }
-.badge { display:inline-block; padding:5px 12px; border-radius:999px; font-size:12px; font-weight:900; }
-.badge.open { background:rgba(245,158,11,.16); color:#fbbf24; border:1px solid rgba(245,158,11,.25); }
-.badge.closed { background:rgba(148,163,184,.16); color:#cbd5e1; border:1px solid rgba(148,163,184,.25); }
-.circle { width:96px; height:96px; }
-.circle svg { transform:rotate(-90deg); }
-.circle .bg { fill:none; stroke:rgba(255,255,255,.08); stroke-width:8; }
-.circle .fg { fill:none; stroke:#22d3ee; stroke-width:8; stroke-linecap:round; transition:stroke-dashoffset .2s; filter:drop-shadow(0 0 6px #22d3ee); }
-.topbar { display:flex; align-items:center; gap:14px; padding:14px 18px; border-radius:22px; background:rgba(2,6,23,.55); border:1px solid var(--border2); backdrop-filter:blur(16px); }
-.logo { width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#00c6ff,#2563eb); box-shadow:0 8px 24px rgba(0,198,255,.35); font-weight:900; font-size:22px; color:#fff; }
-.section-title { display:flex; align-items:center; gap:10px; font-size:22px; font-weight:900; margin:0; }
-.section-title::before { content:''; width:5px; height:24px; border-radius:4px; background:linear-gradient(180deg,#00f2fe,#4facfe); box-shadow:0 0 12px rgba(0,242,254,.6); }
-label { display:block; margin-top:12px; margin-bottom:6px; font-weight:700; color:#cbd5e1; font-size:14px; }
-@media (max-width: 640px) { .wrap { padding:16px 12px 80px; } h1 { font-size:24px; } }
+*{box-sizing:border-box}
+:root{--card:rgba(15,23,42,.78);--border:rgba(0,242,254,.22);--border2:rgba(148,163,184,.16);--cyan:#22d3ee;--cyan2:#00f2fe;--muted:#94a3b8;--text:#e2e8f0}
+html,body{margin:0}
+body{font-family:'Cairo',system-ui,Tahoma,Arial,sans-serif;background:radial-gradient(circle at 20% 0%,#0c2544 0%,#04101f 45%,#020617 100%);color:var(--text);min-height:100vh;font-size:16px}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 18px 90px}
+h1{font-size:30px;margin:6px 0;font-weight:900}
+.cyan{color:var(--cyan2);text-shadow:0 0 18px rgba(0,242,254,.35)}
+.muted{color:var(--muted);font-size:14px}
+.card{background:linear-gradient(180deg,rgba(15,23,42,.78),rgba(2,6,23,.62));border:1px solid var(--border);border-radius:26px;padding:22px;margin-top:18px;backdrop-filter:blur(16px);box-shadow:0 18px 60px rgba(0,0,0,.45)}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+input,textarea,select{width:100%;background:rgba(2,6,23,.6);border:1px solid var(--border2);color:#f1f5f9;border-radius:16px;padding:14px 16px;font-family:inherit;font-size:16px}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--cyan2);box-shadow:0 0 0 4px rgba(0,242,254,.12)}
+button{border:0;cursor:pointer;border-radius:16px;padding:14px 22px;font-weight:800;font-size:16px;font-family:inherit;color:#fff;background:linear-gradient(135deg,#00c6ff,#2563eb);box-shadow:0 10px 28px rgba(0,198,255,.28)}
+button:hover{filter:brightness(1.08)}
+button:active{transform:translateY(1px)}
+button.ghost{background:rgba(148,163,184,.12);color:#cbd5e1;box-shadow:none;border:1px solid var(--border2)}
+button.danger{background:rgba(239,68,68,.16);color:#fca5a5;box-shadow:none;border:1px solid rgba(239,68,68,.25)}
+button.small{padding:9px 16px;font-size:14px;border-radius:12px}
+.hidden{display:none !important}
+.msg{padding:12px 16px;border-radius:14px;margin-top:14px;font-weight:700;font-size:15px}
+.msg.ok{background:rgba(16,185,129,.14);color:#6ee7b7;border:1px solid rgba(16,185,129,.25)}
+.msg.err{background:rgba(239,68,68,.14);color:#fca5a5;border:1px solid rgba(239,68,68,.25)}
+.stat{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.stat .box{background:linear-gradient(180deg,rgba(2,6,23,.7),rgba(2,6,23,.4));border:1px solid var(--border2);border-radius:20px;padding:20px;text-align:center}
+.stat .num{font-size:34px;font-weight:900;color:var(--cyan2)}
+.stat .lbl{font-size:13px;color:var(--muted);font-weight:700;margin-top:6px}
+@media (max-width:900px){.stat{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.stat{grid-template-columns:1fr}}
+.bubble{max-width:90%;padding:12px 16px;border-radius:18px;font-size:15px;line-height:1.7;white-space:pre-wrap;word-break:break-word;margin-top:8px}
+.bubble.user{background:rgba(30,41,59,.9);border:1px solid rgba(148,163,184,.2)}
+.bubble.admin{background:rgba(0,242,254,.12);border:1px solid rgba(0,242,254,.3);margin-right:auto}
+.bar{height:14px;border-radius:999px;background:rgba(2,6,23,.75);overflow:hidden;border:1px solid rgba(255,255,255,.08);margin-top:12px}
+.bar>div{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#00f2fe,#4facfe,#7c3aed);transition:width .2s}
+.chat-thread{background:rgba(2,6,23,.55);border:1px solid var(--border2);border-radius:20px;padding:16px;max-height:340px;overflow-y:auto}
+.chat-input{display:flex;gap:10px;margin-top:10px}
+.chat-input textarea{flex:1;min-height:56px;resize:vertical}
+.report-card{background:linear-gradient(180deg,rgba(2,6,23,.62),rgba(2,6,23,.4));border:1px solid var(--border2);border-radius:22px;padding:18px;margin-top:16px}
+.badge{display:inline-block;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:900}
+.badge.open{background:rgba(245,158,11,.16);color:#fbbf24;border:1px solid rgba(245,158,11,.25)}
+.badge.closed{background:rgba(148,163,184,.16);color:#cbd5e1;border:1px solid rgba(148,163,184,.25)}
+.circle{width:96px;height:96px}
+.circle svg{transform:rotate(-90deg)}
+.circle .bg{fill:none;stroke:rgba(255,255,255,.08);stroke-width:8}
+.circle .fg{fill:none;stroke:#22d3ee;stroke-width:8;stroke-linecap:round;transition:stroke-dashoffset .2s}
+.tabs{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+.tab{padding:10px 18px;border-radius:999px;background:rgba(148,163,184,.12);color:#cbd5e1;border:1px solid var(--border2);cursor:pointer;font-weight:700;font-size:15px}
+.tab.active{background:linear-gradient(135deg,#00c6ff,#2563eb);color:#fff;border-color:transparent}
+@media (max-width:640px){.wrap{padding:16px 12px 80px}h1{font-size:24px}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div id="loginView">
-    <div class="card" style="margin-top:80px; text-align:center; max-width:460px; margin-left:auto; margin-right:auto;">
+    <div class="card" style="margin-top:80px;text-align:center;max-width:460px;margin-left:auto;margin-right:auto;">
       <div style="width:80px;height:80px;border-radius:24px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#00c6ff,#2563eb);box-shadow:0 12px 34px rgba(0,198,255,.35);">
         <span style="font-size:38px;font-weight:900;color:#fff;">X</span>
       </div>
       <h1>ALSHER <span class="cyan">X</span></h1>
       <div class="muted">لوحة تحكم التطبيق</div>
-      <form id="loginForm" style="margin-top:22px; text-align:right;">
+      <form id="loginForm" style="margin-top:22px;text-align:right;">
         <label>كلمة المرور</label>
         <input id="loginPass" type="password" placeholder="كلمة مرور اللوحة" autocomplete="current-password">
         <button type="submit" style="width:100%;margin-top:18px;">دخول</button>
@@ -825,126 +811,108 @@ label { display:block; margin-top:12px; margin-bottom:6px; font-weight:700; colo
 </div>
 
 <script>
-var page = 'home';
+var tab = 'updates';
 var showFullLink = false;
 var st = null;
 var adminPw = sessionStorage.getItem('alsher_pw') || '';
 var refreshTimer = null;
 
-function esc(s) { return String(s == null ? '' : s).replace(/[&<>\"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"\\]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
-function api(method, path, body) {
-  var headers = body ? { 'Content-Type': 'application/json' } : {};
+function api(method, path, body){
+  var headers = body ? {'Content-Type':'application/json'} : {};
   if (adminPw) headers['x-admin-password'] = adminPw;
-  return fetch(path, { method: method, credentials: 'same-origin', headers: headers, body: body ? JSON.stringify(body) : undefined })
-    .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); });
+  return fetch(path, {method:method, credentials:'same-origin', headers:headers, body: body ? JSON.stringify(body) : undefined})
+    .then(function(r){ return r.json().catch(function(){return {};}).then(function(j){ if(!r.ok) throw new Error(j.error || ('HTTP '+r.status)); return j; }); });
 }
 
-function showLogin() {
-  document.getElementById('loginView').classList.remove('hidden');
-  document.getElementById('mainView').classList.add('hidden');
-  if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
-}
-function showMain() {
-  document.getElementById('loginView').classList.add('hidden');
-  document.getElementById('mainView').classList.remove('hidden');
-  if (!refreshTimer) refreshTimer = setInterval(load, 2000);
-}
+function showLogin(){ document.getElementById('loginView').classList.remove('hidden'); document.getElementById('mainView').classList.add('hidden'); if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null;} }
+function showMain(){ document.getElementById('loginView').classList.add('hidden'); document.getElementById('mainView').classList.remove('hidden'); if(!refreshTimer) refreshTimer = setInterval(load, 3000); }
 
-function doLogin(e) {
-  if (e) e.preventDefault();
+function doLogin(e){
+  if(e) e.preventDefault();
   var pass = document.getElementById('loginPass').value.trim();
   var msg = document.getElementById('loginMsg');
   msg.classList.add('hidden');
-  if (!pass) return;
-  api('POST', '/admin/api/login', { password: pass }).then(function(j){ adminPw = pass; sessionStorage.setItem('alsher_pw', adminPw); document.getElementById('loginPass').value = ''; load(); })
-    .catch(function(err){ msg.textContent = (err.message === 'wrong_password') ? 'كلمة المرور غير صحيحة' : ('خطأ: ' + err.message); msg.classList.remove('hidden'); });
+  if(!pass) return;
+  api('POST','/admin/api/login',{password:pass}).then(function(j){
+    adminPw = pass;
+    sessionStorage.setItem('alsher_pw', adminPw);
+    document.getElementById('loginPass').value = '';
+    load();
+  }).catch(function(err){
+    msg.textContent = (err.message==='wrong_password') ? 'كلمة المرور غير صحيحة' : ('خطأ: '+err.message);
+    msg.classList.remove('hidden');
+  });
 }
-function doLogout() {
+function doLogout(){
   sessionStorage.removeItem('alsher_pw'); adminPw = '';
   st = null; showLogin();
 }
 
-function load() {
-  return api('GET', '/admin/api/state').then(function(data){ st = data; showMain(); render(); })
-    .catch(function(err){ console.error('load error:', err && err.message); st = null; showLogin(); });
+function load(){
+  return api('GET','/admin/api/state').then(function(data){
+    st = data; showMain(); render();
+  }).catch(function(err){
+    console.error('load error:', err && err.message);
+    st = null; showLogin();
+  });
 }
 
-function goHome() { page = 'home'; render(); }
-function openPage(p) { page = p; render(); }
+var TABS = [
+  {id:'updates', label:'📦 التحديثات'},
+  {id:'notifs', label:'🔔 الإشعارات'},
+  {id:'reports', label:'💬 البلاغات'},
+  {id:'stats', label:'📊 الإحصائيات'},
+  {id:'fcm', label:'🔥 FCM'}
+];
 
-function render() {
-  if (!st) return;
-  var tabsEl = document.getElementById('tabs');
-  if (tabsEl) tabsEl.innerHTML = '';
-  var c = document.getElementById('content');
-  if (page === 'home') c.innerHTML = renderHome();
-  else if (page === 'updates') c.innerHTML = renderUpdates();
-  else if (page === 'notifs') c.innerHTML = renderNotifs();
-  else if (page === 'reports') c.innerHTML = renderReports();
-  else if (page === 'stats') c.innerHTML = renderSettings();
-  else if (page === 'fcm') c.innerHTML = renderFcm();
-  bindEvents();
-  initIcons();
-}
-
-function backBtn() {
-  return '<button class="ghost small" style="margin-bottom:14px;" onclick="goHome()">← رجوع</button>';
-}
-
-function renderHome() {
-  var tiles = [
-    { id: 'updates', label: '📦 التحديثات', desc: 'رفع APK أو رابط' },
-    { id: 'notifs', label: '🔔 الإشعارات', desc: 'إرسال/حذف' },
-    { id: 'reports', label: '💬 البلاغات', desc: 'ردود ودردشة' },
-    { id: 'stats', label: '📊 الإحصائيات', desc: 'مباشر' },
-    { id: 'fcm', label: '🔥 FCM', desc: 'مفتاح Firebase' }
-  ];
-  var html = '<div class="card"><div class="row"><b style="font-size:24px;">الخدمات</b></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:16px;">';
-  for (var i = 0; i < tiles.length; i++) {
-    html += '<button class="ghost" style="padding:22px;text-align:center;font-size:18px;" onclick="openPage(\'' + tiles[i].id + '\')">' + esc(tiles[i].label) + '<div class="muted" style="margin-top:6px;font-size:13px;">' + esc(tiles[i].desc) + '</div></button>';
+function renderTabs(){
+  var html = '';
+  for(var i=0;i<TABS.length;i++){
+    html += '<button class="tab'+(tab===TABS[i].id?' active':'')+'" data-tab="'+TABS[i].id+'">'+esc(TABS[i].label)+'</button>';
   }
-  html += '</div></div>';
-  return html;
+  document.getElementById('tabs').innerHTML = html;
+  var btns = document.querySelectorAll('#tabs .tab');
+  for(var i=0;i<btns.length;i++) btns[i].onclick = function(){ tab = this.getAttribute('data-tab'); render(); };
 }
 
-function bindEvents() {
-  var els = document.querySelectorAll('[data-del]');
-  for (var i = 0; i < els.length; i++) els[i].onclick = function(){ delNotif(this.getAttribute('data-del')); };
-  els = document.querySelectorAll('[data-close]');
-  for (var i = 0; i < els.length; i++) els[i].onclick = function(){ toggleClose(this.getAttribute('data-close')); };
-  els = document.querySelectorAll('[data-send]');
-  for (var i = 0; i < els.length; i++) els[i].onclick = function(){ sendChat(this.getAttribute('data-send')); };
-  els = document.querySelectorAll('[data-notify]');
-  for (var i = 0; i < els.length; i++) els[i].onclick = function(){ sendPrivateNotif(this.getAttribute('data-notify')); };
+function render(){
+  if(!st) return;
+  renderTabs();
+  var c = document.getElementById('content');
+  if(tab==='updates') c.innerHTML = renderUpdates();
+  else if(tab==='notifs') c.innerHTML = renderNotifs();
+  else if(tab==='reports') c.innerHTML = renderReports();
+  else if(tab==='stats') c.innerHTML = renderSettings();
+  else if(tab==='fcm') c.innerHTML = renderFcm();
+  bindEvents();
 }
 
-function initIcons() { try { if (window.lucide) lucide.createIcons(); } catch(e) {} }
-
-function renderUpdates() {
+function renderUpdates(){
   var a = (st && st.app) ? st.app : {};
-  var html = backBtn();
+  var html = '';
   html += '<div class="card"><div class="row"><b style="font-size:20px;">النسخة الحالية على الخادم</b></div>';
-  html += '<div style="margin-top:12px; font-size:18px;">' + (a.hasApk ? ('الإصدار: <b>' + esc(a.versionName) + '</b> (code ' + esc(a.versionCode) + ') — ' + esc(Math.round((a.size||0)/1024/1024*10)/10) + ' MB') : 'لا يوجد APK') + '</div>';
-  if (a.downloadUrl) {
+  html += '<div style="margin-top:12px;font-size:18px;">'+(a.hasApk ? ('الإصدار: <b>'+esc(a.versionName)+'</b> (code '+esc(a.versionCode)+') — '+esc(Math.round((a.size||0)/1024/1024*10)/10)+' MB') : 'لا يوجد APK')+'</div>';
+  if(a.downloadUrl){
     var full = a.downloadUrl;
-    var short = full.length > 48 ? (full.slice(0, 24) + '…' + full.slice(-12)) : full;
-    html += '<div class="muted" style="margin-top:6px;">رابط مباشر: ' + esc(showFullLink ? full : short) + '</div>';
-    if (full.length > 48) html += '<button class="ghost small" style="margin-top:6px;" onclick="showFullLink=!showFullLink; render();">' + (showFullLink ? 'إخفاء' : 'عرض الرابط كامل') + '</button>';
+    var short = full.length>48 ? (full.slice(0,24)+'…'+full.slice(-12)) : full;
+    html += '<div class="muted" style="margin-top:6px;">رابط مباشر: '+esc(showFullLink?full:short)+'</div>';
+    if(full.length>48) html += '<button class="ghost small" style="margin-top:6px;" onclick="showFullLink=!showFullLink;render();">'+(showFullLink?'إخفاء':'عرض الرابط كامل')+'</button>';
   }
   html += '</div>';
 
   html += '<div class="card"><b style="font-size:20px;">رفع تحديث جديد (APK)</b>';
   html += '<label>رقم الإصدار (versionCode)</label>';
-  html += '<input id="upVc" type="number" value="' + ((a.versionCode || 0) + 1) + '">';
+  html += '<input id="upVc" type="number" value="'+((a.versionCode||0)+1)+'">';
   html += '<label>اسم الإصدار (versionName)</label>';
-  html += '<input id="upVn" type="text" placeholder="مثال: 1.5" value="' + esc(a.versionName || '') + '">';
+  html += '<input id="upVn" type="text" placeholder="مثال: 1.5" value="'+esc(a.versionName||'')+'">';
   html += '<label>ملاحظات</label>';
-  html += '<textarea id="upNotes" placeholder="إصلاحات وتحسينات">' + esc(a.notes || '') + '</textarea>';
+  html += '<textarea id="upNotes" placeholder="إصلاحات وتحسينات">'+esc(a.notes||'')+'</textarea>';
   html += '<label>ملف APK</label>';
   html += '<input id="upFile" type="file" accept=".apk">';
-  html += '<div style="display:flex; align-items:center; gap:16px; margin-top:14px;">';
-  html += '<div class="circle"><svg width="90" height="90"><circle class="bg" cx="45" cy="45" r="38"/><circle class="fg" id="upCircle" cx="45" cy="45" r="38" stroke-dasharray="239" stroke-dashoffset="239"/></svg><div id="upPct" style="position:relative; top:-62px; text-align:center; font-size:18px; font-weight:900;">0%</div></div>';
+  html += '<div style="display:flex;align-items:center;gap:16px;margin-top:14px;">';
+  html += '<div class="circle"><svg width="90" height="90"><circle class="bg" cx="45" cy="45" r="38"/><circle class="fg" id="upCircle" cx="45" cy="45" r="38" stroke-dasharray="239" stroke-dashoffset="239"/></svg><div id="upPct" style="position:relative;top:-62px;text-align:center;font-size:18px;font-weight:900;">0%</div></div>';
   html += '<div style="flex:1;"><div class="muted" id="upStatus">0 / 0 ميجا</div><div class="bar"><div id="upBar"></div></div></div>';
   html += '</div>';
   html += '<button id="upBtn" style="width:100%;margin-top:14px;" onclick="doUpload()">رفع ونشر</button>';
@@ -952,141 +920,136 @@ function renderUpdates() {
 
   html += '<div class="card"><b style="font-size:20px;">رابط APK مباشر (بدون رفع)</b>';
   html += '<label>رابط التحميل</label>';
-  html += '<input id="dlUrl" type="text" placeholder="https://example.com/app.apk" value="' + esc(a.downloadUrl || '') + '">';
+  html += '<input id="dlUrl" type="text" placeholder="https://example.com/app.apk" value="'+esc(a.downloadUrl||'')+'">';
   html += '<button style="width:100%;margin-top:12px;" onclick="saveDlUrl()">حفظ الرابط</button>';
   html += '<div id="dlMsg"></div></div>';
   return html;
 }
 
-function doUpload() {
-  var vc = parseInt(document.getElementById('upVc').value, 10) || 0;
+function doUpload(){
+  var vc = parseInt(document.getElementById('upVc').value,10)||0;
   var vn = document.getElementById('upVn').value.trim() || String(vc);
   var notes = document.getElementById('upNotes').value.trim();
   var f = document.getElementById('upFile').files[0];
   var msg = document.getElementById('upMsg');
   var btn = document.getElementById('upBtn');
   msg.className = 'msg hidden';
-  if (!f) { msg.className = 'msg err'; msg.textContent = 'اختر ملف APK أولاً'; return; }
-  if (vc < 1) { msg.className = 'msg err'; msg.textContent = 'اكتب رقم إصدار صحيح'; return; }
+  if(!f){ msg.className='msg err'; msg.textContent='اختر ملف APK أولاً'; return; }
+  if(vc<1){ msg.className='msg err'; msg.textContent='اكتب رقم إصدار صحيح'; return; }
   btn.disabled = true;
   var xhr = new XMLHttpRequest();
-  xhr.open('POST', '/admin/api/upload');
-  xhr.setRequestHeader('x-version-code', String(vc));
-  xhr.setRequestHeader('x-version-name', encodeURIComponent(vn));
-  if (adminPw) xhr.setRequestHeader('x-admin-password', adminPw);
-  var circumference = 2 * Math.PI * 38;
+  xhr.open('POST','/admin/api/upload');
+  xhr.setRequestHeader('x-version-code',String(vc));
+  xhr.setRequestHeader('x-version-name',encodeURIComponent(vn));
+  if(adminPw) xhr.setRequestHeader('x-admin-password',adminPw);
+  var circumference = 2*Math.PI*38;
   xhr.upload.onprogress = function(e){
-    if (e.lengthComputable) {
-      var p = Math.round(e.loaded / e.total * 100);
-      document.getElementById('upBar').style.width = p + '%';
-      document.getElementById('upCircle').style.strokeDashoffset = circumference * (1 - p/100);
-      document.getElementById('upPct').textContent = p + '%';
-      document.getElementById('upStatus').textContent = (e.loaded/1024/1024).toFixed(1) + ' / ' + (e.total/1024/1024).toFixed(1) + ' ميجا';
+    if(e.lengthComputable){
+      var p = Math.round(e.loaded/e.total*100);
+      document.getElementById('upBar').style.width = p+'%';
+      document.getElementById('upCircle').style.strokeDashoffset = circumference*(1-p/100);
+      document.getElementById('upPct').textContent = p+'%';
+      document.getElementById('upStatus').textContent = (e.loaded/1024/1024).toFixed(1)+' / '+(e.total/1024/1024).toFixed(1)+' ميجا';
     }
   };
   xhr.onload = function(){
     btn.disabled = false;
-    if (xhr.status >= 200 && xhr.status < 300) {
-      api('POST', '/admin/api/update-info', { notes: notes, versionName: vn }).then(function(){ load(); }).catch(function(){});
-      msg.className = 'msg ok'; msg.textContent = 'تم رفع التحديث ✅';
+    if(xhr.status>=200 && xhr.status<300){
+      api('POST','/admin/api/update-info',{notes:notes,versionName:vn}).then(function(){ load(); }).catch(function(){});
+      msg.className='msg ok'; msg.textContent='تم رفع التحديث ✅';
     } else {
-      msg.className = 'msg err'; msg.textContent = 'فشل الرفع: ' + xhr.status;
+      msg.className='msg err'; msg.textContent='فشل الرفع: '+xhr.status;
     }
   };
-  xhr.onerror = function(){ btn.disabled = false; msg.className = 'msg err'; msg.textContent = 'خطأ في الشبكة'; };
+  xhr.onerror = function(){ btn.disabled=false; msg.className='msg err'; msg.textContent='خطأ في الشبكة'; };
   xhr.send(f);
 }
-
-function saveDlUrl() {
+function saveDlUrl(){
   var url = document.getElementById('dlUrl').value.trim();
-  api('POST', '/admin/api/update-info', { downloadUrl: url }).then(function(){ load(); var m=document.getElementById('dlMsg'); m.className='msg ok'; m.textContent='تم حفظ الرابط ✅'; }).catch(function(e){ var m=document.getElementById('dlMsg'); m.className='msg err'; m.textContent='خطأ: '+e.message; });
+  api('POST','/admin/api/update-info',{downloadUrl:url}).then(function(){ load(); var m=document.getElementById('dlMsg'); m.className='msg ok'; m.textContent='تم حفظ الرابط ✅'; }).catch(function(e){ var m=document.getElementById('dlMsg'); m.className='msg err'; m.textContent='خطأ: '+e.message; });
 }
 
-function renderNotifs() {
+function renderNotifs(){
   var ns = (st && st.notifications) ? st.notifications : [];
-  var html = backBtn() + '<div class="card"><b style="font-size:20px;">إرسال إشعار للجميع</b>';
+  var html = '';
+  html += '<div class="card"><b style="font-size:20px;">إرسال إشعار للجميع</b>';
   html += '<label>العنوان</label><input id="notifTitle">';
   html += '<label>النص</label><textarea id="notifBody"></textarea>';
   html += '<button style="margin-top:14px;" onclick="sendNotif()">إرسال</button>';
   html += '<div id="notifMsg"></div></div>';
   html += '<div class="card"><b style="font-size:20px;">الإشعارات السابقة</b>';
-  if (ns.length === 0) html += '<div class="muted" style="margin-top:10px;">لا توجد إشعارات</div>';
-  for (var i = 0; i < ns.length; i++) {
+  if(ns.length===0) html += '<div class="muted" style="margin-top:10px;">لا توجد إشعارات</div>';
+  for(var i=0;i<ns.length;i++){
     html += '<div style="padding:12px 0;border-bottom:1px dashed rgba(148,163,184,.18);">';
-    html += '<b style="font-size:17px;">' + esc(ns[i].title) + '</b><div class="muted">' + esc(ns[i].body) + '</div>';
-    html += '<button class="ghost small" style="margin-top:8px;" data-del="' + ns[i].id + '">حذف</button>';
+    html += '<b style="font-size:17px;">'+esc(ns[i].title)+'</b><div class="muted">'+esc(ns[i].body)+'</div>';
+    html += '<button class="ghost small" style="margin-top:8px;" data-del="'+ns[i].id+'">حذف</button>';
     html += '</div>';
   }
   html += '</div>';
   return html;
 }
-
-function sendNotif() {
+function sendNotif(){
   var t = document.getElementById('notifTitle').value.trim();
   var b = document.getElementById('notifBody').value.trim();
-  if (!t || !b) return;
-  api('POST', '/admin/api/notification', { title: t, body: b }).then(function(){ load(); }).catch(function(e){ alert(e.message); });
+  if(!t||!b) return;
+  api('POST','/admin/api/notification',{title:t,body:b}).then(function(){ load(); }).catch(function(e){ alert(e.message); });
 }
-function delNotif(id) {
-  api('DELETE', '/admin/api/notification/' + id, {}).then(function(){ load(); }).catch(function(e){ alert(e.message); });
-}
+function delNotif(id){ api('DELETE','/admin/api/notification/'+id,{}).then(function(){ load(); }).catch(function(e){ alert(e.message); }); }
 
-function renderReports() {
+function renderReports(){
   var rs = (st && st.reports) ? st.reports : [];
-  if (rs.length === 0) return backBtn() + '<div class="card"><b style="font-size:20px;">البلاغات</b><div class="muted" style="margin-top:10px;">لا توجد بلاغات</div></div>';
-  var html = backBtn() + '<div class="card"><b style="font-size:20px;">البلاغات</b>';
-  for (var i = 0; i < rs.length; i++) {
+  if(rs.length===0) return '<div class="card"><b style="font-size:20px;">البلاغات</b><div class="muted" style="margin-top:10px;">لا توجد بلاغات</div></div>';
+  var html = '<div class="card"><b style="font-size:20px;">البلاغات</b>';
+  for(var i=0;i<rs.length;i++){
     var r = rs[i];
     html += '<div class="report-card">';
-    html += '<div class="row"><b style="font-size:18px;">' + esc(r.name || r.studentId || r.deviceId) + '</b><span class="badge ' + (r.status === 'closed' ? 'closed' : 'open') + '">' + esc(r.status === 'closed' ? 'مغلق' : 'مفتوح') + '</span><span class="muted">' + esc(r.type) + '</span></div>';
-    html += '<div class="muted" style="margin-top:6px;">' + esc(r.message) + '</div>';
-    html += '<div class="muted" style="margin-top:4px; font-size:12px;">device: ' + esc(r.deviceId) + '</div>';
+    html += '<div class="row"><b style="font-size:18px;">'+esc(r.name||r.studentId||r.deviceId)+'</b><span class="badge '+(r.status==='closed'?'closed':'open')+'">'+esc(r.status==='closed'?'مغلق':'مفتوح')+'</span><span class="muted">'+esc(r.type)+'</span></div>';
+    html += '<div class="muted" style="margin-top:6px;">'+esc(r.message)+'</div>';
+    html += '<div class="muted" style="margin-top:4px;font-size:12px;">device: '+esc(r.deviceId)+'</div>';
     html += '<div class="chat-thread" style="margin-top:12px;">';
-    html += '<div class="bubble user">' + esc(r.message) + '</div>';
-    var reps = r.replies || [];
-    for (var j = 0; j < reps.length; j++) {
+    html += '<div class="bubble user">'+esc(r.message)+'</div>';
+    var reps = r.replies||[];
+    for(var j=0;j<reps.length;j++){
       var x = reps[j];
-      html += '<div class="bubble ' + (x.from === 'admin' ? 'admin' : 'user') + '">' + (x.from === 'admin' ? '<span style="font-size:11px;font-weight:900;color:#6ee7b7;display:block;margin-bottom:4px;">الإدارة</span>' : '<span style="font-size:11px;font-weight:900;color:#cbd5e1;display:block;margin-bottom:4px;">المستخدم</span>') + esc(x.text || '') + '</div>';
+      html += '<div class="bubble '+(x.from==='admin'?'admin':'user')+'">'+(x.from==='admin'?'<span style="font-size:11px;font-weight:900;color:#6ee7b7;display:block;margin-bottom:4px;">الإدارة</span>':'<span style="font-size:11px;font-weight:900;color:#cbd5e1;display:block;margin-bottom:4px;">المستخدم</span>')+esc(x.text||'')+'</div>';
     }
     html += '</div>';
-    html += '<div class="chat-input"><textarea id="rp_' + esc(r.id) + '" placeholder="اكتب رسالة..."></textarea><button class="small" data-send="' + esc(r.id) + '">إرسال</button></div>';
-    html += '<div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">';
-    html += '<button class="ghost small" data-close="' + esc(r.id) + '">إغلاق/فتح</button>';
-    html += '<button class="ghost small" data-notify="' + esc(r.deviceId) + '">إشعار خاص</button>';
+    html += '<div class="chat-input"><textarea id="replyText_'+esc(r.id)+'" placeholder="اكتب رداً..."></textarea><button class="small" data-send="'+esc(r.id)+'">إرسال</button></div>';
+    html += '<div style="display:flex;gap:8px;margin-top:8px;">';
+    html += '<button class="ghost small" data-close="'+esc(r.id)+'">'+(r.status==='closed'?'إعادة فتح':'إغلاق')+'</button>';
+    html += '<button class="ghost small" data-notify="'+esc(r.deviceId)+'">إشعار خاص</button>';
     html += '</div>';
     html += '</div>';
   }
   html += '</div>';
   return html;
 }
-
-function sendChat(id) {
-  var el = document.getElementById('rp_' + id);
-  var text = el ? el.value.trim() : '';
-  if (!text) return alert('اكتب نص الرد أولاً');
-  api('POST', '/admin/api/report/' + encodeURIComponent(id) + '/reply', { text: text }).then(function(){ if (el) el.value = ''; load(); }).catch(function(e){ alert('خطأ: ' + e.message); });
+function sendChat(id){
+  var ta = document.getElementById('replyText_'+id);
+  var text = ta ? ta.value.trim() : '';
+  if(!text) return;
+  api('POST','/admin/api/report/'+encodeURIComponent(id)+'/reply',{text:text}).then(function(){ load(); }).catch(function(e){ alert('خطأ: '+e.message); });
 }
-function toggleClose(id) {
-  api('POST', '/admin/api/report/' + encodeURIComponent(id) + '/close', {}).then(function(){ load(); }).catch(function(e){ alert('خطأ: ' + e.message); });
-}
-function sendPrivateNotif(deviceId) {
-  var title = prompt('عنوان الإشعار:') || '';
-  var body = prompt('نص الإشعار:') || '';
-  if (!title && !body) return;
-  api('POST', '/admin/api/notify-device', { deviceId: deviceId, title: title, body: body }).then(function(){ alert('تم إرسال الإشعار ✅'); }).catch(function(e){ alert('خطأ: ' + e.message); });
+function toggleClose(id){ api('POST','/admin/api/report/'+encodeURIComponent(id)+'/close',{}).then(function(){ load(); }).catch(function(e){ alert(e.message); }); }
+function sendPrivateNotif(deviceId){
+  var title = prompt('عنوان الإشعار:','إشعار');
+  if(!title) return;
+  var body = prompt('نص الإشعار:','') || '';
+  api('POST','/admin/api/notify-device',{deviceId:deviceId,title:title,body:body}).then(function(){ alert('تم الإرسال'); }).catch(function(e){ alert(e.message); });
 }
 
-function renderSettings() {
+function renderSettings(){
   var c = (st && st.computed) ? st.computed : {};
-  var html = backBtn() + '<div class="card"><b style="font-size:20px;">إحصائيات مباشرة (تتحدث كل 2 ثانية)</b><div class="stat" style="margin-top:14px;">';
-  html += '<div class="box"><div class="num">' + esc(c.activeNow || 0) + '</div><div class="lbl">مستخدم نشط الآن</div></div>';
-  html += '<div class="box"><div class="num">' + esc(c.opensToday || 0) + '</div><div class="lbl">فتحوا التطبيق اليوم</div></div>';
-  html += '<div class="box"><div class="num">' + esc(c.newToday || 0) + '</div><div class="lbl">مستخدم جديد اليوم</div></div>';
-  html += '<div class="box"><div class="num">' + esc(c.newYest || 0) + '</div><div class="lbl">مستخدم جديد أمس</div></div>';
-  html += '<div class="box"><div class="num">' + esc(c.solvedToday || 0) + '</div><div class="lbl">مرحلة محلولة اليوم</div></div>';
-  html += '<div class="box"><div class="num">' + esc((st && st.deviceCount) || 0) + '</div><div class="lbl">إجمالي الأجهزة</div></div>';
-  html += '<div class="box"><div class="num">' + esc((st && st.stats && st.stats.downloads) || 0) + '</div><div class="lbl">تحميل APK</div></div>';
-  html += '<div class="box"><div class="num">' + esc((st && st.reports) ? st.reports.length : 0) + '</div><div class="lbl">بلاغ</div></div>';
+  var html = '';
+  html += '<div class="card"><b style="font-size:20px;">إحصائيات مباشرة (تتحدث كل 3 ثوانٍ)</b><div class="stat" style="margin-top:14px;">';
+  html += '<div class="box"><div class="num">'+esc(c.activeNow||0)+'</div><div class="lbl">مستخدم نشط الآن</div></div>';
+  html += '<div class="box"><div class="num">'+esc(c.opensToday||0)+'</div><div class="lbl">فتحوا التطبيق اليوم</div></div>';
+  html += '<div class="box"><div class="num">'+esc(c.newToday||0)+'</div><div class="lbl">مستخدم جديد اليوم</div></div>';
+  html += '<div class="box"><div class="num">'+esc(c.newYest||0)+'</div><div class="lbl">مستخدم جديد أمس</div></div>';
+  html += '<div class="box"><div class="num">'+esc(c.solvedToday||0)+'</div><div class="lbl">مرحلة محلولة اليوم</div></div>';
+  html += '<div class="box"><div class="num">'+esc((st&&st.deviceCount)||0)+'</div><div class="lbl">إجمالي الأجهزة</div></div>';
+  html += '<div class="box"><div class="num">'+esc((st&&st.stats&&st.stats.downloads)||0)+'</div><div class="lbl">تحميل APK</div></div>';
+  html += '<div class="box"><div class="num">'+esc((st&&st.reports)?st.reports.length:0)+'</div><div class="lbl">بلاغ</div></div>';
   html += '</div></div>';
 
   html += '<div class="card"><b style="font-size:20px;">تغيير كلمة المرور</b>';
@@ -1095,46 +1058,54 @@ function renderSettings() {
   html += '<button style="margin-top:14px;" onclick="changePw()">تغيير</button><div id="pwMsg"></div></div>';
   return html;
 }
-
-function renderFcm() {
-  var key = (st && st.fcmServerKey) ? st.fcmServerKey : '';
-  var masked = key ? ('••••' + key.slice(-6)) : 'غير مضبوط';
-  var html = backBtn();
-  html += '<div class="card"><b style="font-size:20px;">مفتاح FCM (Firebase)</b>';
-  html += '<div class="muted" style="margin-top:8px;">الحالي: ' + esc(masked) + '</div>';
-  html += '<label>FCM Server Key</label><input id="fcmKey" type="password" placeholder="BFVw..." value="">';
-  html += '<button style="margin-top:14px;" onclick="saveFcmKey()">حفظ</button><div id="fcmMsg"></div></div>';
-  html += '<div class="card"><b style="font-size:20px;">أو через Altare (env)</b>';
-  html += '<div class="muted">عيّن FCM_SERVER_KEY في بيئة Altare (أو через الأمر أدناه).</div></div>';
-  return html;
-}
-
-function saveFcmKey() {
-  var k = document.getElementById('fcmKey').value.trim();
-  var msg = document.getElementById('fcmMsg');
-  msg.className = 'msg hidden';
-  api('POST', '/admin/api/fcm-key', { key: k }).then(function(){
-    msg.className = 'msg ok'; msg.textContent = 'تم حفظ المفتاح ✅';
-    load();
-  }).catch(function(e){
-    msg.className = 'msg err'; msg.textContent = 'خطأ: ' + e.message;
-  });
-}
-
-function changePw() {
+function changePw(){
   var cur = document.getElementById('pwCur').value;
   var nw = document.getElementById('pwNew').value;
   var msg = document.getElementById('pwMsg');
   msg.className = 'msg hidden';
-  api('POST', '/admin/api/password', { current: cur, next: nw }).then(function(){
-    msg.className = 'msg ok'; msg.textContent = 'تم تغيير كلمة المرور';
+  api('POST','/admin/api/password',{current:cur,next:nw}).then(function(){
+    msg.className='msg ok'; msg.textContent='تم تغيير كلمة المرور';
   }).catch(function(e){
-    msg.className = 'msg err'; msg.textContent = (e.message === 'wrong_password') ? 'كلمة المرور الحالية غير صحيحة' : ('خطأ: ' + e.message);
+    msg.className='msg err'; msg.textContent=(e.message==='wrong_password')?'كلمة المرور الحالية غير صحيحة':('خطأ: '+e.message);
   });
+}
+
+function renderFcm(){
+  var key = (st && st.fcmServerKey) ? st.fcmServerKey : '';
+  var masked = key ? ('••••'+key.slice(-6)) : 'غير مضبوط';
+  var html = '';
+  html += '<div class="card"><b style="font-size:20px;">مفتاح FCM (Firebase)</b>';
+  html += '<div class="muted" style="margin-top:8px;">الحالي: '+esc(masked)+'</div>';
+  html += '<label>FCM Server Key</label><input id="fcmKey" type="password" placeholder="BFVw...">';
+  html += '<button style="margin-top:14px;" onclick="saveFcmKey()">حفظ</button><div id="fcmMsg"></div></div>';
+  return html;
+}
+function saveFcmKey(){
+  var k = document.getElementById('fcmKey').value.trim();
+  var msg = document.getElementById('fcmMsg');
+  msg.className = 'msg hidden';
+  api('POST','/admin/api/fcm-key',{key:k}).then(function(){
+    msg.className='msg ok'; msg.textContent='تم حفظ المفتاح ✅';
+    load();
+  }).catch(function(e){
+    msg.className='msg err'; msg.textContent='خطأ: '+e.message;
+  });
+}
+
+function bindEvents(){
+  var els = document.querySelectorAll('[data-del]');
+  for(var i=0;i<els.length;i++) els[i].onclick = function(){ delNotif(this.getAttribute('data-del')); };
+  els = document.querySelectorAll('[data-close]');
+  for(var i=0;i<els.length;i++) els[i].onclick = function(){ toggleClose(this.getAttribute('data-close')); };
+  els = document.querySelectorAll('[data-send]');
+  for(var i=0;i<els.length;i++) els[i].onclick = function(){ sendChat(this.getAttribute('data-send')); };
+  els = document.querySelectorAll('[data-notify]');
+  for(var i=0;i<els.length;i++) els[i].onclick = function(){ sendPrivateNotif(this.getAttribute('data-notify')); };
 }
 
 document.getElementById('loginForm').addEventListener('submit', doLogin);
 document.getElementById('logoutBtn').onclick = doLogout;
+
 if (adminPw) { load(); } else { showLogin(); }
 console.log('ADMIN SCRIPT LOADED OK');
 </script>
