@@ -587,74 +587,57 @@ const ADMIN_HTML = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALSHER X — لوحة التحكم</title>
 <style>
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; background: radial-gradient(circle at 50% 0%, #0b1a33 0%, #020617 60%); color:#e2e8f0; min-height:100vh; }
-  .wrap { max-width: 820px; margin: 0 auto; padding: 18px 14px 60px; }
-  h1 { font-size: 22px; margin: 6px 0; font-weight: 900; }
-  .cyan { color:#22d3ee; }
-  .muted { color:#94a3b8; font-size: 12px; }
-  .card { background: linear-gradient(155deg, rgba(30,41,59,.82), rgba(15,23,42,.94)); border:1px solid rgba(0,242,254,.16); border-radius: 20px; padding: 16px; margin-top: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
-  .row { display:flex; gap:10px; align-items:center; flex-wrap: wrap; }
-  .grow { flex:1; min-width: 0; }
-  input, textarea, select { width:100%; background: rgba(2,6,23,.65); border:1px solid rgba(148,163,184,.25); color:#f1f5f9; border-radius: 12px; padding: 11px 12px; font-family: inherit; font-size: 14px; outline: none; }
-  input:focus, textarea:focus { border-color:#22d3ee; }
-  textarea { resize: vertical; min-height: 84px; line-height: 1.7; }
-  label { display:block; font-size: 12px; font-weight: 700; color:#94a3b8; margin: 10px 0 5px; }
-  button { border:0; cursor:pointer; border-radius: 12px; padding: 11px 16px; font-weight: 800; font-size: 14px; font-family: inherit; color:#fff; background: linear-gradient(135deg,#00c6ff,#2563eb); }
-  button:active { transform: scale(.97); }
-  button.ghost { background: rgba(148,163,184,.14); color:#cbd5e1; border:1px solid rgba(148,163,184,.25); }
-  button.danger { background: rgba(239,68,68,.16); color:#f87171; border:1px solid rgba(239,68,68,.35); }
-  button.small { padding: 7px 12px; font-size: 12px; border-radius: 10px; }
-  button:disabled { opacity:.5; }
-  .tabs { display:flex; gap:8px; margin-top: 14px; overflow-x:auto; padding-bottom: 4px; }
-  .tab { flex:0 0 auto; padding: 9px 14px; border-radius: 999px; background: rgba(30,41,59,.7); border:1px solid rgba(148,163,184,.18); color:#94a3b8; font-weight:800; font-size:13px; cursor:pointer; }
-  .tab.active { background: linear-gradient(135deg, rgba(0,242,254,.22), rgba(37,99,235,.2)); border-color: rgba(0,242,254,.55); color:#fff; }
-  .badge { display:inline-flex; align-items:center; justify-content:center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background:#ef4444; color:#fff; font-size: 11px; font-weight:900; margin-right:4px; }
-  .pill { display:inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(0,242,254,.12); color:#67e8f9; border:1px solid rgba(0,242,254,.3); }
-  .pill.ok { background: rgba(16,185,129,.14); color:#6ee7b7; border-color: rgba(16,185,129,.35); }
-  .pill.warn { background: rgba(245,158,11,.14); color:#fcd34d; border-color: rgba(245,158,11,.35); }
-  .pill.gray { background: rgba(148,163,184,.12); color:#94a3b8; border-color: rgba(148,163,184,.28); }
-  .bar { height: 10px; border-radius: 999px; background: rgba(2,6,23,.75); overflow: hidden; border: 1px solid rgba(255,255,255,.08); margin-top: 10px; }
-  .bar > div { height:100%; width:0%; border-radius:999px; background: linear-gradient(90deg,#00f2fe,#4facfe,#7c3aed); transition: width .2s; }
-  .msg { padding: 12px 14px; border-radius: 14px; margin-top: 12px; font-weight: 700; font-size: 13px; }
-  .msg.ok { background: rgba(16,185,129,.14); border:1px solid rgba(16,185,129,.4); color:#6ee7b7; }
-  .msg.err { background: rgba(239,68,68,.14); border:1px solid rgba(239,68,68,.4); color:#fca5a5; }
-  .chat { display:flex; flex-direction:column; gap:8px; margin-top: 10px; }
-  .bubble { max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
-  .bubble.user { align-self: flex-start; background: rgba(30,41,59,.9); border:1px solid rgba(148,163,184,.2); }
-  .bubble.admin { align-self: flex-end; background: rgba(0,242,254,.12); border:1px solid rgba(0,242,254,.3); }
-  .bubble .t { display:block; font-size: 10px; color:#94a3b8; margin-top:4px; }
-  .notif-item { display:flex; gap:10px; align-items:flex-start; padding: 11px 0; border-bottom: 1px dashed rgba(148,163,184,.18); }
-  .notif-item:last-child { border-bottom: 0; }
-  .stat { display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-  .stat .box { background: rgba(2,6,23,.5); border:1px solid rgba(0,242,254,.14); border-radius: 16px; padding: 12px; text-align:center; }
-  .stat .num { font-size: 22px; font-weight: 900; color:#22d3ee; }
-  .stat .lbl { font-size: 11px; color:#94a3b8; font-weight: 700; }
-  .hidden { display:none !important; }
-  .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.25); border-top-color:#fff; border-radius:50%; display:inline-block; vertical-align:middle; animation: spin .8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, Tahoma, Arial, sans-serif; background: #020617; color: #e2e8f0; min-height: 100vh; }
+.wrap { max-width: 900px; margin: 0 auto; padding: 18px 14px 60px; }
+h1 { font-size: 22px; margin: 6px 0; font-weight: 900; }
+.cyan { color: #22d3ee; }
+.muted { color: #94a3b8; font-size: 12px; }
+.card { background: #0f172a; border: 1px solid rgba(0,242,254,.16); border-radius: 16px; padding: 16px; margin-top: 14px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+input, textarea, select { width: 100%; background: #020617; border: 1px solid rgba(148,163,184,.25); color: #f1f5f9; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; }
+button { border: 0; cursor: pointer; border-radius: 10px; padding: 10px 16px; font-weight: 800; font-size: 14px; font-family: inherit; color: #fff; background: #2563eb; }
+button.ghost { background: rgba(148,163,184,.14); color: #cbd5e1; }
+button.danger { background: rgba(239,68,68,.16); color: #f87171; }
+button.small { padding: 6px 12px; font-size: 12px; }
+.tabs { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.tab { padding: 8px 14px; border-radius: 999px; background: rgba(30,41,59,.7); border: 1px solid rgba(148,163,184,.18); color: #94a3b8; font-weight: 800; font-size: 13px; cursor: pointer; }
+.tab.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+.hidden { display: none !important; }
+.msg { padding: 10px 12px; border-radius: 10px; margin-top: 10px; font-weight: 700; font-size: 13px; }
+.msg.ok { background: rgba(16,185,129,.14); color: #6ee7b7; }
+.msg.err { background: rgba(239,68,68,.14); color: #fca5a5; }
+.stat { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.stat .box { background: #020617; border: 1px solid rgba(0,242,254,.14); border-radius: 12px; padding: 12px; text-align: center; }
+.stat .num { font-size: 22px; font-weight: 900; color: #22d3ee; }
+.stat .lbl { font-size: 11px; color: #94a3b8; font-weight: 700; }
+.bubble { max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; margin-top: 8px; }
+.bubble.user { background: rgba(30,41,59,.9); border: 1px solid rgba(148,163,184,.2); }
+.bubble.admin { background: rgba(0,242,254,.12); border: 1px solid rgba(0,242,254,.3); margin-right: auto; }
+.bar { height: 10px; border-radius: 999px; background: rgba(2,6,23,.75); overflow: hidden; border: 1px solid rgba(255,255,255,.08); margin-top: 10px; }
+.bar > div { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg,#00f2fe,#4facfe,#7c3aed); transition: width .2s; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div id="loginView">
-    <div class="card" style="margin-top: 60px; text-align:center;">
+    <div class="card" style="margin-top: 60px; text-align: center;">
       <h1>ALSHER <span class="cyan">X</span></h1>
       <div class="muted">لوحة تحكم التطبيق</div>
-      <div style="margin-top: 18px; text-align:right;">
+      <form id="loginForm" style="margin-top: 18px; text-align: right;">
         <label>كلمة المرور</label>
-        <input id="loginPass" type="password" placeholder="كلمة مرور اللوحة">
-        <div class="muted" style="margin-top:8px;">كلمة المرور تظهر في سجل تشغيل الخادم (Console) في ألتير.</div>
-        <button style="width:100%;margin-top:14px;" onclick="doLogin()">دخول</button>
+        <input id="loginPass" type="password" placeholder="كلمة مرور اللوحة" autocomplete="current-password">
+        <button type="submit" style="width:100%;margin-top:14px;">دخول</button>
         <div id="loginMsg" class="msg err hidden"></div>
-      </div>
+      </form>
     </div>
   </div>
 
   <div id="mainView" class="hidden">
     <div class="row">
-      <h1 class="grow">ALSHER <span class="cyan">X</span> <span class="muted" style="font-weight:400">&nbsp;لوحة التحكم</span></h1>
-      <button class="ghost small" onclick="doLogout()">خروج</button>
+      <h1 class="grow">ALSHER <span class="cyan">X</span> <span class="muted" style="font-weight:400">لوحة التحكم</span></h1>
+      <button class="ghost" id="logoutBtn">خروج</button>
     </div>
     <div class="tabs" id="tabs"></div>
     <div id="content"></div>
@@ -662,26 +645,37 @@ const ADMIN_HTML = `<!DOCTYPE html>
 </div>
 
 <script>
+console.log('ADMIN SCRIPT START');
 var tab = 'updates';
 var st = null;
 var drafts = {};
-var busy = false;
-var uploadPct = 0;
 
-function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-function fmtTime(t) { if (!t) return '-'; var d = new Date(t); try { return d.toLocaleDateString('ar-EG') + ' ' + d.toLocaleTimeString('ar-EG', {hour:'2-digit', minute:'2-digit'}); } catch(e) { return d.toISOString(); } }
-function fmtSize(n) { n = Number(n || 0); if (!n) return '-'; return (n / 1048576).toFixed(2) + ' ميجا'; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
 function api(method, path, body) {
   return fetch(path, {
     method: method, credentials: 'same-origin',
     headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined
-  }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); });
+  }).then(function(r){
+    return r.json().catch(function(){ return {}; }).then(function(j){
+      if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+      return j;
+    });
+  });
 }
-function showLogin() { document.getElementById('loginView').classList.remove('hidden'); document.getElementById('mainView').classList.add('hidden'); }
-function showMain() { document.getElementById('loginView').classList.add('hidden'); document.getElementById('mainView').classList.remove('hidden'); }
 
-function doLogin() {
+function showLogin() {
+  document.getElementById('loginView').classList.remove('hidden');
+  document.getElementById('mainView').classList.add('hidden');
+}
+function showMain() {
+  document.getElementById('loginView').classList.add('hidden');
+  document.getElementById('mainView').classList.remove('hidden');
+}
+
+function doLogin(e) {
+  if (e) e.preventDefault();
   var pass = document.getElementById('loginPass').value.trim();
   var msg = document.getElementById('loginMsg');
   msg.classList.add('hidden');
@@ -689,19 +683,25 @@ function doLogin() {
   api('POST', '/admin/api/login', { password: pass }).then(function(){
     document.getElementById('loginPass').value = '';
     load();
-  }).catch(function(e){
-    msg.textContent = e.message === 'wrong_password' ? 'كلمة المرور غير صحيحة' : ('خطأ: ' + e.message);
+  }).catch(function(err){
+    msg.textContent = (err.message === 'wrong_password') ? 'كلمة المرور غير صحيحة' : ('خطأ: ' + err.message);
     msg.classList.remove('hidden');
   });
 }
-function doLogout() { api('POST', '/admin/api/logout', {}).then(function(){ st = null; showLogin(); }).catch(function(){}); }
+
+function doLogout() {
+  api('POST', '/admin/api/logout', {}).then(function(){ st = null; showLogin(); }).catch(function(){});
+}
 
 function load() {
   return api('GET', '/admin/api/state').then(function(data){
-    st = data; showMain(); render();
-  }).catch(function(e){
-    console.error('load error:', e && e.message);
-    st = null; showLogin();
+    st = data;
+    showMain();
+    render();
+  }).catch(function(err){
+    console.error('load error:', err && err.message);
+    st = null;
+    showLogin();
   });
 }
 
@@ -710,43 +710,59 @@ function render() {
   var tabs = [
     { id: 'updates', label: 'التحديثات' },
     { id: 'notifs', label: 'الإشعارات' },
-    { id: 'reports', label: 'البلاغات' + (st.openReports ? '<span class="badge">' + st.openReports + '</span>' : '') },
+    { id: 'reports', label: 'البلاغات' },
     { id: 'settings', label: 'الإعدادات' }
   ];
-  document.getElementById('tabs').innerHTML = tabs.map(function(t){
-    return '<div class="tab' + (tab === t.id ? ' active' : '') + '" onclick="setTab(\'' + t.id + '\')">' + t.label + '</div>';
-  }).join('');
+  var tabsHtml = '';
+  for (var i = 0; i < tabs.length; i++) {
+    tabsHtml += '<button class="tab' + (tab === tabs[i].id ? ' active' : '') + '" data-tab="' + tabs[i].id + '">' + esc(tabs[i].label) + '</button>';
+  }
+  document.getElementById('tabs').innerHTML = tabsHtml;
+  var btns = document.querySelectorAll('#tabs .tab');
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].onclick = function(){ tab = this.getAttribute('data-tab'); render(); };
+  }
   var c = document.getElementById('content');
   if (tab === 'updates') c.innerHTML = renderUpdates();
   else if (tab === 'notifs') c.innerHTML = renderNotifs();
   else if (tab === 'reports') c.innerHTML = renderReports();
   else c.innerHTML = renderSettings();
+  bindEvents();
 }
-function setTab(t) { tab = t; render(); window.scrollTo(0, 0); }
+
+function bindEvents() {
+  var els = document.querySelectorAll('[data-reply]');
+  for (var i = 0; i < els.length; i++) {
+    els[i].onclick = function(){ replyReport(this.getAttribute('data-reply')); };
+  }
+  els = document.querySelectorAll('[data-close]');
+  for (var i = 0; i < els.length; i++) {
+    els[i].onclick = function(){ toggleClose(this.getAttribute('data-close')); };
+  }
+  els = document.querySelectorAll('[data-del]');
+  for (var i = 0; i < els.length; i++) {
+    els[i].onclick = function(){ delNotif(this.getAttribute('data-del')); };
+  }
+}
 
 function renderUpdates() {
-  var a = st.app || {};
-  var html = '<div class="card">' +
-    '<div class="row"><b class="grow">النسخة الحالية على الخادم</b>' +
-    (a.hasApk ? '<span class="pill ok">مفعّلة</span>' : '<span class="pill warn">لا يوجد ملف APK</span>') + '</div>' +
-    (a.hasApk
-      ? '<div style="margin-top:10px;font-size:14px;line-height:2;">الإصدار: <b class="cyan">' + esc(a.versionName) + '</b> &nbsp;•&nbsp; رقم الإصدار (versionCode): <b class="cyan">' + esc(a.versionCode) + '</b><br>الحجم: <b>' + fmtSize(a.size) + '</b> &nbsp;•&nbsp; وقت الرفع: ' + fmtTime(a.uploadedAt) + '</div>'
-      : '<div class="muted" style="margin-top:8px;">ارفع ملف APK أول مرة، وبعدها أي مستخدم عنده إصدار أقدم هيظهرله إشعار بالتحديث.</div>') +
-    '</div>';
-
-  html += '<div class="card"><b>رفع تحديث جديد (APK)</b>' +
-    '<label>رقم الإصدار الجديد (versionCode) — لازم يكون أكبر من الحالي (' + esc(a.versionCode || 0) + ')</label>' +
-    '<input id="upVc" type="number" min="' + ((a.versionCode || 0) + 1) + '" value="' + ((a.versionCode || 0) + 1) + '">' +
-    '<label>اسم الإصدار (versionName)</label>' +
-    '<input id="upVn" type="text" placeholder="مثال: 1.2">' +
-    '<label>ملاحظات التحديث (تظهر للمستخدم في رسالة التحديث)</label>' +
-    '<textarea id="upNotes" placeholder="مثال: إصلاحات وتحسينات في الأداء"></textarea>' +
-    '<label>ملف التطبيق (APK)</label>' +
-    '<input id="upFile" type="file" accept=".apk,application/vnd.android.package-archive">' +
-    '<div class="bar"><div id="upBar"></div></div>' +
-    '<div class="muted" id="upPct" style="margin-top:6px;">0%</div>' +
-    '<button id="upBtn" style="width:100%;margin-top:12px;" onclick="doUpload()">رفع ونشر التحديث</button>' +
-    '<div id="upMsg"></div></div>';
+  var a = (st && st.app) ? st.app : {};
+  var html = '<div class="card"><b>النسخة الحالية على الخادم</b>';
+  html += '<div style="margin-top:10px;">' + (a.hasApk ? ('الإصدار: ' + esc(a.versionName) + ' (code ' + esc(a.versionCode) + ')') : 'لا يوجد APK') + '</div>';
+  html += '</div>';
+  html += '<div class="card"><b>رفع تحديث جديد (APK)</b>';
+  html += '<label>رقم الإصدار (versionCode)</label>';
+  html += '<input id="upVc" type="number" value="' + ((a.versionCode || 0) + 1) + '">';
+  html += '<label>اسم الإصدار (versionName)</label>';
+  html += '<input id="upVn" type="text" placeholder="مثال: 1.2">';
+  html += '<label>ملاحظات</label>';
+  html += '<textarea id="upNotes" placeholder="إصلاحات وتحسينات"></textarea>';
+  html += '<label>ملف APK</label>';
+  html += '<input id="upFile" type="file" accept=".apk">';
+  html += '<div class="bar"><div id="upBar"></div></div>';
+  html += '<div class="muted" id="upPct" style="margin-top:6px;">0%</div>';
+  html += '<button id="upBtn" style="width:100%;margin-top:12px;" onclick="doUpload()">رفع ونشر</button>';
+  html += '<div id="upMsg"></div></div>';
   return html;
 }
 
@@ -760,151 +776,120 @@ function doUpload() {
   msg.className = 'msg hidden';
   if (!f) { msg.className = 'msg err'; msg.textContent = 'اختر ملف APK أولاً'; return; }
   if (vc < 1) { msg.className = 'msg err'; msg.textContent = 'اكتب رقم إصدار صحيح'; return; }
-  if (f.size > 250 * 1024 * 1024) { msg.className = 'msg err'; msg.textContent = 'حجم الملف أكبر من 250 ميجا'; return; }
-  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> جاري الرفع...';
+  btn.disabled = true;
   var xhr = new XMLHttpRequest();
   xhr.open('POST', '/admin/api/upload');
   xhr.setRequestHeader('x-version-code', String(vc));
   xhr.setRequestHeader('x-version-name', encodeURIComponent(vn));
-  xhr.upload.onprogress = function(ev){
-    if (ev.lengthComputable) {
-      var pct = Math.round((ev.loaded / ev.total) * 100);
-      document.getElementById('upBar').style.width = pct + '%';
-      document.getElementById('upPct').textContent = 'جاري رفع الملف... ' + pct + '%';
+  xhr.upload.onprogress = function(e){
+    if (e.lengthComputable) {
+      var p = Math.round(e.loaded / e.total * 100);
+      document.getElementById('upBar').style.width = p + '%';
+      document.getElementById('upPct').textContent = p + '%';
     }
   };
   xhr.onload = function(){
-    btn.disabled = false; btn.textContent = 'رفع ونشر التحديث';
-    var res = {};
-    try { res = JSON.parse(xhr.responseText); } catch(e) {}
-    if (xhr.status === 200 && res.ok) {
-      api('POST', '/admin/api/update-info', { notes: notes }).then(function(){
-        document.getElementById('upBar').style.width = '100%';
-        document.getElementById('upPct').textContent = '100%';
-        msg.className = 'msg ok'; msg.textContent = 'تم رفع ونشر التحديث بنجاح ✅';
-        return load();
-      }).catch(function(e){ msg.className = 'msg err'; msg.textContent = 'تم الرفع لكن فشل حفظ الملاحظات: ' + e.message; });
+    btn.disabled = false;
+    if (xhr.status >= 200 && xhr.status < 300) {
+      api('POST', '/admin/api/update-info', { notes: notes }).then(function(){ load(); }).catch(function(){});
+      msg.className = 'msg ok'; msg.textContent = 'تم رفع التحديث ✅';
     } else {
-      msg.className = 'msg err'; msg.textContent = 'فشل الرفع: ' + (res.error || ('HTTP ' + xhr.status));
+      msg.className = 'msg err'; msg.textContent = 'فشل الرفع: ' + xhr.status;
     }
   };
-  xhr.onerror = function(){
-    btn.disabled = false; btn.textContent = 'رفع ونشر التحديث';
-    msg.className = 'msg err'; msg.textContent = 'فشل الاتصال بالخادم أثناء الرفع';
-  };
+  xhr.onerror = function(){ btn.disabled = false; msg.className = 'msg err'; msg.textContent = 'خطأ في الشبكة'; };
   xhr.send(f);
 }
 
 function renderNotifs() {
-  var list = st.notifications || [];
-  var html = '<div class="card"><b>إرسال إشعار لكل المستخدمين</b>' +
-    '<label>عنوان الإشعار</label><input id="ntTitle" type="text" placeholder="مثال: تحديث جديد للتطبيق">' +
-    '<label>نص الإشعار</label><textarea id="ntBody" placeholder="اكتب رسالتك للمستخدمين..."></textarea>' +
-    '<button style="margin-top:12px;" onclick="sendNotif()">إرسال الإشعار</button>' +
-    '<div id="ntMsg"></div></div>';
-  html += '<div class="card"><b>الإشعارات المرسلة (' + list.length + ')</b>';
-  if (!list.length) html += '<div class="muted" style="margin-top:10px;">لا توجد إشعارات بعد.</div>';
-  list.forEach(function(n){
-    html += '<div class="notif-item"><div class="grow"><b>' + esc(n.title) + '</b><div style="font-size:13px;color:#cbd5e1;white-space:pre-wrap;">' + esc(n.body) + '</div>' +
-      '<div class="muted" style="margin-top:3px;">' + fmtTime(n.createdAt) + (n.targetDevice ? ' • إشعار خاص' : '') + '</div></div>' +
-      '<button class="danger small" onclick="delNotif(' + n.id + ')">حذف</button></div>';
-  });
+  var ns = (st && st.notifications) ? st.notifications : [];
+  var html = '<div class="card"><b>إرسال إشعار</b>';
+  html += '<label>العنوان</label><input id="notifTitle">';
+  html += '<label>النص</label><textarea id="notifBody"></textarea>';
+  html += '<button style="margin-top:12px;" onclick="sendNotif()">إرسال للجميع</button>';
+  html += '<div id="notifMsg"></div></div>';
+  html += '<div class="card"><b>الإشعارات السابقة</b>';
+  if (ns.length === 0) html += '<div class="muted" style="margin-top:8px;">لا توجد إشعارات</div>';
+  for (var i = 0; i < ns.length; i++) {
+    html += '<div style="padding:10px 0;border-bottom:1px dashed rgba(148,163,184,.18);">';
+    html += '<b>' + esc(ns[i].title) + '</b><div class="muted">' + esc(ns[i].body) + '</div>';
+    html += '<button class="ghost small" style="margin-top:6px;" data-del="' + ns[i].id + '">حذف</button>';
+    html += '</div>';
+  }
   html += '</div>';
   return html;
 }
 
 function sendNotif() {
-  var t = document.getElementById('ntTitle').value.trim();
-  var b = document.getElementById('ntBody').value.trim();
-  var msg = document.getElementById('ntMsg');
-  msg.className = 'msg hidden';
-  if (!t && !b) { msg.className = 'msg err'; msg.textContent = 'اكتب عنوان أو نص الإشعار'; return; }
-  api('POST', '/admin/api/notification', { title: t, body: b }).then(function(){
-    document.getElementById('ntTitle').value = '';
-    document.getElementById('ntBody').value = '';
-    msg.className = 'msg ok'; msg.textContent = 'تم إرسال الإشعار ✅';
-    return load().then(function(){ document.getElementById('ntMsg').className = 'msg ok'; document.getElementById('ntMsg').textContent = 'تم إرسال الإشعار وتم التوصيل للمستخدمين ✅'; });
-  }).catch(function(e){ msg.className = 'msg err'; msg.textContent = 'خطأ: ' + e.message; });
+  var t = document.getElementById('notifTitle').value.trim();
+  var b = document.getElementById('notifBody').value.trim();
+  if (!t || !b) return;
+  api('POST', '/admin/api/notification', { title: t, body: b }).then(function(){ load(); }).catch(function(e){ alert(e.message); });
 }
+
 function delNotif(id) {
-  if (!confirm('حذف هذا الإشعار؟')) return;
-  api('DELETE', '/admin/api/notification/' + id).then(load).catch(function(e){ alert('خطأ: ' + e.message); });
+  api('DELETE', '/admin/api/notification/' + id, {}).then(function(){ load(); }).catch(function(e){ alert(e.message); });
 }
 
 function renderReports() {
-  var list = st.reports || [];
-  var html = '<div class="card"><div class="row"><b class="grow">بلاغات المستخدمين</b><span class="muted">' + list.length + ' بلاغ</span></div>';
-  if (!list.length) html += '<div class="muted" style="margin-top:10px;">لا توجد بلاغات بعد.</div>';
+  var rs = (st && st.reports) ? st.reports : [];
+  if (rs.length === 0) return '<div class="card"><b>البلاغات</b><div class="muted" style="margin-top:8px;">لا توجد بلاغات</div></div>';
+  var html = '<div class="card"><b>البلاغات</b>';
+  for (var i = 0; i < rs.length; i++) {
+    var r = rs[i];
+    html += '<div style="padding:12px 0;border-bottom:1px dashed rgba(148,163,184,.18);">';
+    html += '<div><b>' + esc(r.name || r.studentId || r.deviceId) + '</b> <span class="muted">' + esc(r.type) + '</span></div>';
+    html += '<div style="margin-top:6px;">' + esc(r.message) + '</div>';
+    html += '<div style="margin-top:8px;"><textarea id="rp_' + esc(r.id) + '" placeholder="رد..."></textarea>';
+    html += '<div style="margin-top:6px;"><button class="small" data-reply="' + esc(r.id) + '">إرسال رد</button>';
+    html += ' <button class="ghost small" data-close="' + esc(r.id) + '">إغلاق/فتح</button></div></div>';
+    html += '</div>';
+  }
   html += '</div>';
-  list.forEach(function(r){
-    var statusPill = r.status === 'closed' ? '<span class="pill gray">مغلق</span>' : (r.needsReply ? '<span class="pill warn">يحتاج رد</span>' : '<span class="pill ok">تم الرد</span>');
-    html += '<div class="card">' +
-      '<div class="row"><b class="grow">' + esc(r.type) + '</b>' + statusPill + '</div>' +
-      '<div class="muted" style="margin-top:4px;">' + fmtTime(r.createdAt) +
-        ' • الطالب: ' + esc(r.studentId || r.name || '-') +
-        ' • الجهاز: ' + esc((r.deviceId || '').slice(0, 14)) +
-        ' • الإصدار: ' + esc(r.appVersion || '-') + '</div>' +
-      '<div class="chat">' +
-        '<div class="bubble user">' + esc(r.message) + '<span class="t">' + fmtTime(r.createdAt) + '</span></div>' +
-        (r.replies || []).map(function(x){
-          return '<div class="bubble ' + (x.from === 'admin' ? 'admin' : 'user') + '">' + esc(x.text) + '<span class="t">' + (x.from === 'admin' ? 'الإدارة' : 'المستخدم') + ' • ' + fmtTime(x.createdAt) + '</span></div>';
-        }).join('') +
-      '</div>' +
-      '<div style="margin-top:10px;"><textarea id="rp_' + r.id + '" placeholder="اكتب ردك للمستخدم..." oninput="drafts[\'' + r.id + '\']=this.value">' + esc(drafts[r.id] || '') + '</textarea>' +
-      '<div class="row" style="margin-top:8px;"><button class="small" onclick="sendReply(\'' + r.id + '\')">إرسال الرد</button>' +
-      '<button class="ghost small" onclick="toggleClose(\'' + r.id + '\')">' + (r.status === 'closed' ? 'إعادة فتح' : 'إغلاق البلاغ') + '</button></div></div>' +
-      '</div>';
-  });
   return html;
 }
-function sendReply(id) {
+
+function replyReport(id) {
   var el = document.getElementById('rp_' + id);
   var text = el ? el.value.trim() : '';
   if (!text) return alert('اكتب نص الرد أولاً');
-  api('POST', '/admin/api/report/' + encodeURIComponent(id) + '/reply', { text: text }).then(function(){
-    drafts[id] = '';
-    return load();
-  }).catch(function(e){ alert('خطأ: ' + e.message); });
+  api('POST', '/admin/api/report/' + encodeURIComponent(id) + '/reply', { text: text }).then(function(){ load(); }).catch(function(e){ alert('خطأ: ' + e.message); });
 }
+
 function toggleClose(id) {
-  api('POST', '/admin/api/report/' + encodeURIComponent(id) + '/close', {}).then(load).catch(function(e){ alert('خطأ: ' + e.message); });
+  api('POST', '/admin/api/report/' + encodeURIComponent(id) + '/close', {}).then(function(){ load(); }).catch(function(e){ alert('خطأ: ' + e.message); });
 }
 
 function renderSettings() {
-  return '<div class="card"><b>إحصائيات</b><div class="stat" style="margin-top:12px;">' +
-    '<div class="box"><div class="num">' + esc(st.deviceCount || 0) + '</div><div class="lbl">جهاز مسجّل</div></div>' +
-    '<div class="box"><div class="num">' + esc((st.stats && st.stats.downloads) || 0) + '</div><div class="lbl">مرة تحميل</div></div>' +
-    '<div class="box"><div class="num">' + esc((st.reports || []).length) + '</div><div class="lbl">بلاغ</div></div>' +
-    '</div></div>' +
-    '<div class="card"><b>تغيير كلمة مرور اللوحة</b>' +
-    '<label>كلمة المرور الحالية</label><input id="pwCur" type="password">' +
-    '<label>كلمة المرور الجديدة (6 أحرف على الأقل)</label><input id="pwNew" type="password">' +
-    '<button style="margin-top:12px;" onclick="changePw()">تغيير كلمة المرور</button><div id="pwMsg"></div></div>' +
-    '<div class="card"><b>روابط مهمة</b><div style="margin-top:8px;line-height:2.1;font-size:13px;">' +
-    'واجهة API للتطبيق: <span class="cyan">' + esc(location.origin) + '/api/update</span><br>' +
-    'رابط تحميل آخر إصدار: <span class="cyan">' + esc(location.origin) + '/download/app.apk</span><br>' +
-    'سياسة الخصوصية (للمتجر): <span class="cyan">' + esc(location.origin) + '/privacy</span></div></div>';
+  var html = '<div class="card"><b>إحصائيات</b><div class="stat" style="margin-top:12px;">';
+  html += '<div class="box"><div class="num">' + esc((st && st.deviceCount) || 0) + '</div><div class="lbl">جهاز</div></div>';
+  html += '<div class="box"><div class="num">' + esc((st && st.stats && st.stats.downloads) || 0) + '</div><div class="lbl">تحميل</div></div>';
+  html += '<div class="box"><div class="num">' + esc((st && st.reports) ? st.reports.length : 0) + '</div><div class="lbl">بلاغ</div></div>';
+  html += '</div></div>';
+  html += '<div class="card"><b>تغيير كلمة المرور</b>';
+  html += '<label>الحالية</label><input id="pwCur" type="password">';
+  html += '<label>الجديدة</label><input id="pwNew" type="password">';
+  html += '<button style="margin-top:12px;" onclick="changePw()">تغيير</button><div id="pwMsg"></div></div>';
+  return html;
 }
+
 function changePw() {
   var cur = document.getElementById('pwCur').value;
   var nw = document.getElementById('pwNew').value;
   var msg = document.getElementById('pwMsg');
   msg.className = 'msg hidden';
   api('POST', '/admin/api/password', { current: cur, next: nw }).then(function(){
-    msg.className = 'msg ok'; msg.textContent = 'تم تغيير كلمة المرور ✅';
+    msg.className = 'msg ok'; msg.textContent = 'تم تغيير كلمة المرور';
   }).catch(function(e){
-    msg.className = 'msg err'; msg.textContent = e.message === 'wrong_password' ? 'كلمة المرور الحالية غير صحيحة' : (e.message === 'password_too_short' ? 'كلمة المرور الجديدة قصيرة جداً' : ('خطأ: ' + e.message));
+    msg.className = 'msg err'; msg.textContent = (e.message === 'wrong_password') ? 'كلمة المرور الحالية غير صحيحة' : ('خطأ: ' + e.message);
   });
 }
 
-document.addEventListener('keydown', function(e){ if (e.key === 'Enter' && !document.getElementById('loginView').classList.contains('hidden')) doLogin(); });
+document.getElementById('loginForm').addEventListener('submit', doLogin);
+document.getElementById('logoutBtn').onclick = doLogout;
 load();
-setInterval(function(){
-  if (!st) return;
-  var ae = document.activeElement;
-  if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT')) return;
-  load();
-}, 10000);
+console.log('ADMIN SCRIPT LOADED OK');
 </script>
 </body>
-</html>`;
+</html>
+`;

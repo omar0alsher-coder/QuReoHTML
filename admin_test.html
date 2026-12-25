@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALSHER X — لوحة التحكم</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, Tahoma, Arial, sans-serif; background: #020617; color: #e2e8f0; min-height: 100vh; }
+.wrap { max-width: 900px; margin: 0 auto; padding: 18px 14px 60px; }
+h1 { font-size: 22px; margin: 6px 0; font-weight: 900; }
+.cyan { color: #22d3ee; }
+.muted { color: #94a3b8; font-size: 12px; }
+.card { background: #0f172a; border: 1px solid rgba(0,242,254,.16); border-radius: 16px; padding: 16px; margin-top: 14px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+input, textarea, select { width: 100%; background: #020617; border: 1px solid rgba(148,163,184,.25); color: #f1f5f9; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; }
+button { border: 0; cursor: pointer; border-radius: 10px; padding: 10px 16px; font-weight: 800; font-size: 14px; font-family: inherit; color: #fff; background: #2563eb; }
+button.ghost { background: rgba(148,163,184,.14); color: #cbd5e1; }
+button.danger { background: rgba(239,68,68,.16); color: #f87171; }
+button.small { padding: 6px 12px; font-size: 12px; }
+.tabs { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.tab { padding: 8px 14px; border-radius: 999px; background: rgba(30,41,59,.7); border: 1px solid rgba(148,163,184,.18); color: #94a3b8; font-weight: 800; font-size: 13px; cursor: pointer; }
+.tab.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+.hidden { display: none !important; }
+.msg { padding: 10px 12px; border-radius: 10px; margin-top: 10px; font-weight: 700; font-size: 13px; }
+.msg.ok { background: rgba(16,185,129,.14); color: #6ee7b7; }
+.msg.err { background: rgba(239,68,68,.14); color: #fca5a5; }
+.stat { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.stat .box { background: #020617; border: 1px solid rgba(0,242,254,.14); border-radius: 12px; padding: 12px; text-align: center; }
+.stat .num { font-size: 22px; font-weight: 900; color: #22d3ee; }
+.stat .lbl { font-size: 11px; color: #94a3b8; font-weight: 700; }
+.bubble { max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; margin-top: 8px; }
+.bubble.user { background: rgba(30,41,59,.9); border: 1px solid rgba(148,163,184,.2); }
+.bubble.admin { background: rgba(0,242,254,.12); border: 1px solid rgba(0,242,254,.3); margin-right: auto; }
+.bar { height: 10px; border-radius: 999px; background: rgba(2,6,23,.75); overflow: hidden; border: 1px solid rgba(255,255,255,.08); margin-top: 10px; }
+.bar > div { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg,#00f2fe,#4facfe,#7c3aed); transition: width .2s; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="loginView">
+    <div class="card" style="margin-top: 60px; text-align: center;">
+      <h1>ALSHER <span class="cyan">X</span></h1>
+      <div class="muted">لوحة تحكم التطبيق</div>
+      <form id="loginForm" style="margin-top: 18px; text-align: right;">
+        <label>كلمة المرور</label>
+        <input id="loginPass" type="password" placeholder="كلمة مرور اللوحة" autocomplete="current-password">
+        <button type="submit" style="width:100%;margin-top:14px;">دخول</button>
+        <div id="loginMsg" class="msg err hidden"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="mainView" class="hidden">
+    <div class="row">
+      <h1 class="grow">ALSHER <span class="cyan">X</span> <span class="muted" style="font-weight:400">لوحة التحكم</span></h1>
+      <button class="ghost" id="logoutBtn">خروج</button>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div id="content"></div>
+  </div>
+</div>
+
+<script>
+console.log('ADMIN SCRIPT START');
+var tab = 'updates';
+var st = null;
+var drafts = {};
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+function api(method, path, body) {
+  return fetch(path, {
+    method: method, credentials: 'same-origin',
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function(r){
+    return r.json().catch(function(){ return {}; }).then(function(j){
+      if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+      return j;
+    });
+  });
+}
+
+function showLogin() {
+  document.getElementById('loginView').classList.remove('hidden');
+  document.getElementById('mainView').classList.add('hidden');
+}
+function showMain() {
+  document.getElementById('loginView').classList.add('hidden');
+  document.getElementById('mainView').classList.remove('hidden');
+}
+
+function doLogin(e) {
+  if (e) e.preventDefault();
+  var pass = document.getElementById('loginPass').value.trim();
+  var msg = document.getElementById('loginMsg');
+  msg.classList.add('hidden');
+  if (!pass) return;
+  api('POST', '/admin/api/login', { password: pass }).then(function(){
+    document.getElementById('loginPass').value = '';
+    load();
+  }).catch(function(err){
+    msg.textContent = (err.message === 'wrong_password') ? 'كلمة المرور غير صحيحة' : ('خطأ: ' + err.message);
+    msg.classList.remove('hidden');
+  });
+}
+
+function doLogout() {
+  api('POST', '/admin/api/logout', {}).then(function(){ st = null; showLogin(); }).catch(function(){});
+}
+
+function load() {
+  return api('GET', '/admin/api/state').then(function(data){
+    st = data;
+    showMain();
+    render();
+  }).catch(function(err){
+    console.error('load error:', err && err.message);
+    st = null;
+    showLogin();
+  });
+}
+
+function render() {
+  if (!st) return;
+  var tabs = [
+    { id: 'updates', label: 'التحديثات' },
+    { id: 'notifs', label: 'الإشعارات' },
+    { id: 'reports', label: 'البلاغات' },
+    { id: 'settings', label: 'الإعدادات' }
+  ];
+  var tabsHtml = '';
+  for (var i = 0; i < tabs.length; i++) {
+    tabsHtml += '<button class="tab' + (tab === tabs[i].id ? ' active' : '') + '" data-tab="' + tabs[i].id + '">' + esc(tabs[i].label) + '</button>';
+  }
+  document.getElementById('tabs').innerHTML = tabsHtml;
+  var btns = document.querySelectorAll('#tabs .tab');
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].onclick = function(){ tab = this.getAttribute('data-tab'); render(); };
+  }
+  var c = document.getElementById('content');
+  if (tab === 'updates') c.innerHTML = renderUpdates();
+  else if (tab === 'notifs') c.innerHTML = renderNotifs();
+  else if (tab === 'reports') c.innerHTML = renderReports();
+  else c.innerHTML = renderSettings();
+  bindEvents();
+}
+
+function bindEvents() {
+  var els = document.querySelectorAll('[data-reply]');
+  for (var i = 0; i < els.length; i++) {
+    els[i].onclick = function(){ replyReport(this.getAttribute('data-reply')); };
+  }
+  els = document.querySelectorAll('[data-close]');
+  for (var i = 0; i < els.length; i++) {
+    els[i].onclick = function(){ toggleClose(this.getAttribute('data-close')); };
+  }
+  els = document.querySelectorAll('[data-del]');
+  for (var i = 0; i < els.length; i++) {
+    els[i].onclick = function(){ delNotif(this.getAttribute('data-del')); };
+  }
+}
+
+function renderUpdates() {
+  var a = (st && st.app) ? st.app : {};
+  var html = '<div class="card"><b>النسخة الحالية على الخادم</b>';
+  html += '<div style="margin-top:10px;">' + (a.hasApk ? ('الإصدار: ' + esc(a.versionName) + ' (code ' + esc(a.versionCode) + ')') : 'لا يوجد APK') + '</div>';
+  html += '</div>';
+  html += '<div class="card"><b>رفع تحديث جديد (APK)</b>';
+  html += '<label>رقم الإصدار (versionCode)</label>';
+  html += '<input id="upVc" type="number" value="' + ((a.versionCode || 0) + 1) + '">';
+  html += '<label>اسم الإصدار (versionName)</label>';
+  html += '<input id="upVn" type="text" placeholder="مثال: 1.2">';
+  html += '<label>ملاحظات</label>';
+  html += '<textarea id="upNotes" placeholder="إصلاحات وتحسينات"></textarea>';
+  html += '<label>ملف APK</label>';
+  html += '<input id="upFile" type="file" accept=".apk">';
+  html += '<div class="bar"><div id="upBar"></div></div>';
+  html += '<div class="muted" id="upPct" style="margin-top:6px;">0%</div>';
+  html += '<button id="upBtn" style="width:100%;margin-top:12px;" onclick="doUpload()">رفع ونشر</button>';
+  html += '<div id="upMsg"></div></div>';
+  return html;
+}
+
+function doUpload() {
+  var vc = parseInt(document.getElementById('upVc').value, 10) || 0;
+  var vn = document.getElementById('upVn').value.trim() || String(vc);
+  var notes = document.getElementById('upNotes').value.trim();
+  var f = document.getElementById('upFile').files[0];
+  var msg = document.getElementById('upMsg');
+  var btn = document.getElementById('upBtn');
+  msg.className = 'msg hidden';
+  if (!f) { msg.className = 'msg err'; msg.textContent = 'اختر ملف APK أولاً'; return; }
+  if (vc < 1) { msg.className = 'msg err'; msg.textContent = 'اكتب رقم إصدار صحيح'; return; }
+  btn.disabled = true;
+  var xhr = new XMLHttpRequest();
+  xhr.open('POST', '/admin/api/upload');
+  xhr.setRequestHeader('x-version-code', String(vc));
+  xhr.setRequestHeader('x-version-name', encodeURIComponent(vn));
+  xhr.upload.onprogress = function(e){
+    if (e.lengthComputable) {
+      var p = Math.round(e.loaded / e.total * 100);
+      document.getElementById('upBar').style.width = p + '%';
+      document.getElementById('upPct').textContent = p + '%';
+    }
+  };
+  xhr.onload = function(){
+    btn.disabled = false;
+    if (xhr.status >= 200 && xhr.status < 300) {
+      api('POST', '/admin/api/update-info', { notes: notes }).then(function(){ load(); }).catch(function(){});
+      msg.className = 'msg ok'; msg.textContent = 'تم رفع التحديث ✅';
+    } else {
+      msg.className = 'msg err'; msg.textContent = 'فشل الرفع: ' + xhr.status;
+    }
+  };
+  xhr.onerror = function(){ btn.disabled = false; msg.className = 'msg err'; msg.textContent = 'خطأ في الشبكة'; };
+  xhr.send(f);
+}
+
+function renderNotifs() {
+  var ns = (st && st.notifications) ? st.notifications : [];
+  var html = '<div class="card"><b>إرسال إشعار</b>';
+  html += '<label>العنوان</label><input id="notifTitle">';
+  html += '<label>النص</label><textarea id="notifBody"></textarea>';
+  html += '<button style="margin-top:12px;" onclick="sendNotif()">إرسال للجميع</button>';
+  html += '<div id="notifMsg"></div></div>';
+  html += '<div class="card"><b>الإشعارات السابقة</b>';
+  if (ns.length === 0) html += '<div class="muted" style="margin-top:8px;">لا توجد إشعارات</div>';
+  for (var i = 0; i < ns.length; i++) {
+    html += '<div style="padding:10px 0;border-bottom:1px dashed rgba(148,163,184,.18);">';
+    html += '<b>' + esc(ns[i].title) + '</b><div class="muted">' + esc(ns[i].body) + '</div>';
+    html += '<button class="ghost small" style="margin-top:6px;" data-del="' + ns[i].id + '">حذف</button>';
+    html += '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function sendNotif() {
+  var t = document.getElementById('notifTitle').value.trim();
+  var b = document.getElementById('notifBody').value.trim();
+  if (!t || !b) return;
+  api('POST', '/admin/api/notification', { title: t, body: b }).then(function(){ load(); }).catch(function(e){ alert(e.message); });
+}
+
+function delNotif(id) {
+  api('DELETE', '/admin/api/notification/' + id, {}).then(function(){ load(); }).catch(function(e){ alert(e.message); });
+}
+
+function renderReports() {
+  var rs = (st && st.reports) ? st.reports : [];
+  if (rs.length === 0) return '<div class="card"><b>البلاغات</b><div class="muted" style="margin-top:8px;">لا توجد بلاغات</div></div>';
+  var html = '<div class="card"><b>البلاغات</b>';
+  for (var i = 0; i < rs.length; i++) {
+    var r = rs[i];
+    html += '<div style="padding:12px 0;border-bottom:1px dashed rgba(148,163,184,.18);">';
+    html += '<div><b>' + esc(r.name || r.studentId || r.deviceId) + '</b> <span class="muted">' + esc(r.type) + '</span></div>';
+    html += '<div style="margin-top:6px;">' + esc(r.message) + '</div>';
+    html += '<div style="margin-top:8px;"><textarea id="rp_' + esc(r.id) + '" placeholder="رد..."></textarea>';
+    html += '<div style="margin-top:6px;"><button class="small" data-reply="' + esc(r.id) + '">إرسال رد</button>';
+    html += ' <button class="ghost small" data-close="' + esc(r.id) + '">إغلاق/فتح</button></div></div>';
+    html += '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function replyReport(id) {
+  var el = document.getElementById('rp_' + id);
+  var text = el ? el.value.trim() : '';
+  if (!text) return alert('اكتب نص الرد أولاً');
+  api('POST', '/admin/api/report/' + encodeURIComponent(id) + '/reply', { text: text }).then(function(){ load(); }).catch(function(e){ alert('خطأ: ' + e.message); });
+}
+
+function toggleClose(id) {
+  api('POST', '/admin/api/report/' + encodeURIComponent(id) + '/close', {}).then(function(){ load(); }).catch(function(e){ alert('خطأ: ' + e.message); });
+}
+
+function renderSettings() {
+  var html = '<div class="card"><b>إحصائيات</b><div class="stat" style="margin-top:12px;">';
+  html += '<div class="box"><div class="num">' + esc((st && st.deviceCount) || 0) + '</div><div class="lbl">جهاز</div></div>';
+  html += '<div class="box"><div class="num">' + esc((st && st.stats && st.stats.downloads) || 0) + '</div><div class="lbl">تحميل</div></div>';
+  html += '<div class="box"><div class="num">' + esc((st && st.reports) ? st.reports.length : 0) + '</div><div class="lbl">بلاغ</div></div>';
+  html += '</div></div>';
+  html += '<div class="card"><b>تغيير كلمة المرور</b>';
+  html += '<label>الحالية</label><input id="pwCur" type="password">';
+  html += '<label>الجديدة</label><input id="pwNew" type="password">';
+  html += '<button style="margin-top:12px;" onclick="changePw()">تغيير</button><div id="pwMsg"></div></div>';
+  return html;
+}
+
+function changePw() {
+  var cur = document.getElementById('pwCur').value;
+  var nw = document.getElementById('pwNew').value;
+  var msg = document.getElementById('pwMsg');
+  msg.className = 'msg hidden';
+  api('POST', '/admin/api/password', { current: cur, next: nw }).then(function(){
+    msg.className = 'msg ok'; msg.textContent = 'تم تغيير كلمة المرور';
+  }).catch(function(e){
+    msg.className = 'msg err'; msg.textContent = (e.message === 'wrong_password') ? 'كلمة المرور الحالية غير صحيحة' : ('خطأ: ' + e.message);
+  });
+}
+
+document.getElementById('loginForm').addEventListener('submit', doLogin);
+document.getElementById('logoutBtn').onclick = doLogout;
+load();
+console.log('ADMIN SCRIPT LOADED OK');
+</script>
+</body>
+</html>
