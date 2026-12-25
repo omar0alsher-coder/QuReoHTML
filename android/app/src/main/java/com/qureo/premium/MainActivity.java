@@ -58,7 +58,10 @@ public class MainActivity extends Activity {
         }
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().getDecorView().setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            | View.SYSTEM_UI_FLAG_FULLSCREEN
+            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         );
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         
@@ -178,12 +181,12 @@ public class MainActivity extends Activity {
                 byte[] decoded;
                 try {
                     decoded = android.util.Base64.decode(
-                        padded.toString(), 
+                        padded.toString(),
                         android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP
                     );
                 } catch (Exception e) {
                     decoded = android.util.Base64.decode(
-                        padded.toString(), 
+                        padded.toString(),
                         android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING
                     );
                 }
@@ -260,7 +263,6 @@ public class MainActivity extends Activity {
             });
         }
 
-        // ⭐ دالة request المحسّنة - بتتابع الـ redirects (307/302/301/303/308)
         @JavascriptInterface
         public String request(String method, String urlStr, String body) {
             HttpURLConnection conn = null;
@@ -289,9 +291,12 @@ public class MainActivity extends Activity {
                     conn.setRequestProperty("X-Requested-With", "mark.via.gp");
 
                     String cookieStr = serializeCookies();
-                    if (!cookieStr.isEmpty()) conn.setRequestProperty("Cookie", cookieStr);
+                    boolean hasCookies = !cookieStr.isEmpty();
+                    if (hasCookies) conn.setRequestProperty("Cookie", cookieStr);
 
-                    if (finalBody != null && !finalBody.isEmpty() && (finalMethod.equals("POST") || finalMethod.equals("PUT"))) {
+                    boolean hasBody = finalBody != null && !finalBody.isEmpty();
+                    boolean canSendBody = finalMethod.equals("POST") || finalMethod.equals("PUT");
+                    if (hasBody && canSendBody) {
                         conn.setDoOutput(true);
                         OutputStream os = conn.getOutputStream();
                         os.write(finalBody.getBytes("UTF-8"));
@@ -301,7 +306,6 @@ public class MainActivity extends Activity {
 
                     code = conn.getResponseCode();
                     
-                    // قراءة الكوكيز من الرد
                     Map<String, List<String>> headers = conn.getHeaderFields();
                     for (Map.Entry<String, List<String>> e : headers.entrySet()) {
                         if (e.getKey() != null && e.getKey().equalsIgnoreCase("set-cookie")) {
@@ -309,7 +313,6 @@ public class MainActivity extends Activity {
                         }
                     }
                     
-                    // قراءة الـ body
                     responseBody = new StringBuilder();
                     try {
                         InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
@@ -321,33 +324,32 @@ public class MainActivity extends Activity {
                         }
                     } catch (Exception e) {}
                     
-                    // ⭐ معالجة الـ Redirect
-                    if (code >= 300 && code < 400) {
-                        String location = conn.getHeaderField("Location");
-                        if (location != null && !location.isEmpty()) {
-                            debugInfo.append("R").append(redirects).append("[").append(code).append("]");
-                            
-                            URL newUrl;
-                            if (location.startsWith("http://") || location.startsWith("https://")) {
-                                newUrl = new URL(location);
-                            } else if (location.startsWith("/")) {
-                                newUrl = new URL(url.getProtocol() + "://" + url.getHost() + (url.getPort() != -1 ? ":" + url.getPort() : "") + location);
-                            } else {
-                                newUrl = new URL(url, location);
-                            }
-                            url = newUrl;
-                            
-                            // 301/302/303 → GET (مش هينفع نبعت body تاني)
-                            if (code == 301 || code == 302 || code == 303) {
-                                finalMethod = "GET";
-                                finalBody = null;
-                            }
-                            // 307/308 → نفس الـ method والـ body
-                            
-                            redirects++;
-                            conn.disconnect();
-                            continue;
+                    boolean isRedirect = code >= 300 && code < 400;
+                    String location = isRedirect ? conn.getHeaderField("Location") : null;
+                    boolean hasLocation = location != null && !location.isEmpty();
+                    
+                    if (isRedirect && hasLocation) {
+                        debugInfo.append("R").append(redirects).append("[").append(code).append("]");
+                        
+                        URL newUrl;
+                        if (location.startsWith("http://") || location.startsWith("https://")) {
+                            newUrl = new URL(location);
+                        } else if (location.startsWith("/")) {
+                            String portStr = url.getPort() != -1 ? ":" + url.getPort() : "";
+                            newUrl = new URL(url.getProtocol() + "://" + url.getHost() + portStr + location);
+                        } else {
+                            newUrl = new URL(url, location);
                         }
+                        url = newUrl;
+                        
+                        if (code == 301 || code == 302 || code == 303) {
+                            finalMethod = "GET";
+                            finalBody = null;
+                        }
+                        
+                        redirects++;
+                        conn.disconnect();
+                        continue;
                     }
                     
                     break;
@@ -355,7 +357,8 @@ public class MainActivity extends Activity {
                 
                 return "{\"status\":" + code + ",\"body\":" + JSONObject.quote(responseBody.toString()) + ",\"debug\":" + JSONObject.quote(debugInfo.toString()) + "}";
             } catch (Exception e) {
-                return "{\"status\":0,\"body\":" + JSONObject.quote("{\"error\":\"" + e.getMessage() + "\"}") + ",\"debug\":\"\"}";
+                String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                return "{\"status\":0,\"body\":" + JSONObject.quote("{\"error\":\"" + msg + "\"}") + ",\"debug\":\"\"}";
             } finally {
                 if (conn != null) conn.disconnect();
             }
@@ -372,7 +375,6 @@ public class MainActivity extends Activity {
         String value = pair.substring(eq + 1).trim();
         if (name.isEmpty()) return;
         
-        // فحص لو الكوكي محذوفة (max-age=0)
         boolean isDelete = false;
         for (int i = 1; i < parts.length; i++) {
             String attr = parts[i].trim().toLowerCase();
