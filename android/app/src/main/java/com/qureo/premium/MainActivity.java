@@ -104,6 +104,17 @@ public class MainActivity extends Activity {
         Notifier.ensureChannel(this);
         ensureDeviceId();
         requestNotificationPermission();
+        try {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+                try {
+                    if (task.isSuccessful() && task.getResult() != null) {
+                        String t = task.getResult();
+                        getSharedPreferences("alsher", MODE_PRIVATE).edit().putString("fcm_token", t).apply();
+                        AlsherFirebaseMessagingService.sendTokenToServer(getApplicationContext(), t);
+                    }
+                } catch (Exception e) {}
+            });
+        } catch (Exception e) {}
 
         // ---- Tamper protection: refuse to start if the APK was modified / re-signed ----
         if (!Integrity.verify(this)) {

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "768034002988",
+    "project_id": "alsher-x",
+    "storage_bucket": "alsher-x.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:768034002988:android:d106aa5366f689271ad989",
+        "android_client_info": {
+          "package_name": "com.qureo.premium"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD5VbtH7tFHLmN2EBZ4fs41LVbYULXSW14"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
