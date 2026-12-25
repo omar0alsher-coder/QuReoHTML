@@ -384,6 +384,29 @@
         }
 
         // ================== التحقق من الكورس ==================
+        let jwtAvailableIds = [];
+        
+        async function selectCourseOnServer(courseId) {
+            try { AndroidBridge.setCookie('student_selected_content_id', courseId); } catch(e) {}
+            loginLog('Switching course on server: ' + courseId);
+            let fallback = encodeURIComponent("https://me-tp.qureo.education/login?referer=" + encodeURIComponent("https://me-tp.qureo.education/"));
+            let refreshUrl = BASE + "/oauth2/refresh?redirect_url=%2Fapi%2Fstudy%2Fstudents%2Fme&fallback_url=" + fallback;
+            let res = safeParse(AndroidBridge.request("GET", refreshUrl, null));
+            if (!res) return false;
+            if (isGeoBlock(res)) {
+                saw403 = true;
+                return false;
+            }
+            if (res.status !== 200) {
+                loginLog('  ❌ Switch failed HTTP ' + res.status);
+                return false;
+            }
+            let me = safeParse(res.body);
+            let ok = !!(me && me.course_code === courseId);
+            loginLog('  ' + (ok ? '✅ Selected ' : '❌ Selection mismatch ') + courseId);
+            return ok;
+        }
+        
         async function verifyAndLoadCourse(courseId, sectionId) {
             loginLog('Trying course: ' + courseId + ' section: ' + sectionId);
             
@@ -398,6 +421,21 @@
                 saw403 = true;
                 loginLog('  ❌ HTTP 403 (country/VPN block)');
                 return null;
+            }
+            if (chapsRes.status !== 200 && jwtAvailableIds.indexOf(courseId) >= 0) {
+                loginLog('  ↻ HTTP ' + chapsRes.status + ', switching course on server');
+                if (await selectCourseOnServer(courseId)) {
+                    chapsRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/sections/" + sectionId, null));
+                    if (!chapsRes) {
+                        loginLog('  ❌ No response');
+                        return null;
+                    }
+                    if (isGeoBlock(chapsRes)) {
+                        saw403 = true;
+                        loginLog('  ❌ HTTP 403 (country/VPN block)');
+                        return null;
+                    }
+                }
             }
             if (chapsRes.status !== 200) {
                 loginLog('  ❌ HTTP ' + chapsRes.status + ' body=' + (chapsRes.body || '').substring(0, 100));
@@ -425,6 +463,7 @@
             let jwtCourses = [];
             try { jwtCourses = JSON.parse(AndroidBridge.getAvailableCourses() || '[]'); } catch(e) {}
             if (!Array.isArray(jwtCourses)) jwtCourses = [];
+            jwtAvailableIds = jwtCourses.slice();
             
             let jwtCourse = '';
             try { jwtCourse = AndroidBridge.getCurrentCourseId() || ''; } catch(e) {}
@@ -485,6 +524,9 @@
             
             loginLog('=== Success: grade ' + gradeMode + ' track ' + currentCourse + ' section ' + currentSection + ' (' + jsCount + ' JS, ' + pyCount + ' PY) ===');
             try { AndroidBridge.setCookie('student_selected_content_id', currentCourse); } catch(e) {}
+            try {
+                if (AndroidBridge.getCurrentCourseId() !== currentCourse) await selectCourseOnServer(currentCourse);
+            } catch(e) {}
             
             localStorage.setItem('working_course', currentCourse);
             localStorage.setItem('working_section', currentSection);
@@ -779,6 +821,21 @@
             }
             
             try { AndroidBridge.setCookie('student_selected_content_id', currentCourse); } catch(e) {}
+            try {
+                if (AndroidBridge.getCurrentCourseId() !== currentCourse) {
+                    let ok = await selectCourseOnServer(currentCourse);
+                    if (!ok) {
+                        if (prev) {
+                            activeTrackId = prevId;
+                            currentCourse = prevId;
+                            currentSection = prev.section;
+                            renderTrackBar();
+                        }
+                        alert(saw403 || isVpnOn() ? EGYPT_MSG : 'تعذر فتح هذا القسم. حاول مرة أخرى.');
+                        return;
+                    }
+                }
+            } catch(e) {}
             localStorage.setItem('working_course', currentCourse);
             localStorage.setItem('working_section', currentSection);
             localStorage.setItem('selected_track', currentCourse);

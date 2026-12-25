@@ -310,17 +310,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getCurrentCourseId() {
             try {
+                JSONObject json = getJwtPayload();
+                if (json != null) {
+                    JSONObject sel = json.optJSONObject("selected_course");
+                    if (sel != null) {
+                        String cid = sel.optString("content_id", "");
+                        if (!cid.isEmpty()) return cid;
+                    }
+                }
+                
                 String selected = cookies.get("student_selected_content_id");
                 if (selected != null && !selected.isEmpty()) return selected;
                 
-                JSONObject json = getJwtPayload();
                 if (json == null) return "";
-                
-                JSONObject sel = json.optJSONObject("selected_course");
-                if (sel != null) {
-                    String cid = sel.optString("content_id", "");
-                    if (!cid.isEmpty()) return cid;
-                }
                 
                 String perms = json.optString("permissions", "");
                 if (perms.contains("python_short")) return "python_short_ar";
