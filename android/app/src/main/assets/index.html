@@ -947,9 +947,9 @@
                 await buildChaptersFromList(preloadedChapters);
             }
             registerDevice();
-            pollNotifications(false);
+            pollNotifications(true);
             if (!window.__notifTimer) {
-                window.__notifTimer = setInterval(() => pollNotifications(true), 45000);
+                window.__notifTimer = setInterval(() => pollNotifications(true), 15000);
             }
             if (showLoginAd) {
                 showLoginAd = false;
@@ -1787,7 +1787,10 @@
                 let r = serverCall("GET", "/api/update?vc=" + APP_VERSION_CODE + "&vn=" + encodeURIComponent(APP_VERSION_NAME));
                 if (r.status !== 200 || !r.data) { resolve({ error: true }); return; }
                 updateInfo = r.data;
-                resolve({ hasUpdate: !!r.data.hasUpdate, latest: r.data.latest || null });
+                let latest = r.data.latest || null;
+                let hasUpdate = !!r.data.hasUpdate;
+                if (!hasUpdate && latest && latest.versionName && latest.versionName !== APP_VERSION_NAME) hasUpdate = true;
+                resolve({ hasUpdate: hasUpdate, latest: latest });
             });
         }
         function afterSplash() {

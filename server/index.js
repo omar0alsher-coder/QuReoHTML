@@ -168,9 +168,11 @@ function pushNotification(fields) {
 // ---------------------------------------------------------------- public API
 function handleUpdate(req, res, u) {
   const vc = parseInt(u.searchParams.get('vc') || '0', 10) || 0;
+  const vn = u.searchParams.get('vn') || '';
   const app = state.app;
   const hasApk = !!app.versionCode && fs.existsSync(APK_PATH);
-  const hasUpdate = hasApk && app.versionCode > vc;
+  const nameDiffers = !!vn && !!app.versionName && app.versionName !== vn;
+  const hasUpdate = hasApk && (app.versionCode > vc || nameDiffers);
   send(res, 200, {
     hasUpdate,
     force: hasApk && vc < (state.minVersionCode || 0),
