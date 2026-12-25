@@ -101,7 +101,6 @@ public class MainActivity extends Activity {
             s.setCacheMode(WebSettings.LOAD_DEFAULT);
             s.setLoadsImagesAutomatically(true);
             s.setMediaPlaybackRequiresUserGesture(false);
-            s.setRenderPriority(WebSettings.RENDER_PRIORITY_HIGH);
 
             webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
             webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
