@@ -31,6 +31,7 @@ function defaultState() {
     adminPassword: crypto.randomBytes(4).toString('hex'),
     app: { versionCode: 0, versionName: '', size: 0, notes: '', uploadedAt: 0, downloadUrl: '' },
     minVersionCode: 0,
+    fcmServerKey: '',
     nextNotifId: 1,
     notifications: [],
     reports: [],
@@ -47,6 +48,7 @@ function loadState() {
       state = Object.assign(defaultState(), raw);
       state.app = Object.assign({ versionCode: 0, versionName: '', size: 0, notes: '', uploadedAt: 0, downloadUrl: '' }, raw.app || {});
       state.stats = Object.assign({ downloads: 0, opensToday: 0, opensDate: '', solvedToday: 0, solvedDate: '' }, raw.stats || {});
+      if (!state.fcmServerKey) state.fcmServerKey = '';
       if (!state.nextNotifId) state.nextNotifId = 1;
       if (!Array.isArray(state.notifications)) state.notifications = [];
       if (!Array.isArray(state.reports)) state.reports = [];
@@ -168,7 +170,7 @@ function pushNotification(fields) {
 }
 
 function sendFcm(n) {
-  const key = process.env.FCM_SERVER_KEY || '';
+  const key = process.env.FCM_SERVER_KEY || state.fcmServerKey || '';
   if (!key) return;
   const tokens = [];
   if (n.targetDevice) {
@@ -450,6 +452,7 @@ function handleAdmin(req, res, u) {
         if (state.stats.solvedDate === today) solvedToday = state.stats.solvedToday || 0;
         return { activeNow, opensToday, newToday, newYest, solvedToday };
       })(),
+      fcmServerKey: state.fcmServerKey || '',
       openReports: reports.filter(r => r.status === 'open' && r.needsReply).length
     });
   }
@@ -572,6 +575,15 @@ function handleAdmin(req, res, u) {
       const n = pushNotification({ title, body: message, kind: body.kind || 'general', targetDevice: deviceId });
       saveState();
       send(res, 200, { ok: true, notification: n });
+    });
+  }
+
+  if (p === '/admin/api/fcm-key' && req.method === 'POST') {
+    return readJson(req).then(body => {
+      const key = str(body && body.key, 500);
+      state.fcmServerKey = key;
+      saveState();
+      send(res, 200, { ok: true });
     });
   }
 
@@ -800,7 +812,8 @@ label { display:block; margin-top:12px; margin-bottom:6px; font-weight:700; colo
 </div>
 
 <script>
-var tab = 'updates';
+var page = 'home';
+var showFullLink = false;
 var st = null;
 var refreshTimer = null;
 
@@ -840,28 +853,42 @@ function load() {
     .catch(function(err){ console.error('load error:', err && err.message); st = null; showLogin(); });
 }
 
+function goHome() { page = 'home'; render(); }
+function openPage(p) { page = p; render(); }
+
 function render() {
   if (!st) return;
-  var tabs = [
-    { id: 'updates', label: '📦 التحديثات' },
-    { id: 'notifs', label: '🔔 الإشعارات' },
-    { id: 'reports', label: '💬 البلاغات' },
-    { id: 'settings', label: '📊 الإحصائيات' }
-  ];
-  var tabsHtml = '';
-  for (var i = 0; i < tabs.length; i++) {
-    tabsHtml += '<button class="tab' + (tab === tabs[i].id ? ' active' : '') + '" data-tab="' + tabs[i].id + '">' + esc(tabs[i].label) + '</button>';
-  }
-  document.getElementById('tabs').innerHTML = tabsHtml;
-  var btns = document.querySelectorAll('#tabs .tab');
-  for (var i = 0; i < btns.length; i++) btns[i].onclick = function(){ tab = this.getAttribute('data-tab'); render(); };
+  var tabsEl = document.getElementById('tabs');
+  if (tabsEl) tabsEl.innerHTML = '';
   var c = document.getElementById('content');
-  if (tab === 'updates') c.innerHTML = renderUpdates();
-  else if (tab === 'notifs') c.innerHTML = renderNotifs();
-  else if (tab === 'reports') c.innerHTML = renderReports();
-  else c.innerHTML = renderSettings();
+  if (page === 'home') c.innerHTML = renderHome();
+  else if (page === 'updates') c.innerHTML = renderUpdates();
+  else if (page === 'notifs') c.innerHTML = renderNotifs();
+  else if (page === 'reports') c.innerHTML = renderReports();
+  else if (page === 'stats') c.innerHTML = renderSettings();
+  else if (page === 'fcm') c.innerHTML = renderFcm();
   bindEvents();
   initIcons();
+}
+
+function backBtn() {
+  return '<button class="ghost small" style="margin-bottom:14px;" onclick="goHome()">← رجوع</button>';
+}
+
+function renderHome() {
+  var tiles = [
+    { id: 'updates', label: '📦 التحديثات', desc: 'رفع APK أو رابط' },
+    { id: 'notifs', label: '🔔 الإشعارات', desc: 'إرسال/حذف' },
+    { id: 'reports', label: '💬 البلاغات', desc: 'ردود ودردشة' },
+    { id: 'stats', label: '📊 الإحصائيات', desc: 'مباشر' },
+    { id: 'fcm', label: '🔥 FCM', desc: 'مفتاح Firebase' }
+  ];
+  var html = '<div class="card"><div class="row"><b style="font-size:24px;">الخدمات</b></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:16px;">';
+  for (var i = 0; i < tiles.length; i++) {
+    html += '<button class="ghost" style="padding:22px;text-align:center;font-size:18px;" onclick="openPage(\'' + tiles[i].id + '\')">' + esc(tiles[i].label) + '<div class="muted" style="margin-top:6px;font-size:13px;">' + esc(tiles[i].desc) + '</div></button>';
+  }
+  html += '</div></div>';
+  return html;
 }
 
 function bindEvents() {
@@ -879,10 +906,15 @@ function initIcons() { try { if (window.lucide) lucide.createIcons(); } catch(e)
 
 function renderUpdates() {
   var a = (st && st.app) ? st.app : {};
-  var html = '';
+  var html = backBtn();
   html += '<div class="card"><div class="row"><b style="font-size:20px;">النسخة الحالية على الخادم</b></div>';
   html += '<div style="margin-top:12px; font-size:18px;">' + (a.hasApk ? ('الإصدار: <b>' + esc(a.versionName) + '</b> (code ' + esc(a.versionCode) + ') — ' + esc(Math.round((a.size||0)/1024/1024*10)/10) + ' MB') : 'لا يوجد APK') + '</div>';
-  if (a.downloadUrl) html += '<div class="muted" style="margin-top:6px;">رابط مباشر: ' + esc(a.downloadUrl) + '</div>';
+  if (a.downloadUrl) {
+    var full = a.downloadUrl;
+    var short = full.length > 48 ? (full.slice(0, 24) + '…' + full.slice(-12)) : full;
+    html += '<div class="muted" style="margin-top:6px;">رابط مباشر: ' + esc(showFullLink ? full : short) + '</div>';
+    if (full.length > 48) html += '<button class="ghost small" style="margin-top:6px;" onclick="showFullLink=!showFullLink; render();">' + (showFullLink ? 'إخفاء' : 'عرض الرابط كامل') + '</button>';
+  }
   html += '</div>';
 
   html += '<div class="card"><b style="font-size:20px;">رفع تحديث جديد (APK)</b>';
@@ -954,7 +986,7 @@ function saveDlUrl() {
 
 function renderNotifs() {
   var ns = (st && st.notifications) ? st.notifications : [];
-  var html = '<div class="card"><b style="font-size:20px;">إرسال إشعار للجميع</b>';
+  var html = backBtn() + '<div class="card"><b style="font-size:20px;">إرسال إشعار للجميع</b>';
   html += '<label>العنوان</label><input id="notifTitle">';
   html += '<label>النص</label><textarea id="notifBody"></textarea>';
   html += '<button style="margin-top:14px;" onclick="sendNotif()">إرسال</button>';
@@ -983,8 +1015,8 @@ function delNotif(id) {
 
 function renderReports() {
   var rs = (st && st.reports) ? st.reports : [];
-  if (rs.length === 0) return '<div class="card"><b style="font-size:20px;">البلاغات</b><div class="muted" style="margin-top:10px;">لا توجد بلاغات</div></div>';
-  var html = '<div class="card"><b style="font-size:20px;">البلاغات</b>';
+  if (rs.length === 0) return backBtn() + '<div class="card"><b style="font-size:20px;">البلاغات</b><div class="muted" style="margin-top:10px;">لا توجد بلاغات</div></div>';
+  var html = backBtn() + '<div class="card"><b style="font-size:20px;">البلاغات</b>';
   for (var i = 0; i < rs.length; i++) {
     var r = rs[i];
     html += '<div class="report-card">';
@@ -1028,7 +1060,7 @@ function sendPrivateNotif(deviceId) {
 
 function renderSettings() {
   var c = (st && st.computed) ? st.computed : {};
-  var html = '<div class="card"><b style="font-size:20px;">إحصائيات مباشرة (تتحدث كل 2 ثانية)</b><div class="stat" style="margin-top:14px;">';
+  var html = backBtn() + '<div class="card"><b style="font-size:20px;">إحصائيات مباشرة (تتحدث كل 2 ثانية)</b><div class="stat" style="margin-top:14px;">';
   html += '<div class="box"><div class="num">' + esc(c.activeNow || 0) + '</div><div class="lbl">مستخدم نشط الآن</div></div>';
   html += '<div class="box"><div class="num">' + esc(c.opensToday || 0) + '</div><div class="lbl">فتحوا التطبيق اليوم</div></div>';
   html += '<div class="box"><div class="num">' + esc(c.newToday || 0) + '</div><div class="lbl">مستخدم جديد اليوم</div></div>';
@@ -1044,6 +1076,31 @@ function renderSettings() {
   html += '<label>الجديدة</label><input id="pwNew" type="password">';
   html += '<button style="margin-top:14px;" onclick="changePw()">تغيير</button><div id="pwMsg"></div></div>';
   return html;
+}
+
+function renderFcm() {
+  var key = (st && st.fcmServerKey) ? st.fcmServerKey : '';
+  var masked = key ? ('••••' + key.slice(-6)) : 'غير مضبوط';
+  var html = backBtn();
+  html += '<div class="card"><b style="font-size:20px;">مفتاح FCM (Firebase)</b>';
+  html += '<div class="muted" style="margin-top:8px;">الحالي: ' + esc(masked) + '</div>';
+  html += '<label>FCM Server Key</label><input id="fcmKey" type="password" placeholder="BFVw..." value="">';
+  html += '<button style="margin-top:14px;" onclick="saveFcmKey()">حفظ</button><div id="fcmMsg"></div></div>';
+  html += '<div class="card"><b style="font-size:20px;">أو через Altare (env)</b>';
+  html += '<div class="muted">عيّن FCM_SERVER_KEY في بيئة Altare (أو через الأمر أدناه).</div></div>';
+  return html;
+}
+
+function saveFcmKey() {
+  var k = document.getElementById('fcmKey').value.trim();
+  var msg = document.getElementById('fcmMsg');
+  msg.className = 'msg hidden';
+  api('POST', '/admin/api/fcm-key', { key: k }).then(function(){
+    msg.className = 'msg ok'; msg.textContent = 'تم حفظ المفتاح ✅';
+    load();
+  }).catch(function(e){
+    msg.className = 'msg err'; msg.textContent = 'خطأ: ' + e.message;
+  });
 }
 
 function changePw() {
