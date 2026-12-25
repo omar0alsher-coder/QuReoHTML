@@ -794,7 +794,7 @@ button.small{padding:9px 16px;font-size:14px;border-radius:12px}
       <form id="loginForm" style="margin-top:22px;text-align:right;">
         <label>كلمة المرور</label>
         <input id="loginPass" type="password" placeholder="كلمة مرور اللوحة" autocomplete="current-password">
-        <button type="submit" style="width:100%;margin-top:18px;">دخول</button>
+        <button type="button" style="width:100%;margin-top:18px;" onclick="doLogin(event)">دخول</button>
         <div id="loginMsg" class="msg err hidden"></div>
       </form>
     </div>
@@ -814,7 +814,8 @@ button.small{padding:9px 16px;font-size:14px;border-radius:12px}
 var tab = 'updates';
 var showFullLink = false;
 var st = null;
-var adminPw = sessionStorage.getItem('alsher_pw') || '';
+var adminPw = '';
+try { adminPw = sessionStorage.getItem('alsher_pw') || ''; } catch (e) { adminPw = ''; }
 var refreshTimer = null;
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>"\\]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -837,7 +838,7 @@ function doLogin(e){
   if(!pass) return;
   api('POST','/admin/api/login',{password:pass}).then(function(j){
     adminPw = pass;
-    sessionStorage.setItem('alsher_pw', adminPw);
+    try { sessionStorage.setItem('alsher_pw', adminPw); } catch (e) {}
     document.getElementById('loginPass').value = '';
     load();
   }).catch(function(err){
@@ -846,7 +847,8 @@ function doLogin(e){
   });
 }
 function doLogout(){
-  sessionStorage.removeItem('alsher_pw'); adminPw = '';
+  try { sessionStorage.removeItem('alsher_pw'); } catch (e) {}
+  adminPw = '';
   st = null; showLogin();
 }
 
