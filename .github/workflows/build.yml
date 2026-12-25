@@ -12,11 +12,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: 8.2
-      - name: Build APK
+      - name: Build signed APK + AAB
         working-directory: android
-        run: gradle assembleDebug
+        run: gradle assembleRelease bundleRelease
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: qureo-premium-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: android/app/build/outputs/apk/release/*.apk
+      - name: Upload AAB (Play Store)
+        uses: actions/upload-artifact@v4
+        with:
+          name: alsherx-aab
+          path: android/app/build/outputs/bundle/release/*.aab

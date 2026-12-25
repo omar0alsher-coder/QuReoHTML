@@ -177,6 +177,49 @@
         .rv-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 54px 0; color: #94a3b8; font-weight: 800; font-size: 13px; }
         .rv-empty { grid-column: 1 / -1; text-align: center; }
     </style>
+    <style id="xFeatures">
+        /* ===== Update dialog ===== */
+        .upd-card { width: 100%; max-width: 380px; border-radius: 28px; padding: 24px 20px 20px; text-align: center; background: linear-gradient(160deg, rgba(15,23,42,.97), rgba(2,6,23,.97)); border: 1px solid rgba(0,242,254,.3); box-shadow: 0 0 0 1px rgba(0,242,254,.08), 0 24px 70px rgba(0,0,0,.6), 0 0 44px rgba(0,242,254,.14); position: relative; overflow: hidden; }
+        .upd-card::before { content: ''; position: absolute; top: -60%; left: -40%; width: 80%; height: 200%; background: linear-gradient(90deg, transparent, rgba(0,242,254,.07), transparent); transform: rotate(20deg); pointer-events: none; }
+        .upd-icon { width: 66px; height: 66px; margin: 0 auto 14px; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: #67e8f9; background: linear-gradient(140deg, rgba(0,242,254,.2), rgba(37,99,235,.14)); border: 1px solid rgba(0,242,254,.35); box-shadow: 0 0 26px rgba(0,242,254,.25); }
+        .upd-icon.ok { color: #6ee7b7; background: linear-gradient(140deg, rgba(16,185,129,.22), rgba(6,78,59,.2)); border-color: rgba(16,185,129,.4); box-shadow: 0 0 26px rgba(16,185,129,.22); }
+        .upd-icon.err { color: #fca5a5; background: linear-gradient(140deg, rgba(239,68,68,.22), rgba(127,29,29,.2)); border-color: rgba(239,68,68,.4); box-shadow: 0 0 26px rgba(239,68,68,.2); }
+        .upd-title { font-size: 21px; font-weight: 900; color: #fff; line-height: 1.5; }
+        .upd-sub { font-size: 13px; font-weight: 700; color: #94a3b8; margin-top: 4px; line-height: 1.8; }
+        .upd-ver { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 900; color: #67e8f9; background: rgba(0,242,254,.1); border: 1px solid rgba(0,242,254,.3); direction: ltr; }
+        .upd-notes { margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(2,6,23,.6); border: 1px solid rgba(255,255,255,.07); font-size: 12.5px; font-weight: 700; color: #cbd5e1; line-height: 1.8; text-align: right; white-space: pre-wrap; max-height: 110px; overflow-y: auto; }
+        .upd-btn { width: 100%; margin-top: 16px; padding: 14px; border-radius: 18px; font-size: 16px; font-weight: 900; color: #fff; background: linear-gradient(135deg,#00c6ff,#2563eb 55%,#4f46e5); box-shadow: 0 12px 28px rgba(0,198,255,.28); transition: transform .15s; }
+        .upd-btn:active { transform: scale(.97); }
+        .upd-btn.ghost { background: rgba(148,163,184,.1); border: 1px solid rgba(148,163,184,.22); color: #cbd5e1; box-shadow: none; }
+        .upd-row { display: flex; gap: 10px; margin-top: 16px; }
+        .upd-row .upd-btn { margin-top: 0; flex: 1; padding: 13px 8px; font-size: 14px; }
+        .upd-progress { width: 100%; height: 14px; margin-top: 18px; border-radius: 999px; background: rgba(2,6,23,.85); border: 1px solid rgba(255,255,255,.09); overflow: hidden; position: relative; }
+        .upd-progress-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg,#00f2fe,#4facfe 45%,#7c3aed); box-shadow: 0 0 18px rgba(0,242,254,.6); transition: width .2s; position: relative; }
+        .upd-progress-fill::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, rgba(255,255,255,.20) 0 10px, transparent 10px 20px); animation: updStripes 1s linear infinite; border-radius: 999px; }
+        @keyframes updStripes { from { background-position: 0 0; } to { background-position: 28px 0; } }
+        .upd-pct { font-size: 34px; font-weight: 900; color: #22d3ee; direction: ltr; margin-top: 12px; text-shadow: 0 0 18px rgba(0,242,254,.5); }
+        .upd-bytes { font-size: 13px; font-weight: 800; color: #cbd5e1; margin-top: 2px; }
+        .upd-hint { font-size: 11.5px; font-weight: 700; color: #94a3b8; margin-top: 12px; line-height: 1.8; }
+
+        /* ===== Offline screen ===== */
+        #offlineScreen { background: radial-gradient(circle at 50% 20%, #0d2342 0%, #071226 45%, #020617 100%); z-index: 400; }
+        .off-icon { width: 96px; height: 96px; border-radius: 32px; display: flex; align-items: center; justify-content: center; color: #7dd3fc; background: linear-gradient(140deg, rgba(0,242,254,.16), rgba(37,99,235,.1)); border: 1px solid rgba(0,242,254,.3); box-shadow: 0 0 40px rgba(0,242,254,.18), inset 0 0 22px rgba(0,242,254,.07); }
+        .off-retry { margin-top: 26px; padding: 14px 42px; border-radius: 18px; font-size: 16px; font-weight: 900; color: #fff; background: linear-gradient(135deg,#00c6ff,#2563eb 55%,#4f46e5); box-shadow: 0 12px 30px rgba(0,198,255,.28); transition: transform .15s; }
+        .off-retry:active { transform: scale(.95); }
+
+        /* ===== Report / notifications pages ===== */
+        #reportPage, #notifPage { background: radial-gradient(circle at 50% 0%, #0c2544 0%, #04101f 45%, #020617 100%); z-index: 75; }
+        .rp-field { width: 100%; background: rgba(2,6,23,.65); border: 1px solid rgba(148,163,184,.25); color: #f1f5f9; border-radius: 14px; padding: 12px 14px; font-family: inherit; font-size: 13.5px; font-weight: 700; outline: none; }
+        .rp-field:focus { border-color: #22d3ee; }
+        .rp-bubble { max-width: 88%; padding: 11px 14px; border-radius: 18px; font-size: 13.5px; font-weight: 700; line-height: 1.8; white-space: pre-wrap; word-break: break-word; margin-top: 8px; }
+        .rp-bubble.mine { background: rgba(30,41,59,.9); border: 1px solid rgba(148,163,184,.2); color: #e2e8f0; }
+        .rp-bubble.admin { background: rgba(0,242,254,.12); border: 1px solid rgba(0,242,254,.32); color: #cffafe; }
+        .notif-row { display: flex; gap: 12px; align-items: flex-start; padding: 13px 14px; border-radius: 18px; margin-bottom: 10px; background: linear-gradient(155deg, rgba(30,41,59,.82), rgba(15,23,42,.94)); border: 1px solid rgba(56,189,248,.16); }
+        .notif-row.unread { border-color: rgba(0,242,254,.45); box-shadow: 0 0 18px rgba(0,242,254,.12); }
+        .notif-ico { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #67e8f9; background: rgba(0,242,254,.12); border: 1px solid rgba(0,242,254,.28); }
+        .notif-row.reply .notif-ico { color: #6ee7b7; background: rgba(16,185,129,.14); border-color: rgba(16,185,129,.35); }
+        .notif-row.update .notif-ico { color: #c084fc; background: rgba(168,85,247,.16); border-color: rgba(192,132,252,.35); }
+    </style>
 </head>
 <body class="flex flex-col relative">
 
@@ -210,6 +253,14 @@
         <p class="text-slate-400 font-bold mb-10 text-lg text-center">مرحبا بك في تطبيق أحمد الشاعر</p>
         <div class="progress-bar"><div class="progress-fill" id="splashProgress"></div></div>
         <p class="mt-4 font-black text-cyan-400 text-xl" id="splashPercent">0%</p>
+    </div>
+
+    <!-- 1.5 Offline screen -->
+    <div id="offlineScreen" class="fixed inset-0 hidden flex-col items-center justify-center p-8 text-center">
+        <div class="off-icon mb-6"><i data-lucide="cloud-off" class="w-12 h-12"></i></div>
+        <h2 class="text-3xl font-black text-white mb-3">مفيش نت دلوقتي</h2>
+        <p class="text-slate-400 font-bold text-sm leading-8 max-w-xs">تأكد من اتصالك بالإنترنت<br>ولما النت يرجع هتكمل على <span class="text-cyan-400 font-black">ALSHER X</span> زي ما أنت</p>
+        <button id="offlineRetryBtn" onclick="retryNetwork()" class="off-retry">إعادة المحاولة</button>
     </div>
 
     <!-- 2. Login -->
@@ -281,10 +332,16 @@
                     <p class="text-[11px] text-cyan-400 font-bold tracking-wider" dir="ltr" id="userIdLabel">-</p>
                 </div>
             </div>
-            <div class="ash-gems">
-                <i data-lucide="star" class="w-4 h-4 text-cyan-300"></i>
-                <span class="text-[11px] font-bold text-slate-300">جواهر</span>
-                <span class="text-lg font-black text-cyan-300" id="diamondCount" dir="ltr">0</span>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="openNotifications()" class="relative p-2.5 rounded-2xl" style="background:rgba(2,6,23,.55);border:1px solid rgba(0,242,254,.22);">
+                    <i data-lucide="bell" class="w-5 h-5 text-cyan-300"></i>
+                    <span id="notifBadge" class="hidden absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-black items-center justify-center" style="display:flex;" dir="ltr">0</span>
+                </button>
+                <div class="ash-gems">
+                    <i data-lucide="star" class="w-4 h-4 text-cyan-300"></i>
+                    <span class="text-[11px] font-bold text-slate-300">جواهر</span>
+                    <span class="text-lg font-black text-cyan-300" id="diamondCount" dir="ltr">0</span>
+                </div>
             </div>
         </header>
 
@@ -309,6 +366,24 @@
 
         <div id="settingsTab" class="flex-1 overflow-y-auto p-4 hidden">
             <h2 class="text-xl font-bold mb-4">الإعدادات</h2>
+            <div class="glass p-4 rounded-xl mb-4 space-y-3" style="border:1px solid rgba(0,242,254,0.22);">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-black text-cyan-400">إصدار التطبيق</span>
+                    <span class="text-xs font-black text-slate-300" id="appVersionLabel" dir="ltr">-</span>
+                </div>
+                <button type="button" id="checkUpdateBtn" onclick="manualCheckUpdates()" class="tg-btn bg-cyan-500/15 text-cyan-300" style="border:1px solid rgba(0,242,254,0.35);">
+                    <span id="checkUpdateIconWrap"><i data-lucide="refresh-cw" class="w-5 h-5"></i></span>
+                    <span id="checkUpdateText">تحقق من التحديثات</span>
+                </button>
+                <p id="updateStatus" class="text-[11px] text-slate-400 font-bold text-center hidden"></p>
+            </div>
+            <button type="button" onclick="openReportPage()" class="tg-btn bg-amber-500/10 text-amber-300 mb-3" style="border:1px solid rgba(245,158,11,0.3);">
+                <i data-lucide="alert-circle" class="w-5 h-5"></i> الإبلاغ عن مشكلة
+                <span id="reportUnreadDot" class="hidden w-2 h-2 rounded-full bg-red-500"></span>
+            </button>
+            <button type="button" onclick="openNotifications()" class="tg-btn bg-indigo-500/15 text-indigo-300 mb-3" style="border:1px solid rgba(129,140,248,0.35);">
+                <i data-lucide="bell" class="w-5 h-5"></i> الإشعارات <span id="settingsNotifCount" class="font-black" dir="ltr">0</span>
+            </button>
             <div class="glass p-4 rounded-xl mb-4 space-y-3" style="border:1px solid rgba(255,255,255,0.1);">
                 <h3 class="text-sm font-bold text-cyan-400 pb-2 mb-2" style="border-bottom:1px solid rgba(255,255,255,0.1);">إحصائيات المنصة</h3>
                 <div class="flex justify-between"><span class="text-sm opacity-80">إجمالي المستخدمين</span><span class="font-black text-cyan-400" id="stat-users">0</span></div>
@@ -351,6 +426,53 @@
         </div>
     </div>
 
+    <!-- 3.6 Update dialog -->
+    <div id="updateOverlay" class="fixed inset-0 z-[300] hidden items-center justify-center p-5" style="background: rgba(2,6,23,0.84); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);">
+        <div class="upd-card" id="updateCard"></div>
+    </div>
+
+    <!-- 3.7 Report page -->
+    <div id="reportPage" class="fixed inset-0 hidden flex-col">
+        <header class="review-header">
+            <button type="button" onclick="closeReportPage()" class="review-back-btn"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+            <div class="flex-1 min-w-0">
+                <h2 class="font-black text-lg text-white">الإبلاغ عن مشكلة</h2>
+                <p class="text-[11px] text-cyan-300/80 font-bold">اكتب مشكلتك والرد هيوصلك هنا وفي الإشعارات</p>
+            </div>
+            <div class="review-emblem"><i data-lucide="alert-circle" class="w-5 h-5"></i></div>
+        </header>
+        <div class="flex-1 overflow-y-auto p-4" id="reportScroll">
+            <div class="glass p-4 rounded-2xl mb-4" style="border:1px solid rgba(0,242,254,.2);">
+                <label class="block text-xs font-bold text-slate-400 mb-2">نوع المشكلة</label>
+                <select id="reportType" class="rp-field mb-3">
+                    <option>مشكلة في التطبيق</option>
+                    <option>مشكلة في المنصة</option>
+                    <option>اقتراح</option>
+                    <option>أخرى</option>
+                </select>
+                <label class="block text-xs font-bold text-slate-400 mb-2">تفاصيل المشكلة</label>
+                <textarea id="reportMsg" rows="4" maxlength="2000" placeholder="اكتب المشكلة بالتفصيل..." class="rp-field mb-3"></textarea>
+                <button type="button" id="reportSendBtn" onclick="sendReport()" class="upd-btn" style="margin-top:0;padding:13px;font-size:15px;">إرسال البلاغ</button>
+                <p id="reportStatus" class="text-xs font-bold text-center mt-3 hidden"></p>
+            </div>
+            <h3 class="text-sm font-black text-cyan-300 mb-3 ash-section-title">بلاغاتي والردود</h3>
+            <div id="myReportsList"></div>
+        </div>
+    </div>
+
+    <!-- 3.8 Notifications page -->
+    <div id="notifPage" class="fixed inset-0 hidden flex-col">
+        <header class="review-header">
+            <button type="button" onclick="closeNotifications()" class="review-back-btn"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+            <div class="flex-1 min-w-0">
+                <h2 class="font-black text-lg text-white">الإشعارات</h2>
+                <p class="text-[11px] text-cyan-300/80 font-bold">إشعارات الإدارة والتحديثات والردود</p>
+            </div>
+            <div class="review-emblem"><i data-lucide="bell" class="w-5 h-5"></i></div>
+        </header>
+        <div class="flex-1 overflow-y-auto p-4" id="notifList"></div>
+    </div>
+
     <!-- 4. Logs -->
     <div id="logsOverlay" class="fixed inset-0 z-[70] hidden flex-col logs-full">
         <header class="glass p-4 flex justify-between items-center" style="border-bottom:1px solid rgba(255,255,255,0.1);">
@@ -362,14 +484,6 @@
         </header>
         <div id="logContainer" class="flex-1 overflow-y-auto p-4"></div>
         <button id="stopSolveBtn" onclick="stopSolve()" class="hidden">إيقاف الحل</button>
-    </div>
-
-    <!-- 5. Ad Break -->
-    <div id="adBreakOverlay" class="fixed inset-0 bg-black/95 z-[500] hidden flex-col items-center justify-center p-6">
-        <i data-lucide="tv" class="w-20 h-20 text-cyan-400 mb-6 animate-pulse"></i>
-        <h2 class="text-2xl font-black text-white text-center mb-3">لقد أكملت 5 مراحل! 🎉</h2>
-        <p class="text-gray-300 text-center mb-6 text-sm">شاهد إعلان قصير لتتمكن من إكمال الحل</p>
-        <button onclick="watchAdAndContinue()" class="w-full max-w-xs bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-black py-4 px-6 rounded-2xl shadow-[0_0_20px_rgba(0,242,254,0.5)] active:scale-95 text-lg">شاهد اعلان اولا لتكملة الحل ▶️</button>
     </div>
 
     <script>
@@ -498,17 +612,7 @@
                 setTimeout(() => {
                     try { AndroidBridge.showAppOpenAd(); } catch(e) {}
                     document.getElementById('splash').style.display = 'none';
-                    
-                    let savedId = localStorage.getItem('user_id');
-                    let savedPass = localStorage.getItem('user_pass');
-                    if (savedId && savedPass) {
-                        userId = savedId;
-                        userPass = savedPass;
-                        userName = localStorage.getItem('user_name') || 'طالب';
-                        autoLogin();
-                    } else {
-                        showLogin();
-                    }
+                    afterSplash();
                 }, 150);
             }
         }, 30);
@@ -764,6 +868,7 @@
                 btnText.innerText = 'جاري التحقق...';
                 await sleep(50);
                 
+                showLoginAd = true;
                 await detectAndStart();
                 
             } catch(e) {
@@ -839,6 +944,16 @@
             if (preloadedChapters) {
                 await buildChaptersFromList(preloadedChapters);
             }
+            registerDevice();
+            pollNotifications(false);
+            if (!window.__notifTimer) {
+                window.__notifTimer = setInterval(() => pollNotifications(true), 45000);
+            }
+            if (showLoginAd) {
+                showLoginAd = false;
+                setTimeout(() => { try { AndroidBridge.showInterstitial(); } catch(e) {} }, 900);
+            }
+            setTimeout(handleLaunchAction, 700);
         }
 
         function refreshDiamond() {
@@ -1257,10 +1372,11 @@
                     if (score >= 0) {
                         solvedInRow++;
                         
-                        if (solvedInRow >= 5 && i < chaptersData.length - 1) {
-                            log_line('\n🎉 تم حل 5 مراحل! شاهد إعلان للمتابعة', 'ok');
-                            await showAdBreak();
+                        if (solvedInRow >= 3 && i < chaptersData.length - 1) {
+                            log_line('\n📺 إعلان قصير قبل تكملة الحل...', 'ok');
+                            try { AndroidBridge.showInterstitial(); } catch(e) {}
                             solvedInRow = 0;
+                            await sleep(1800);
                         }
                     }
                 } catch(e) {
@@ -1305,28 +1421,6 @@
             document.getElementById('dashboard').classList.add('hidden');
             document.getElementById('dashboard').classList.remove('flex');
             showLogin();
-        }
-
-        function showAdBreak() {
-            return new Promise((resolve) => {
-                adBreakResolver = resolve;
-                document.getElementById('adBreakOverlay').classList.remove('hidden');
-                document.getElementById('adBreakOverlay').classList.add('flex');
-            });
-        }
-
-        function watchAdAndContinue() {
-            try {
-                AndroidBridge.showRewarded();
-            } catch(e) {
-                if (adBreakResolver) {
-                    document.getElementById('adBreakOverlay').classList.add('hidden');
-                    document.getElementById('adBreakOverlay').classList.remove('flex');
-                    let r = adBreakResolver;
-                    adBreakResolver = null;
-                    r();
-                }
-            }
         }
 
         function onRewardEarned() {
@@ -1579,6 +1673,520 @@
                 return -1;
             }
         }
+
+        // ================== Server, updates, offline, reports, notifications ==================
+        const SERVER_URL = (window.AndroidBridge && AndroidBridge.getServerUrl) ? AndroidBridge.getServerUrl() : "http://nl-ams06.altare.global:26318";
+        let APP_VERSION_CODE = 1;
+        let APP_VERSION_NAME = "1.0";
+        let deviceId = "";
+        try {
+            if (window.AndroidBridge) {
+                if (AndroidBridge.getVersionCode) APP_VERSION_CODE = Number(AndroidBridge.getVersionCode()) || 1;
+                if (AndroidBridge.getVersionName) APP_VERSION_NAME = AndroidBridge.getVersionName() || "1.0";
+                if (AndroidBridge.getDeviceId) deviceId = AndroidBridge.getDeviceId() || "";
+            }
+        } catch(e) {}
+
+        let bootStarted = false;
+        let splashUpdatePromise = null;
+        let pendingStartUpdatePrompt = false;
+        let updateInfo = null;
+        let updateDialogMode = "prompt";
+        let updateErrMsg = "";
+        let showLoginAd = false;
+
+        function serverCall(method, path, data) {
+            try {
+                if (window.AndroidBridge && AndroidBridge.request) {
+                    let r = safeParse(AndroidBridge.request(method, SERVER_URL + path, data ? JSON.stringify(data) : null));
+                    if (!r || r.status === 0) return { status: 0, data: null };
+                    return { status: r.status, data: safeParse(r.body) };
+                }
+            } catch(e) {}
+            return { status: 0, data: null };
+        }
+        function fmtMB(bytes) { return (Number(bytes || 0) / 1048576).toFixed(1); }
+        function initAppVersionLabel() {
+            let el = document.getElementById('appVersionLabel');
+            if (el) el.innerText = 'v' + APP_VERSION_NAME + ' (' + APP_VERSION_CODE + ')';
+        }
+
+        // ---------- Online / offline ----------
+        function isOnlineNow() {
+            try { if (window.AndroidBridge && AndroidBridge.isOnline) return !!AndroidBridge.isOnline(); } catch(e) {}
+            return navigator.onLine !== false;
+        }
+        function showOffline() {
+            let el = document.getElementById('offlineScreen');
+            if (!el) return;
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+            initIcons();
+        }
+        function hideOffline() {
+            let el = document.getElementById('offlineScreen');
+            if (!el) return;
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+        function retryNetwork() {
+            if (!isOnlineNow()) {
+                let btn = document.getElementById('offlineRetryBtn');
+                if (btn) {
+                    btn.innerText = 'لسه مفيش نت...';
+                    setTimeout(() => { btn.innerText = 'إعادة المحاولة'; }, 1200);
+                }
+                return;
+            }
+            hideOffline();
+            if (!bootStarted) bootFlow(); else refreshAfterResume();
+        }
+        window.onNetworkChanged = function(online) {
+            if (!online) { showOffline(); return; }
+            hideOffline();
+            if (!bootStarted) bootFlow(); else refreshAfterResume();
+        };
+        window.onAppResume = function() {
+            if (!isOnlineNow()) { showOffline(); return; }
+            hideOffline();
+            refreshAfterResume();
+        };
+        function refreshAfterResume() {
+            try {
+                let dash = document.getElementById('dashboard');
+                if (dash && !dash.classList.contains('hidden')) pollNotifications(true);
+            } catch(e) {}
+        }
+        window.addEventListener('offline', () => showOffline());
+        window.addEventListener('online', () => window.onNetworkChanged(true));
+
+        // ---------- Update flow ----------
+        function checkForUpdate() {
+            return new Promise(resolve => {
+                if (!isOnlineNow()) { resolve({ offline: true }); return; }
+                let r = serverCall("GET", "/api/update?vc=" + APP_VERSION_CODE + "&vn=" + encodeURIComponent(APP_VERSION_NAME));
+                if (r.status !== 200 || !r.data) { resolve({ error: true }); return; }
+                updateInfo = r.data;
+                resolve({ hasUpdate: !!r.data.hasUpdate, latest: r.data.latest || null });
+            });
+        }
+        function afterSplash() {
+            if (!isOnlineNow()) { showOffline(); return; }
+            bootFlow();
+        }
+        async function bootFlow() {
+            if (bootStarted) return;
+            if (!isOnlineNow()) { showOffline(); return; }
+            bootStarted = true;
+            try {
+                let upd;
+                if (splashUpdatePromise) {
+                    upd = await splashUpdatePromise;
+                    splashUpdatePromise = null;
+                    if (upd && upd.offline && isOnlineNow()) upd = await checkForUpdate();
+                } else {
+                    upd = await checkForUpdate();
+                }
+                if (upd && upd.offline) { bootStarted = false; showOffline(); return; }
+                if (upd && upd.hasUpdate) {
+                    pendingStartUpdatePrompt = true;
+                    setUpdateMode('prompt');
+                    return;
+                }
+                proceedToLogin();
+            } catch(e) {
+                bootStarted = false;
+                proceedToLogin();
+            }
+        }
+        function proceedToLogin() {
+            let savedId = localStorage.getItem('user_id');
+            let savedPass = localStorage.getItem('user_pass');
+            if (savedId && savedPass) {
+                userId = savedId;
+                userPass = savedPass;
+                userName = localStorage.getItem('user_name') || 'طالب';
+                autoLogin();
+            } else {
+                showLogin();
+            }
+        }
+
+        // ---------- Update dialog ----------
+        function updateOverlayShow(show) {
+            let ov = document.getElementById('updateOverlay');
+            if (!ov) return;
+            if (show) { ov.classList.remove('hidden'); ov.classList.add('flex'); }
+            else { ov.classList.add('hidden'); ov.classList.remove('flex'); }
+        }
+        function setUpdateMode(mode, err) {
+            updateDialogMode = mode;
+            if (err) updateErrMsg = err;
+            renderUpdateDialog();
+            updateOverlayShow(true);
+            initIcons();
+        }
+        function renderUpdateDialog() {
+            let card = document.getElementById('updateCard');
+            if (!card) return;
+            let latest = (updateInfo && updateInfo.latest) || {};
+            let sizeTxt = latest.size ? fmtMB(latest.size) + ' ميجا' : '';
+            let html = '';
+            if (updateDialogMode === 'checking') {
+                html = '<div class="upd-icon"><i data-lucide="refresh-cw" class="w-8 h-8 animate-spin"></i></div>' +
+                    '<div class="upd-title">جاري التحقق من التحديثات...</div>' +
+                    '<div class="upd-sub">بنتأكد إن عندك آخر إصدار من <span class="text-cyan-400 font-black">ALSHER X</span></div>';
+            } else if (updateDialogMode === 'uptodate') {
+                html = '<div class="upd-icon ok"><i data-lucide="check-circle" class="w-8 h-8"></i></div>' +
+                    '<div class="upd-title">أنت تستخدم الإصدار الأحدث بالفعل</div>' +
+                    '<div class="upd-sub">إصدارك الحالي v' + escapeHtml(APP_VERSION_NAME) + ' هو آخر إصدار متاح ✅</div>' +
+                    '<button type="button" class="upd-btn" onclick="closeUpdateDialog()">تمام</button>';
+            } else if (updateDialogMode === 'prompt') {
+                html = '<div class="upd-icon"><i data-lucide="download-cloud" class="w-8 h-8"></i></div>' +
+                    '<div class="upd-title">فيه تحديث جديد للتطبيق</div>' +
+                    '<div class="upd-sub">عايز تحدث؟</div>' +
+                    '<div class="upd-ver"><span>v' + escapeHtml(latest.versionName || '') + '</span>' + (sizeTxt ? '<span>•</span><span>' + sizeTxt + '</span>' : '') + '</div>' +
+                    (latest.notes ? '<div class="upd-notes">' + escapeHtml(latest.notes) + '</div>' : '') +
+                    '<div class="upd-row">' +
+                        '<button type="button" class="upd-btn" onclick="startUpdateDownload()"><i data-lucide="download" class="w-4 h-4 inline-block ml-1"></i> تحديث</button>' +
+                        '<button type="button" class="upd-btn ghost" onclick="updateLater()">مش دلوقتي</button>' +
+                    '</div>';
+            } else if (updateDialogMode === 'progress') {
+                html = '<div class="upd-icon"><i data-lucide="download-cloud" class="w-8 h-8"></i></div>' +
+                    '<div class="upd-title">جاري تحميل التحديث</div>' +
+                    '<div class="upd-sub">v' + escapeHtml(latest.versionName || '') + ' — متسبش التطبيق لحد ما التحميل يخلص</div>' +
+                    '<div class="upd-progress"><div class="upd-progress-fill" id="updBar"></div></div>' +
+                    '<div class="upd-pct" id="updPct">0%</div>' +
+                    '<div class="upd-bytes" id="updBytes">تحميل 0.0 من ' + (latest.size ? fmtMB(latest.size) : '0.0') + ' ميجا</div>';
+            } else if (updateDialogMode === 'installing') {
+                html = '<div class="upd-icon ok"><i data-lucide="shield-check" class="w-8 h-8"></i></div>' +
+                    '<div class="upd-title">تم تحميل التحديث ✅</div>' +
+                    '<div class="upd-sub">اضغط "تثبيت" في الشاشة الجاية عشان يكمل التحديث</div>' +
+                    '<div class="upd-pct" style="font-size:22px;">جاري التثبيت...</div>';
+            } else if (updateDialogMode === 'permission') {
+                html = '<div class="upd-icon"><i data-lucide="shield-alert" class="w-8 h-8"></i></div>' +
+                    '<div class="upd-title">محتاجين إذن التثبيت</div>' +
+                    '<div class="upd-sub">من الإعدادات فعّل "السماح من هذا المصدر" للتطبيق<br>وبعدين ارجع هنا والتثبيت هيكمل لوحده</div>' +
+                    '<button type="button" class="upd-btn" onclick="openInstallSettings()">فتح الإعدادات</button>' +
+                    '<div class="upd-hint">لو ظهرت رسالة أمان من جوجل اختار "تثبيت رغم ذلك" لأن ده تحديث رسمي للتطبيق</div>';
+            } else if (updateDialogMode === 'error') {
+                html = '<div class="upd-icon err"><i data-lucide="alert-triangle" class="w-8 h-8"></i></div>' +
+                    '<div class="upd-title">حصلت مشكلة في التحديث</div>' +
+                    '<div class="upd-sub">' + escapeHtml(updateErrMsg || 'حاول تاني') + '</div>' +
+                    '<div class="upd-row">' +
+                        '<button type="button" class="upd-btn" onclick="startUpdateDownload()">إعادة المحاولة</button>' +
+                        '<button type="button" class="upd-btn ghost" onclick="closeUpdateDialog()">إلغاء</button>' +
+                    '</div>';
+            }
+            card.innerHTML = html;
+            initIcons();
+        }
+        function startUpdateDownload() {
+            if (!updateInfo || !updateInfo.latest || !updateInfo.latest.url) {
+                setUpdateMode('error', 'لا توجد بيانات تحديث');
+                return;
+            }
+            setUpdateMode('progress');
+            try {
+                AndroidBridge.downloadUpdate(updateInfo.latest.url, Number(updateInfo.latest.size) || 0);
+            } catch(e) {
+                setUpdateMode('error', 'تعذر بدء التحميل');
+            }
+        }
+        window.onUpdateProgress = function(downloaded, total) {
+            if (updateDialogMode !== 'progress') return;
+            let latest = (updateInfo && updateInfo.latest) || {};
+            let t = Number(total) || Number(latest.size) || 0;
+            let d = Number(downloaded) || 0;
+            let pct = t > 0 ? Math.min(100, Math.floor((d / t) * 100)) : 0;
+            let bar = document.getElementById('updBar');
+            let pctEl = document.getElementById('updPct');
+            let bytesEl = document.getElementById('updBytes');
+            if (bar) bar.style.width = pct + '%';
+            if (pctEl) pctEl.innerText = pct + '%';
+            if (bytesEl) bytesEl.innerText = 'تحميل ' + fmtMB(d) + ' من ' + fmtMB(t) + ' ميجا';
+        };
+        window.onUpdateDone = function(path) {
+            setUpdateMode('installing');
+            setTimeout(() => {
+                try {
+                    let res = AndroidBridge.installUpdate();
+                    if (res === 'need_permission') setUpdateMode('permission');
+                    else if (res === 'installing') setUpdateMode('installing');
+                    else if (res === 'failed') setUpdateMode('error', 'تعذر فتح ملف التحديث');
+                    else if (res === 'no_file') setUpdateMode('error', 'ملف التحديث غير موجود');
+                } catch(e) { setUpdateMode('error', 'تعذر بدء التثبيت'); }
+            }, 600);
+        };
+        window.onUpdateError = function(msg) {
+            let m = String(msg || '');
+            if (m.indexOf('HTTP') >= 0 || m.indexOf('incomplete') >= 0 || m.indexOf('timeout') >= 0 || m.indexOf('Failed') >= 0 || m.indexOf('Unable') >= 0) {
+                m = 'فشل التحميل، تأكد من النت وحاول تاني';
+            }
+            setUpdateMode('error', m);
+        };
+        window.onInstallStarted = function() {
+            setUpdateMode('installing');
+        };
+        function openInstallSettings() {
+            try { AndroidBridge.installUpdate(); } catch(e) {}
+        }
+        function closeUpdateDialog() {
+            updateOverlayShow(false);
+            if (pendingStartUpdatePrompt) { pendingStartUpdatePrompt = false; proceedToLogin(); }
+        }
+        function updateLater() {
+            updateOverlayShow(false);
+            if (pendingStartUpdatePrompt) { pendingStartUpdatePrompt = false; proceedToLogin(); }
+        }
+        function manualCheckUpdates() {
+            if (!isOnlineNow()) { showOffline(); return; }
+            let btn = document.getElementById('checkUpdateBtn');
+            let txt = document.getElementById('checkUpdateText');
+            let iconWrap = document.getElementById('checkUpdateIconWrap');
+            if (btn) btn.disabled = true;
+            if (txt) txt.innerText = 'جاري التحقق من التحديثات...';
+            if (iconWrap) iconWrap.innerHTML = '<span class="spinner" style="display:inline-block;width:18px;height:18px;border-width:2px;border-top-color:#22d3ee;"></span>';
+            setUpdateMode('checking');
+            setTimeout(() => {
+                checkForUpdate().then(res => {
+                    if (btn) btn.disabled = false;
+                    if (txt) txt.innerText = 'تحقق من التحديثات';
+                    if (iconWrap) iconWrap.innerHTML = '<i data-lucide="refresh-cw" class="w-5 h-5"></i>';
+                    initIcons();
+                    if (res.offline) { updateOverlayShow(false); showOffline(); return; }
+                    let st = document.getElementById('updateStatus');
+                    if (res.error) {
+                        updateOverlayShow(false);
+                        if (st) { st.innerText = 'تعذر التحقق من التحديثات، تأكد من النت وحاول تاني'; st.classList.remove('hidden'); }
+                        return;
+                    }
+                    if (st) {
+                        st.classList.remove('hidden');
+                        st.innerText = res.hasUpdate ? 'يوجد تحديث جديد متاح' : 'أنت تستخدم الإصدار الأحدث بالفعل ✅';
+                    }
+                    setUpdateMode(res.hasUpdate ? 'prompt' : 'uptodate');
+                });
+            }, 350);
+        }
+
+        // ---------- Notifications ----------
+        let notifCache = [];
+        let notifUnread = 0;
+        let notifPageOpen = false;
+        try { notifCache = safeParse(localStorage.getItem('notif_cache') || '[]') || []; } catch(e) { notifCache = []; }
+        try { notifUnread = Number(localStorage.getItem('notif_unread') || 0) || 0; } catch(e) {}
+        function getLastNotifIdShared() {
+            try { if (window.AndroidBridge && AndroidBridge.getLastNotifId) return Number(AndroidBridge.getLastNotifId()) || 0; } catch(e) {}
+            return Number(localStorage.getItem('last_notif_id') || 0) || 0;
+        }
+        function setLastNotifIdShared(id) {
+            try { if (window.AndroidBridge && AndroidBridge.setLastNotifId) { AndroidBridge.setLastNotifId(id); return; } } catch(e) {}
+            try { localStorage.setItem('last_notif_id', String(id)); } catch(e) {}
+        }
+        function updateNotifBadge() {
+            let b = document.getElementById('notifBadge');
+            if (b) {
+                if (notifUnread > 0) { b.classList.remove('hidden'); b.innerText = notifUnread > 99 ? '99+' : String(notifUnread); }
+                else { b.classList.add('hidden'); }
+            }
+            let c = document.getElementById('settingsNotifCount');
+            if (c) c.innerText = String(notifCache.length);
+        }
+        function pollNotifications(withSystem) {
+            if (!isOnlineNow() || !deviceId) return;
+            let since = getLastNotifIdShared();
+            let r = serverCall("GET", "/api/notifications?since=" + since + "&deviceId=" + encodeURIComponent(deviceId));
+            if (r.status !== 200 || !r.data) return;
+            let arr = r.data.notifications || [];
+            let lastId = Number(r.data.lastId) || since;
+            let fresh = [];
+            arr.forEach(n => {
+                if (!n || !n.id) return;
+                if (!notifCache.some(x => x.id === n.id)) { fresh.push(n); notifCache.unshift(n); }
+            });
+            if (fresh.length) {
+                if (notifCache.length > 100) notifCache = notifCache.slice(0, 100);
+                try { localStorage.setItem('notif_cache', JSON.stringify(notifCache)); } catch(e) {}
+                if (since > 0) {
+                    notifUnread += fresh.length;
+                    try { localStorage.setItem('notif_unread', String(notifUnread)); } catch(e) {}
+                    if (withSystem) {
+                        fresh.slice().reverse().forEach(n => {
+                            try { if (window.AndroidBridge && AndroidBridge.showSystemNotification) AndroidBridge.showSystemNotification(n.title || 'ALSHER X', n.body || ''); } catch(e) {}
+                        });
+                    }
+                }
+            }
+            if (lastId > since) setLastNotifIdShared(lastId);
+            updateNotifBadge();
+            if (notifPageOpen) renderNotifications();
+        }
+        function registerDevice() {
+            if (!deviceId || !isOnlineNow()) return;
+            serverCall("POST", "/api/device", { deviceId: deviceId, appVersion: APP_VERSION_NAME + ' (' + APP_VERSION_CODE + ')', versionCode: APP_VERSION_CODE, platform: 'android' });
+        }
+        function openNotifications() {
+            notifPageOpen = true;
+            let p = document.getElementById('notifPage');
+            if (p) { p.classList.remove('hidden'); p.classList.add('flex'); }
+            let rp = document.getElementById('reportPage');
+            if (rp) { rp.classList.add('hidden'); rp.classList.remove('flex'); }
+            notifUnread = 0;
+            try { localStorage.setItem('notif_unread', '0'); } catch(e) {}
+            updateNotifBadge();
+            renderNotifications();
+            pollNotifications(false);
+            initIcons();
+        }
+        function closeNotifications() {
+            notifPageOpen = false;
+            let p = document.getElementById('notifPage');
+            if (p) { p.classList.add('hidden'); p.classList.remove('flex'); }
+        }
+        function renderNotifications() {
+            let box = document.getElementById('notifList');
+            if (!box) return;
+            if (!notifCache.length) {
+                box.innerHTML = '<div class="rv-loading"><i data-lucide="bell-off" class="w-10 h-10 opacity-60"></i><div>لا توجد إشعارات حتى الآن</div></div>';
+                initIcons();
+                return;
+            }
+            let html = '';
+            notifCache.forEach(n => {
+                let cls = n.kind === 'reply' ? ' reply' : (n.kind === 'update' ? ' update' : '');
+                let ico = n.kind === 'reply' ? 'message-circle' : (n.kind === 'update' ? 'download-cloud' : 'megaphone');
+                let when = '';
+                try {
+                    let d = new Date(n.createdAt || Date.now());
+                    when = d.toLocaleDateString('ar-EG') + ' ' + d.toLocaleTimeString('ar-EG', {hour:'2-digit', minute:'2-digit'});
+                } catch(e) {}
+                let click = n.kind === 'reply' ? 'openReportPage()' : (n.kind === 'update' ? 'handleNotifUpdate()' : '');
+                html += '<div class="notif-row' + cls + '"' + (click ? ' onclick="' + click + '"' : '') + '>' +
+                    '<div class="notif-ico"><i data-lucide="' + ico + '" class="w-5 h-5"></i></div>' +
+                    '<div class="min-w-0 flex-1"><div class="font-black text-sm text-white">' + escapeHtml(n.title || '') + '</div>' +
+                    '<div class="text-[12.5px] font-bold text-slate-300 leading-7" style="white-space:pre-wrap;">' + escapeHtml(n.body || '') + '</div>' +
+                    '<div class="text-[10px] font-bold text-slate-500 mt-1" dir="rtl">' + escapeHtml(when) + '</div></div>' +
+                    '<i data-lucide="chevron-left" class="w-4 h-4 text-slate-500 mt-1"></i></div>';
+            });
+            box.innerHTML = html;
+            initIcons();
+        }
+        function handleNotifUpdate() {
+            closeNotifications();
+            checkForUpdate().then(res => {
+                if (res && res.hasUpdate) { pendingStartUpdatePrompt = false; setUpdateMode('prompt'); }
+                else { setUpdateMode('uptodate'); }
+            });
+        }
+
+        // ---------- Reports ----------
+        let myReports = [];
+        function openReportPage() {
+            closeNotifications();
+            let p = document.getElementById('reportPage');
+            if (p) { p.classList.remove('hidden'); p.classList.add('flex'); }
+            let st = document.getElementById('reportStatus');
+            if (st) st.classList.add('hidden');
+            loadMyReports();
+            initIcons();
+        }
+        function closeReportPage() {
+            let p = document.getElementById('reportPage');
+            if (p) { p.classList.add('hidden'); p.classList.remove('flex'); }
+        }
+        function loadMyReports() {
+            if (!deviceId) return;
+            let r = serverCall("GET", "/api/reports?deviceId=" + encodeURIComponent(deviceId));
+            if (r.status === 200 && r.data) {
+                myReports = r.data.reports || [];
+                let dot = document.getElementById('reportUnreadDot');
+                if (dot) { if (r.data.unread > 0) dot.classList.remove('hidden'); else dot.classList.add('hidden'); }
+                if (r.data.unread > 0) {
+                    serverCall("POST", "/api/reports/ack", { deviceId: deviceId });
+                    if (dot) dot.classList.add('hidden');
+                }
+            }
+            renderMyReports();
+        }
+        function renderMyReports() {
+            let box = document.getElementById('myReportsList');
+            if (!box) return;
+            if (!myReports.length) {
+                box.innerHTML = '<div class="rv-loading" style="padding:26px 0;"><i data-lucide="inbox" class="w-9 h-9 opacity-60"></i><div>مفيش بلاغات لسه</div></div>';
+                initIcons();
+                return;
+            }
+            let html = '';
+            myReports.forEach(r => {
+                let hasReply = (r.replies || []).some(x => x.from === 'admin');
+                let statusTxt = r.status === 'closed' ? 'مغلق' : (hasReply ? 'تم الرد' : 'قيد المراجعة');
+                html += '<div class="glass p-3 rounded-2xl mb-3" style="border:1px solid rgba(148,163,184,.16);">' +
+                    '<div class="flex items-center justify-between mb-1"><span class="text-[11px] font-black text-cyan-300">' + escapeHtml(r.type || 'بلاغ') + '</span>' +
+                    '<span class="text-[10px] font-bold text-slate-400">' + escapeHtml(statusTxt) + '</span></div>' +
+                    '<div class="rp-bubble mine" style="max-width:100%;">' + escapeHtml(r.message || '') + '</div>';
+                (r.replies || []).forEach(x => {
+                    html += '<div class="rp-bubble ' + (x.from === 'admin' ? 'admin' : 'mine') + '" style="max-width:100%;">' +
+                        (x.from === 'admin' ? '<span class="text-[10px] font-black text-emerald-300 block mb-1">رد الإدارة</span>' : '') +
+                        escapeHtml(x.text || '') + '</div>';
+                });
+                html += '</div>';
+            });
+            box.innerHTML = html;
+            initIcons();
+        }
+        function sendReport() {
+            let msgEl = document.getElementById('reportMsg');
+            let typeEl = document.getElementById('reportType');
+            let stEl = document.getElementById('reportStatus');
+            let btn = document.getElementById('reportSendBtn');
+            if (!msgEl) return;
+            let msg = msgEl.value.trim();
+            if (msg.length < 3) {
+                if (stEl) { stEl.className = 'text-xs font-bold text-center mt-3 text-red-400'; stEl.innerText = 'اكتب تفاصيل المشكلة أولاً'; stEl.classList.remove('hidden'); }
+                return;
+            }
+            if (!isOnlineNow()) { showOffline(); return; }
+            if (btn) { btn.disabled = true; btn.innerText = 'جاري الإرسال...'; }
+            let r = serverCall("POST", "/api/report", {
+                deviceId: deviceId,
+                studentId: userId || '',
+                name: userName || '',
+                type: typeEl ? typeEl.value : 'عام',
+                message: msg,
+                appVersion: APP_VERSION_NAME + ' (' + APP_VERSION_CODE + ')'
+            });
+            if (btn) { btn.disabled = false; btn.innerText = 'إرسال البلاغ'; }
+            if (r.status === 200 && r.data && r.data.ok) {
+                msgEl.value = '';
+                if (stEl) { stEl.className = 'text-xs font-bold text-center mt-3 text-emerald-400'; stEl.innerText = 'تم إرسال البلاغ ✅ هيوصلك الرد هنا وفي الإشعارات'; stEl.classList.remove('hidden'); }
+                loadMyReports();
+            } else {
+                if (stEl) { stEl.className = 'text-xs font-bold text-center mt-3 text-red-400'; stEl.innerText = 'تعذر إرسال البلاغ، تأكد من النت وحاول تاني'; stEl.classList.remove('hidden'); }
+            }
+        }
+
+        // ---------- Launch actions (from notification tap) ----------
+        function handleLaunchAction() {
+            let a = null;
+            try { if (window.AndroidBridge && AndroidBridge.consumeLaunchAction) a = safeParse(AndroidBridge.consumeLaunchAction() || '{}'); } catch(e) {}
+            if (!a || !a.type) return false;
+            if (a.type === 'update') {
+                if (!isOnlineNow()) return false;
+                checkForUpdate().then(res => {
+                    if (res && res.hasUpdate) { pendingStartUpdatePrompt = false; setUpdateMode('prompt'); }
+                });
+                return true;
+            }
+            if (a.type === 'report') { openReportPage(); return true; }
+            if (a.type === 'notifications') { openNotifications(); return true; }
+            return false;
+        }
+        window.onLaunchAction = function() { handleLaunchAction(); };
+
+        setTimeout(() => { splashUpdatePromise = checkForUpdate(); }, 60);
+        initAppVersionLabel();
+        updateNotifBadge();
     </script>
 </body>
 </html>

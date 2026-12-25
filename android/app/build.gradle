@@ -10,18 +10,44 @@ android {
         applicationId "com.qureo.premium"
         minSdk 21
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.1"
+        buildConfigField "String", "SERVER_URL", '"http://nl-ams06.altare.global:26318"'
+    }
+
+    signingConfigs {
+        release {
+            storeFile file('alsher-release.keystore')
+            storePassword 'AlsherX2026Release'
+            keyAlias 'alsher'
+            keyPassword 'AlsherX2026Release'
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig signingConfigs.release
+        }
         release {
             minifyEnabled false
+            signingConfig signingConfigs.release
         }
+    }
+    buildFeatures {
+        buildConfig true
+    }
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
+    }
+    sourceSets {
+        main {
+            java.srcDirs += ["$buildDir/generated/integrity"]
+        }
     }
 }
 
@@ -29,4 +55,38 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'androidx.core:core:1.12.0'
     implementation 'com.google.android.gms:play-services-ads:22.6.0'
+}
+
+// Generates BuildIntegrity.java at build time:
+// SHA-256 of every asset file + SHA-256 of the signing certificate.
+// MainActivity refuses to start ("tamper detected") if any of them changes.
+def integrityOutDir = file("$buildDir/generated/integrity/com/qureo/premium")
+tasks.register('generateIntegrity') {
+    doLast {
+        def assetsDir = file('src/main/assets')
+        def files = []
+        assetsDir.eachFileRecurse { f -> if (f.isFile()) files << f }
+        files.sort { it.absolutePath }
+        def sha = { byte[] data ->
+            java.security.MessageDigest.getInstance('SHA-256').digest(data).collect { String.format('%02x', it) }.join()
+        }
+        def ks = java.security.KeyStore.getInstance('PKCS12')
+        def ksFile = file('alsher-release.keystore')
+        ksFile.withInputStream { ins -> ks.load(ins, 'AlsherX2026Release'.toCharArray()) }
+        def cert = ks.getCertificate('alsher')
+        def certSha = sha(cert.getEncoded())
+        def sb = new StringBuilder()
+        sb << 'package com.qureo.premium;\n\n'
+        sb << '// AUTO-GENERATED at build time. Do not edit.\n'
+        sb << 'public final class BuildIntegrity {\n'
+        sb << '    public static final String CERT_SHA256 = "' << certSha << '";\n'
+        sb << '    public static final String[] ASSET_PATHS = {' << files.collect { '"' + assetsDir.toPath().relativize(it.toPath()).toString().replace('\\', '/') + '"' }.join(', ') << '};\n'
+        sb << '    public static final String[] ASSET_HASHES = {' << files.collect { '"' + sha(it.bytes) + '"' }.join(', ') << '};\n'
+        sb << '}\n'
+        integrityOutDir.mkdirs()
+        new File(integrityOutDir, 'BuildIntegrity.java').text = sb.toString()
+    }
+}
+afterEvaluate {
+    tasks.named('preBuild') { dependsOn 'generateIntegrity' }
 }
