@@ -92,6 +92,9 @@ function parseCookies(req) {
   return out;
 }
 function isAdmin(req) {
+  // password header (robust, no session needed)
+  const pw = req.headers['x-admin-password'];
+  if (pw && pw === state.adminPassword) return true;
   // cookie
   const t = parseCookies(req).alsher_admin;
   if (t) {
@@ -825,14 +828,14 @@ label { display:block; margin-top:12px; margin-bottom:6px; font-weight:700; colo
 var page = 'home';
 var showFullLink = false;
 var st = null;
-var token = localStorage.getItem('alsher_token') || '';
+var adminPw = sessionStorage.getItem('alsher_pw') || '';
 var refreshTimer = null;
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>\"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
 function api(method, path, body) {
   var headers = body ? { 'Content-Type': 'application/json' } : {};
-  if (token) headers['Authorization'] = 'Bearer ' + token;
+  if (adminPw) headers['x-admin-password'] = adminPw;
   return fetch(path, { method: method, credentials: 'same-origin', headers: headers, body: body ? JSON.stringify(body) : undefined })
     .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); });
 }
@@ -854,12 +857,12 @@ function doLogin(e) {
   var msg = document.getElementById('loginMsg');
   msg.classList.add('hidden');
   if (!pass) return;
-  api('POST', '/admin/api/login', { password: pass }).then(function(j){ if (j && j.token) { token = j.token; localStorage.setItem('alsher_token', token); } document.getElementById('loginPass').value = ''; load(); })
+  api('POST', '/admin/api/login', { password: pass }).then(function(j){ adminPw = pass; sessionStorage.setItem('alsher_pw', adminPw); document.getElementById('loginPass').value = ''; load(); })
     .catch(function(err){ msg.textContent = (err.message === 'wrong_password') ? 'كلمة المرور غير صحيحة' : ('خطأ: ' + err.message); msg.classList.remove('hidden'); });
 }
 function doLogout() {
-  localStorage.removeItem('alsher_token'); token = '';
-  api('POST', '/admin/api/logout', {}).then(function(){ st = null; showLogin(); }).catch(function(){ st = null; showLogin(); });
+  sessionStorage.removeItem('alsher_pw'); adminPw = '';
+  st = null; showLogin();
 }
 
 function load() {
@@ -970,6 +973,7 @@ function doUpload() {
   xhr.open('POST', '/admin/api/upload');
   xhr.setRequestHeader('x-version-code', String(vc));
   xhr.setRequestHeader('x-version-name', encodeURIComponent(vn));
+  if (adminPw) xhr.setRequestHeader('x-admin-password', adminPw);
   var circumference = 2 * Math.PI * 38;
   xhr.upload.onprogress = function(e){
     if (e.lengthComputable) {
@@ -1131,7 +1135,7 @@ function changePw() {
 
 document.getElementById('loginForm').addEventListener('submit', doLogin);
 document.getElementById('logoutBtn').onclick = doLogout;
-if (token) { load(); } else { showLogin(); }
+if (adminPw) { load(); } else { showLogin(); }
 console.log('ADMIN SCRIPT LOADED OK');
 </script>
 </body>
