@@ -637,7 +637,7 @@ const ADMIN_HTML = `<!DOCTYPE html>
 </head>
 <body>
 <div class="wrap">
-  <div id="loginView" class="hidden">
+  <div id="loginView">
     <div class="card" style="margin-top: 60px; text-align:center;">
       <h1>ALSHER <span class="cyan">X</span></h1>
       <div class="muted">لوحة تحكم التطبيق</div>
@@ -700,7 +700,8 @@ function load() {
   return api('GET', '/admin/api/state').then(function(data){
     st = data; showMain(); render();
   }).catch(function(e){
-    if (e.message === 'unauthorized') { st = null; showLogin(); }
+    console.error('load error:', e && e.message);
+    st = null; showLogin();
   });
 }
 
