@@ -1,6 +1,7 @@
 /*
  * ALSHER X — Control Panel + API server (single file, zero dependencies)
  * Node.js 18+ (tested on Node 20)
+ * Deployed by .github/workflows/deploy-server.yml
  *
  * Env:
  *   PORT / SERVER_PORT   listen port (default 26318)
