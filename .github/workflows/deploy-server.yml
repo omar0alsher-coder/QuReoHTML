@@ -13,35 +13,40 @@ jobs:
     runs-on: ubuntu-latest
     env:
       ALTARE_API: https://console.altare.gg/api
-      ALTARE_SERVER_ID: a309ce35-218e-4909-8c07-130d862bdfe0
     steps:
       - uses: actions/checkout@v4
 
       - name: Write server/index.js and start server
         env:
           ALTARE_TOKEN: ${{ secrets.ALTARE_TOKEN }}
+          ALTARE_SERVER_ID: a309ce35-218e-4909-8c07-130d862bdfe0
         run: |
-          set -euo pipefail
-          if [ -z "${ALTARE_TOKEN:-}" ]; then
-            echo "::error::Secret ALTARE_TOKEN is missing. Add it in Settings -> Secrets and variables -> Actions."
-            exit 1
-          fi
+          set -uo pipefail
+          note() { echo "::error::$1"; echo "FAIL: $1"; }
+          if [ -z "${ALTARE_TOKEN:-}" ]; then note "Secret ALTARE_TOKEN is missing"; exit 1; fi
           AUTH="Authorization: Bearer $ALTARE_TOKEN"
 
-          TEAM=$(curl -fsS -H "$AUTH" "$ALTARE_API/api-tokens/self" | python3 -c "import sys,json; print(json.load(sys.stdin)['team']['id'])")
-          echo "Team: $TEAM"
+          code=$(curl -sS -m 30 -o /tmp/self.json -w "%{http_code}" -H "$AUTH" "$ALTARE_API/api-tokens/self")
+          echo "self HTTP $code"
+          if [ "$code" != "200" ]; then note "api-tokens/self HTTP $code: $(head -c 300 /tmp/self.json)"; exit 1; fi
+          TEAM=$(python3 -c "import json; print(json.load(open('/tmp/self.json'))['team']['id'])")
+          echo "team=$TEAM"
 
-          SRV="$ALTARE_SERVER_ID"
-          if ! curl -fsS -H "$AUTH" "$ALTARE_API/tenants/$TEAM/servers/$SRV" >/dev/null 2>&1; then
-            SRV=$(curl -fsS -H "$AUTH" "$ALTARE_API/tenants/$TEAM/servers" | python3 -c "
-          import sys, json
-          items = json.load(sys.stdin).get('items', [])
-          for a in items:
-              print(a['id'])
-              break
-          ")
-            echo "Fallback server id: $SRV"
-          fi
+          code=$(curl -sS -m 30 -o /tmp/servers.json -w "%{http_code}" -H "$AUTH" "$ALTARE_API/tenants/$TEAM/servers")
+          echo "servers HTTP $code"
+          if [ "$code" != "200" ]; then note "list servers HTTP $code: $(head -c 300 /tmp/servers.json)"; exit 1; fi
+          SRV=$(python3 - <<'PY'
+          import json, os
+          items = json.load(open('/tmp/servers.json')).get('items', [])
+          want = os.environ.get('ALTARE_SERVER_ID', '')
+          ids = [a.get('id') for a in items]
+          print('servers found:', [(a.get('id'), a.get('name')) for a in items])
+          print(want if want in ids else (ids[0] if ids else ''))
+          PY
+          )
+          SRV=$(echo "$SRV" | tail -n 1)
+          if [ -z "$SRV" ]; then note "No servers found on this team"; exit 1; fi
+          echo "server=$SRV"
           BASE="$ALTARE_API/tenants/$TEAM/servers/$SRV"
 
           python3 - <<'PY' > /tmp/write.json
@@ -49,44 +54,31 @@ jobs:
           print(json.dumps({"path": "/index.js", "content": open("server/index.js", encoding="utf-8").read()}))
           PY
 
-          echo "Writing /index.js ..."
-          curl -fsS -X POST "$BASE/files/write" -H "$AUTH" -H "Content-Type: application/json" --data-binary @/tmp/write.json
-          echo
+          code=$(curl -sS -m 60 -o /tmp/write.out -w "%{http_code}" -X POST "$BASE/files/write" -H "$AUTH" -H "Content-Type: application/json" --data-binary @/tmp/write.json)
+          echo "write HTTP $code: $(head -c 300 /tmp/write.out)"
+          if [ "$code" != "200" ] && [ "$code" != "201" ]; then note "files/write HTTP $code: $(head -c 300 /tmp/write.out)"; fi
 
-          echo "Restarting server ..."
-          curl -sS -o /tmp/power.json -w "HTTP %{http_code}\n" -X POST "$BASE/power" -H "$AUTH" -H "Content-Type: application/json" -d '{"signal":"restart"}' || true
-          cat /tmp/power.json; echo
-          if ! grep -q '"ok":true' /tmp/power.json 2>/dev/null; then
-            curl -fsS -X POST "$BASE/power" -H "$AUTH" -H "Content-Type: application/json" -d '{"signal":"start"}' || true
-            echo
+          code=$(curl -sS -m 30 -o /tmp/power.out -w "%{http_code}" -X POST "$BASE/power" -H "$AUTH" -H "Content-Type: application/json" -d '{"signal":"restart"}')
+          echo "restart HTTP $code: $(head -c 200 /tmp/power.out)"
+          if [ "$code" != "200" ] && [ "$code" != "202" ]; then
+            code=$(curl -sS -m 30 -o /tmp/power.out -w "%{http_code}" -X POST "$BASE/power" -H "$AUTH" -H "Content-Type: application/json" -d '{"signal":"start"}')
+            echo "start HTTP $code: $(head -c 200 /tmp/power.out)"
           fi
 
-          echo "Waiting for server ..."
           sleep 8
 
-          echo "Checking data/data.json ..."
-          curl -fsS -G "$BASE/files/contents" -H "$AUTH" --data-urlencode "path=/data/data.json" -o /tmp/data.json || echo "data.json not created yet"
-          if [ -s /tmp/data.json ]; then
+          code=$(curl -sS -m 30 -G -o /tmp/data.json -w "%{http_code}" "$BASE/files/contents" -H "$AUTH" --data-urlencode "path=/data/data.json")
+          echo "read data.json HTTP $code"
+          if [ "$code" = "200" ]; then
             python3 - <<'PY'
           import json
-          try:
-              d = json.load(open('/tmp/data.json'))
-              c = json.loads(d.get('content', '{}'))
-              print('Admin panel password: ' + str(c.get('adminPassword', '')))
-              app = c.get('app', {})
-              print('APK version on server:', app.get('versionName'), app.get('versionCode'))
-          except Exception as e:
-              print('Could not read data.json:', e)
+          d = json.load(open('/tmp/data.json'))
+          c = json.loads(d.get('content', '{}'))
+          print('ADMIN_PASSWORD_IS: ' + str(c.get('adminPassword', '')))
+          app = c.get('app', {})
+          print('APK_ON_SERVER: ' + str(app.get('versionName')) + ' / ' + str(app.get('versionCode')))
           PY
+          else
+            note "data.json read HTTP $code: $(head -c 300 /tmp/data.json)"
           fi
-
-      - name: Show server logs
-        if: always()
-        env:
-          ALTARE_TOKEN: ${{ secrets.ALTARE_TOKEN }}
-        run: |
-          set -uo pipefail
-          AUTH="Authorization: Bearer $ALTARE_TOKEN"
-          T=$(curl -fsS -H "$AUTH" "$ALTARE_API/api-tokens/self" | python3 -c "import sys,json; print(json.load(sys.stdin)['team']['id'])")
-          curl -fsS -G "$ALTARE_API/tenants/$T/servers/$ALTARE_SERVER_ID/logs" -H "$AUTH" --data-urlencode "limit=30" --data-urlencode "process=web" 2>/dev/null | head -c 4000 || true
-          echo
+          exit 0
