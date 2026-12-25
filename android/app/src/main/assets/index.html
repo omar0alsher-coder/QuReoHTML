@@ -50,6 +50,24 @@
         
         .neon-text { text-shadow: 0 0 10px #00f2fe, 0 0 20px rgba(0,242,254,0.5); }
         
+        /* Section buttons for 2nd secondary */
+        .track-btn { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px 10px; border-radius: 18px; background: rgba(30,41,59,0.7); border: 1px solid rgba(255,255,255,0.08); color: #cbd5e1; transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease; }
+        .track-btn:active { transform: scale(0.96); }
+        .track-btn.track-active { background: linear-gradient(135deg, rgba(0,242,254,0.18), rgba(79,172,254,0.18)); border-color: rgba(0,242,254,0.45); color: #fff; box-shadow: 0 0 18px rgba(0,242,254,0.15); }
+        
+        /* Logs: fullscreen from nav, translucent overlay while solving */
+        #logsOverlay.logs-full { background: #0f172a; pointer-events: auto; }
+        #logsOverlay.logs-passive { background: rgba(2,6,23,0.55); pointer-events: none; }
+        #logsOverlay.logs-passive header { background: rgba(15,23,42,0.55); pointer-events: none; }
+        #logsOverlay.logs-passive #logContainer { pointer-events: none; }
+        #logsOverlay.logs-passive .log-line { text-shadow: 0 1px 2px #000, 0 0 4px #000; border-bottom-color: rgba(51,65,85,0.5); }
+        #logsOverlay.logs-passive .log-header { text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+        #stopSolveBtn { pointer-events: auto; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom, 0px)); z-index: 80; background: rgba(239,68,68,0.92); color: #fff; font-weight: 800; padding: 10px 22px; border-radius: 999px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+        
+        /* Smooth touch feel */
+        body { touch-action: manipulation; overscroll-behavior: none; }
+        #homeTab, #settingsTab, #logContainer, #loginScreen, #logContainer { -webkit-overflow-scrolling: touch; }
+        
         /* hide number spin buttons */
         input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
     </style>
@@ -171,6 +189,7 @@
                 </button>
             </div>
 
+            <div id="trackBar" class="hidden grid grid-cols-2 gap-3 mb-5"></div>
             <h2 class="text-xl font-bold mb-4">المراحل</h2>
             <div class="grid grid-cols-2 gap-4" id="gridContainer"></div>
         </div>
@@ -200,15 +219,16 @@
     </div>
 
     <!-- 4. Logs -->
-    <div id="logsOverlay" class="fixed inset-0 bg-[#0f172a] z-[70] hidden flex-col">
+    <div id="logsOverlay" class="fixed inset-0 z-[70] hidden flex-col logs-full">
         <header class="glass p-4 flex justify-between items-center" style="border-bottom:1px solid rgba(255,255,255,0.1);">
             <div class="flex items-center gap-2 text-cyan-400 font-bold">
                 <i data-lucide="terminal" class="w-5 h-5"></i>
-                <span>السجل المباشر</span>
+                <span id="logsTitle">السجل المباشر</span>
             </div>
-            <button onclick="hideLogs()" class="p-2 bg-white/10 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+            <button id="logCloseBtn" onclick="hideLogs()" class="p-2 bg-white/10 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
         </header>
         <div id="logContainer" class="flex-1 overflow-y-auto p-4"></div>
+        <button id="stopSolveBtn" onclick="stopSolve()" class="hidden">إيقاف الحل</button>
     </div>
 
     <!-- 5. Ad Break -->
@@ -225,6 +245,15 @@
         
         let currentCourse = 'javascript_ar';
         let currentSection = 5;
+        const COURSE_SECTIONS = {
+            'javascript_ar': 5, 'javascript': 5,
+            'python_short_ar': 106, 'python_ar': 106, 'python': 106
+        };
+        let gradeMode = 1;
+        let tracks = [];
+        let activeTrackId = '';
+        let courseCache = {};
+        let saw403 = false;
         let chaptersData = [];
         let isRunning = false;
         let solvedInRow = 0;
@@ -247,6 +276,25 @@
         }
         function safeParse(s) { try { return JSON.parse(s); } catch(e) { return null; } }
         function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+        
+        const VPN_MSG = '⚠️ الـ VPN مفعّل. المنصة لا تعمل إلا داخل مصر. اقفل الـ VPN ثم حاول مرة أخرى.';
+        const EGYPT_MSG = '⚠️ المنصة لا تعمل إلا داخل مصر. اقفل الـ VPN إن كان مفعّلًا ثم حاول مرة أخرى.';
+        function isVpnOn() {
+            try { return !!(window.AndroidBridge && AndroidBridge.isVpnActive && AndroidBridge.isVpnActive()); } catch(e) { return false; }
+        }
+        function isGeoBlock(res) {
+            if (!res) return false;
+            if (res.countryBlock === true) return true;
+            if (res.status !== 403) return false;
+            let b = (res.body || '').toLowerCase();
+            return b.indexOf('block access from your country') >= 0 || b.indexOf('cloudfront distribution is configured') >= 0;
+        }
+        function showLoginError(msg, showLogHint) {
+            let errEl = document.getElementById('loginError');
+            if (!errEl) return;
+            errEl.innerHTML = msg + (showLogHint ? '<br><br><span style="font-size:11px;opacity:0.7;">اضغط "عرض سجل الدخول" للمزيد</span>' : '');
+            errEl.classList.remove('hidden');
+        }
         
         function cleanText(t) {
             if (!t) return "";
@@ -281,14 +329,14 @@
         }
 
         // ================== Splash ==================
-        let splashPct = 0;
+        const SPLASH_MS = 3400;
+        let splashStart = Date.now();
         let splashInt = setInterval(() => {
-            splashPct += 25 + Math.random() * 25;
-            if (splashPct >= 100) splashPct = 100;
-            document.getElementById('splashProgress').style.width = splashPct + '%';
-            document.getElementById('splashPercent').innerText = Math.floor(splashPct) + '%';
+            let pct = Math.min(100, ((Date.now() - splashStart) / SPLASH_MS) * 100);
+            document.getElementById('splashProgress').style.width = pct + '%';
+            document.getElementById('splashPercent').innerText = Math.floor(pct) + '%';
             
-            if (splashPct >= 100) {
+            if (pct >= 100) {
                 clearInterval(splashInt);
                 setTimeout(() => {
                     try { AndroidBridge.showAppOpenAd(); } catch(e) {}
@@ -304,9 +352,9 @@
                     } else {
                         showLogin();
                     }
-                }, 120);
+                }, 150);
             }
-        }, 60);
+        }, 30);
 
         window.onload = () => {
             initIcons();
@@ -332,17 +380,23 @@
             let savedPass = localStorage.getItem('user_pass');
             if (savedId) document.getElementById('loginId').value = savedId;
             if (savedPass) document.getElementById('loginPass').value = savedPass;
+            if (isVpnOn()) showLoginError(VPN_MSG, false);
         }
 
         // ================== التحقق من الكورس ==================
         async function verifyAndLoadCourse(courseId, sectionId) {
             loginLog('Trying course: ' + courseId + ' section: ' + sectionId);
             
-            AndroidBridge.setCookie('student_selected_content_id', courseId);
+            try { AndroidBridge.setCookie('student_selected_content_id', courseId); } catch(e) {}
             
             let chapsRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/sections/" + sectionId, null));
             if (!chapsRes) {
                 loginLog('  ❌ No response');
+                return null;
+            }
+            if (isGeoBlock(chapsRes)) {
+                saw403 = true;
+                loginLog('  ❌ HTTP 403 (country/VPN block)');
                 return null;
             }
             if (chapsRes.status !== 200) {
@@ -363,51 +417,80 @@
         // ================== اكتشاف الكورس + الداشبورد ==================
         async function detectAndStart() {
             loginLog('=== Starting detection ===');
+            saw403 = false;
+            courseCache = {};
+            tracks = [];
+            activeTrackId = '';
+            
+            let jwtCourses = [];
+            try { jwtCourses = JSON.parse(AndroidBridge.getAvailableCourses() || '[]'); } catch(e) {}
+            if (!Array.isArray(jwtCourses)) jwtCourses = [];
             
             let jwtCourse = '';
             try { jwtCourse = AndroidBridge.getCurrentCourseId() || ''; } catch(e) {}
-            loginLog('JWT course: ' + jwtCourse);
+            if (jwtCourse && !jwtCourses.includes(jwtCourse)) jwtCourses.unshift(jwtCourse);
+            loginLog('JWT courses: ' + jwtCourses.join(', '));
             
-            let sectionsMap = {
-                'javascript_ar': 5, 'javascript': 5,
-                'python_short_ar': 106, 'python_ar': 106, 'python': 106
-            };
-            
-            let candidates = [];
-            if (jwtCourse && sectionsMap[jwtCourse]) {
-                candidates.push(jwtCourse);
+            let order = [];
+            function addCandidate(c) {
+                if (c && COURSE_SECTIONS[c] && !order.includes(c)) order.push(c);
             }
-            ['python_short_ar', 'javascript_ar', 'python_ar'].forEach(c => {
-                if (!candidates.includes(c)) candidates.push(c);
-            });
+            jwtCourses.forEach(addCandidate);
+            ['python_short_ar', 'javascript_ar', 'python_ar'].forEach(addCandidate);
             
-            loginLog('Candidates: ' + candidates.join(', '));
+            loginLog('Candidates: ' + order.join(', '));
             
-            let found = null;
-            for (let c of candidates) {
-                let s = sectionsMap[c] || 5;
-                let result = await verifyAndLoadCourse(c, s);
-                if (result) {
-                    found = result;
-                    break;
+            let gotJs = false, gotPy = false;
+            for (let c of order) {
+                let res = await verifyAndLoadCourse(c, COURSE_SECTIONS[c]);
+                if (res) {
+                    courseCache[c] = res;
+                    if (c.indexOf('python') === 0) gotPy = true; else gotJs = true;
                 }
+                if (saw403) break;
+                if (gotJs && gotPy) break;
             }
             
-            if (!found) {
+            if (saw403 && Object.keys(courseCache).length === 0) {
+                loginLog('=== Country/VPN block detected ===');
+                throw new Error(EGYPT_MSG);
+            }
+            
+            let jsCourse = courseCache['javascript_ar'] ? 'javascript_ar' : (courseCache['javascript'] ? 'javascript' : '');
+            let pyCourse = courseCache['python_short_ar'] ? 'python_short_ar' : (courseCache['python_ar'] ? 'python_ar' : (courseCache['python'] ? 'python' : ''));
+            
+            if (!jsCourse && !pyCourse) {
                 loginLog('=== All candidates failed ===');
-                throw new Error('فشل جلب المراحل. اضغط "عرض سجل الدخول" للمزيد.');
+                throw new Error(saw403 ? EGYPT_MSG : 'فشل جلب المراحل من المنصة. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
             }
             
-            currentCourse = found.course;
-            currentSection = found.section;
+            let jsCount = jsCourse && courseCache[jsCourse] ? courseCache[jsCourse].chapters.length : 0;
+            let pyCount = pyCourse && courseCache[pyCourse] ? courseCache[pyCourse].chapters.length : 0;
+            let isFirstSecondary = !!jsCourse && jsCount === 42;
             
-            loginLog('=== Success: ' + currentCourse + ' section ' + currentSection + ' ===');
-            AndroidBridge.setCookie('student_selected_content_id', currentCourse);
+            if (pyCourse && !isFirstSecondary) {
+                gradeMode = 2;
+                tracks.push({ id: pyCourse, section: COURSE_SECTIONS[pyCourse], label: 'ثقافة مالية', sub: 'Python', icon: 'book-open' });
+                tracks.push({ id: jsCourse || 'javascript_ar', section: 5, label: 'كيريو', sub: 'JavaScript', icon: 'code-2' });
+            } else {
+                gradeMode = 1;
+                tracks.push({ id: jsCourse, section: COURSE_SECTIONS[jsCourse], label: 'كيريو', sub: 'JavaScript', icon: 'code-2' });
+            }
+            
+            let savedTrack = localStorage.getItem('selected_track') || '';
+            let def = tracks.find(t => t.id === savedTrack && courseCache[t.id]) || tracks.find(t => t.id === jwtCourse) || tracks[0];
+            activeTrackId = def.id;
+            currentCourse = def.id;
+            currentSection = def.section;
+            
+            loginLog('=== Success: grade ' + gradeMode + ' track ' + currentCourse + ' section ' + currentSection + ' (' + jsCount + ' JS, ' + pyCount + ' PY) ===');
+            try { AndroidBridge.setCookie('student_selected_content_id', currentCourse); } catch(e) {}
             
             localStorage.setItem('working_course', currentCourse);
             localStorage.setItem('working_section', currentSection);
+            localStorage.setItem('grade_mode', String(gradeMode));
             
-            await loadDashboard(found.chapters);
+            await loadDashboard(courseCache[currentCourse] ? courseCache[currentCourse].chapters : null);
         }
 
         // ================== تسجيل الدخول ==================
@@ -424,6 +507,10 @@
             if (!id || !pass) {
                 errEl.innerText = 'الرجاء إدخال البيانات كاملة';
                 errEl.classList.remove('hidden');
+                return;
+            }
+            if (isVpnOn()) {
+                showLoginError(VPN_MSG, false);
                 return;
             }
             errEl.classList.add('hidden');
@@ -446,6 +533,10 @@
                     JSON.stringify({student_id: id, password: pass})));
                 
                 loginLog('Login response: status=' + (res ? res.status : 'null'));
+                
+                if (res && (res.status === 403 || isGeoBlock(res))) {
+                    throw new Error(EGYPT_MSG);
+                }
                 
                 if (!res || (res.status !== 200 && res.status !== 302)) {
                     let errMsg = 'بيانات الدخول غير صحيحة';
@@ -476,10 +567,9 @@
                 
             } catch(e) {
                 loginLog('ERROR: ' + e.message);
-                errEl.innerHTML = e.message + '<br><br><span style="font-size:11px;opacity:0.7;">اضغط "عرض سجل الدخول" للمزيد</span>';
-                errEl.classList.remove('hidden');
-                // افتح السجل أوتوماتيك عشان المستخدم يشوف المشكلة
-                showLoginLog();
+                let vpnErr = (e.message === VPN_MSG || e.message === EGYPT_MSG);
+                showLoginError(e.message, !vpnErr);
+                if (!vpnErr) showLoginLog();
             } finally {
                 btn.disabled = false;
                 btnText.innerText = 'دخول للمنصة';
@@ -493,9 +583,19 @@
                 loginLogs = [];
                 loginLog('=== Auto-login ===');
                 
+                if (isVpnOn()) {
+                    showLogin();
+                    showLoginError(VPN_MSG, false);
+                    return;
+                }
+                
                 AndroidBridge.clearCookies();
                 let res = safeParse(AndroidBridge.request("POST", PORTAL + "/oauth2/password-login", 
                     JSON.stringify({student_id: userId, password: userPass})));
+                
+                if (res && (res.status === 403 || isGeoBlock(res))) {
+                    throw new Error(EGYPT_MSG);
+                }
                 
                 if (!res || (res.status !== 200 && res.status !== 302)) {
                     localStorage.removeItem('user_id');
@@ -507,6 +607,7 @@
                 await detectAndStart();
             } catch(e) {
                 showLogin();
+                showLoginError((e && e.message) ? e.message : EGYPT_MSG, false);
             }
         }
 
@@ -531,6 +632,15 @@
             }
             
             // Diamonds
+            refreshDiamond();
+            renderTrackBar();
+            
+            if (preloadedChapters) {
+                await buildChaptersFromList(preloadedChapters);
+            }
+        }
+
+        function refreshDiamond() {
             try {
                 AndroidBridge.setCookie('student_selected_content_id', currentCourse);
                 let dRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/courses/" + currentCourse + "/diamond", null));
@@ -538,10 +648,6 @@
                     document.getElementById('diamondCount').innerText = safeParse(dRes.body) || 0;
                 }
             } catch(e) {}
-            
-            if (preloadedChapters) {
-                await buildChaptersFromList(preloadedChapters);
-            }
         }
 
         async function buildChaptersFromList(chaptersList) {
@@ -595,6 +701,7 @@
         function renderGrid() {
             let grid = document.getElementById('gridContainer');
             grid.innerHTML = '';
+            let frag = document.createDocumentFragment();
             
             chaptersData.forEach((c) => {
                 let div = document.createElement('div');
@@ -608,10 +715,78 @@
                 div.onclick = () => {
                     if (!isRunning) solveSingle(c.id, c.num);
                 };
-                grid.appendChild(div);
+                frag.appendChild(div);
             });
+            grid.appendChild(frag);
             
             initIcons();
+        }
+
+        function renderTrackBar() {
+            let bar = document.getElementById('trackBar');
+            if (!bar) return;
+            if (gradeMode !== 2 || tracks.length < 2) {
+                bar.classList.add('hidden');
+                bar.innerHTML = '';
+                return;
+            }
+            bar.classList.remove('hidden');
+            bar.innerHTML = '';
+            tracks.forEach(t => {
+                let cached = courseCache[t.id];
+                let count = cached ? cached.chapters.length : 0;
+                let sub = t.sub + (count ? ' • ' + count + ' مرحلة' : '');
+                let btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'track-btn' + (t.id === activeTrackId ? ' track-active' : '');
+                btn.innerHTML = '<i data-lucide="' + t.icon + '" class="w-6 h-6"></i>' +
+                    '<div class="text-right leading-tight"><div class="font-black text-base">' + t.label + '</div>' +
+                    '<div class="text-[11px] opacity-80 font-bold">' + sub + '</div></div>';
+                btn.onclick = () => selectTrack(t.id);
+                bar.appendChild(btn);
+            });
+            initIcons();
+        }
+
+        async function selectTrack(courseId) {
+            if (isRunning) return;
+            let t = tracks.find(x => x.id === courseId);
+            if (!t) return;
+            if (activeTrackId === courseId && chaptersData.length > 0) return;
+            let prevId = activeTrackId;
+            let prev = tracks.find(x => x.id === prevId);
+            
+            activeTrackId = courseId;
+            currentCourse = courseId;
+            currentSection = t.section;
+            renderTrackBar();
+            
+            if (!courseCache[courseId]) {
+                saw403 = false;
+                let res = await verifyAndLoadCourse(courseId, t.section);
+                if (!res) {
+                    if (prev) {
+                        activeTrackId = prevId;
+                        currentCourse = prevId;
+                        currentSection = prev.section;
+                        renderTrackBar();
+                    }
+                    alert(saw403 || isVpnOn() ? EGYPT_MSG : 'تعذر فتح هذا القسم. حاول مرة أخرى.');
+                    return;
+                }
+                courseCache[courseId] = res;
+                renderTrackBar();
+            }
+            
+            try { AndroidBridge.setCookie('student_selected_content_id', currentCourse); } catch(e) {}
+            localStorage.setItem('working_course', currentCourse);
+            localStorage.setItem('working_section', currentSection);
+            localStorage.setItem('selected_track', currentCourse);
+            
+            await buildChaptersFromList(courseCache[courseId].chapters);
+            refreshDiamond();
+            let home = document.getElementById('homeTab');
+            if (home) home.scrollTop = 0;
         }
 
         function switchTab(tab) {
@@ -631,13 +806,42 @@
         }
 
         function showLogs() {
-            document.getElementById('logsOverlay').classList.remove('hidden');
-            document.getElementById('logsOverlay').classList.add('flex');
+            let ov = document.getElementById('logsOverlay');
+            if (!ov) return;
+            ov.classList.remove('hidden', 'logs-passive');
+            ov.classList.add('flex', 'logs-full');
+            let closeBtn = document.getElementById('logCloseBtn');
+            if (closeBtn) closeBtn.classList.remove('hidden');
+            let stopBtn = document.getElementById('stopSolveBtn');
+            if (stopBtn) stopBtn.classList.add('hidden');
+            let title = document.getElementById('logsTitle');
+            if (title) title.innerText = 'السجل المباشر';
+        }
+
+        function showSolveLogs() {
+            let ov = document.getElementById('logsOverlay');
+            if (!ov) return;
+            ov.classList.remove('hidden', 'logs-full');
+            ov.classList.add('flex', 'logs-passive');
+            let closeBtn = document.getElementById('logCloseBtn');
+            if (closeBtn) closeBtn.classList.add('hidden');
+            let stopBtn = document.getElementById('stopSolveBtn');
+            if (stopBtn) stopBtn.classList.remove('hidden');
+            let title = document.getElementById('logsTitle');
+            if (title) title.innerText = 'جاري الحل...';
         }
 
         function hideLogs() {
-            document.getElementById('logsOverlay').classList.add('hidden');
-            document.getElementById('logsOverlay').classList.remove('flex');
+            let ov = document.getElementById('logsOverlay');
+            if (!ov) return;
+            ov.classList.add('hidden');
+            ov.classList.remove('flex', 'logs-full', 'logs-passive');
+        }
+
+        function stopSolve() {
+            isRunning = false;
+            hideLogs();
+            refreshChapters();
         }
 
         function log_line(msg, cls = '') {
@@ -647,6 +851,7 @@
             let container = document.getElementById('logContainer');
             if (container) {
                 container.appendChild(div);
+                while (container.childElementCount > 400) container.removeChild(container.firstChild);
                 container.scrollTop = container.scrollHeight;
             }
         }
@@ -662,7 +867,7 @@
             if (chaptersData.length === 0) return alert('لا توجد مراحل');
             
             log_clear();
-            showLogs();
+            showSolveLogs();
             isRunning = true;
             solvedInRow = 0;
             
@@ -690,7 +895,7 @@
                 } catch(e) {
                     log_line('خطأ: ' + e.message, 'err');
                 }
-                await sleep(400);
+                await sleep(220);
             }
             
             isRunning = false;
@@ -698,13 +903,13 @@
             setTimeout(() => {
                 hideLogs();
                 refreshChapters();
-            }, 2000);
+            }, 1500);
         }
 
         async function solveSingle(chapId, chapNum) {
             if (isRunning) return;
             log_clear();
-            showLogs();
+            showSolveLogs();
             isRunning = true;
             
             log_line('🚀 بدء حل المرحلة ' + chapNum, 'header');
@@ -717,7 +922,7 @@
             setTimeout(() => {
                 hideLogs();
                 refreshChapters();
-            }, 2000);
+            }, 1500);
         }
 
         function logout() {
@@ -783,7 +988,7 @@
                     try {
                         AndroidBridge.setCookie('student_selected_content_id', currentCourse);
                         AndroidBridge.request("PUT", BASE + "/api/study/students/lectures/" + lec.id, null);
-                        await sleep(150);
+                        await sleep(90);
                         
                         let lecRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/lectures/" + lec.id, null));
                         if (lecRes && lecRes.status === 200) {
@@ -800,14 +1005,14 @@
                                             value: { try: { lang: lang, answer: codes[0].model_answer }}
                                         });
                                         AndroidBridge.request("PUT", BASE + "/api/study/students/lecture-talks/" + talk.id, payload);
-                                        await sleep(100);
+                                        await sleep(60);
                                     }
                                 }
                             }
                         }
                         
                         AndroidBridge.request("PUT", BASE + "/api/study/students/lectures/" + lec.id + "/complete", null);
-                        await sleep(150);
+                        await sleep(90);
                     } catch(e) {}
                 }
                 
@@ -844,7 +1049,7 @@
                 AndroidBridge.setCookie('student_selected_content_id', currentCourse);
                 AndroidBridge.request("DELETE", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
                 AndroidBridge.request("PUT", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
-                await sleep(200);
+                await sleep(120);
                 
                 for (let item of questions) {
                     if (!isRunning) return -1;
@@ -856,10 +1061,10 @@
                             AndroidBridge.request("PUT", BASE + ep + "/" + item.id + "/answer/description", JSON.stringify({answer_code: "let _x=0;"}));
                         }
                     } catch(e) {}
-                    await sleep(80);
+                    await sleep(45);
                 }
                 
-                await sleep(300);
+                await sleep(180);
                 
                 let answers = {};
                 AndroidBridge.setCookie('student_selected_content_id', currentCourse);
@@ -888,7 +1093,7 @@
                 AndroidBridge.setCookie('student_selected_content_id', currentCourse);
                 AndroidBridge.request("DELETE", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
                 AndroidBridge.request("PUT", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
-                await sleep(200);
+                await sleep(120);
                 
                 let solved = 0;
                 for (let item of questions) {
@@ -909,10 +1114,10 @@
                             solved++;
                         } catch(e) {}
                     }
-                    await sleep(80);
+                    await sleep(45);
                 }
                 
-                await sleep(400);
+                await sleep(220);
                 
                 AndroidBridge.setCookie('student_selected_content_id', currentCourse);
                 let finalRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/chapters/" + chapId + "/" + prefix + "/result", null));

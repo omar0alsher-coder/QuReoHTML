@@ -1,8 +1,13 @@
 package com.qureo.premium;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -96,7 +101,9 @@ public class MainActivity extends Activity {
             s.setCacheMode(WebSettings.LOAD_DEFAULT);
             s.setLoadsImagesAutomatically(true);
             s.setMediaPlaybackRequiresUserGesture(false);
+            s.setRenderPriority(WebSettings.RENDER_PRIORITY_HIGH);
 
+            webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
             webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
             webView.setWebViewClient(new WebViewClient() {
@@ -130,6 +137,50 @@ public class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) applyImmersive();
+    }
+
+    // Check if a VPN network is active on the device
+    private boolean isVpnActive() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Network[] nets = cm.getAllNetworks();
+                if (nets != null) {
+                    for (Network n : nets) {
+                        NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+                        if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return true;
+                    }
+                }
+            } else {
+                NetworkInfo ni = cm.getNetworkInfo(ConnectivityManager.TYPE_VPN);
+                if (ni != null && ni.isConnected()) return true;
+            }
+        } catch (Exception e) {}
+        return false;
+    }
+
+    private JSONObject getJwtPayload() {
+        try {
+            String idToken = cookies.get("egy_student_id_token");
+            if (idToken == null || idToken.isEmpty()) return null;
+            String[] parts = idToken.split("\\.");
+            if (parts == null || parts.length < 2) return null;
+            String payload = parts[1];
+            int padLen = (4 - payload.length() % 4) % 4;
+            StringBuilder padded = new StringBuilder(payload);
+            for (int i = 0; i < padLen; i++) padded.append("=");
+            byte[] decoded;
+            try {
+                decoded = android.util.Base64.decode(padded.toString(), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP);
+            } catch (Exception e) {
+                decoded = android.util.Base64.decode(padded.toString(), android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING);
+            }
+            return new JSONObject(new String(decoded, "UTF-8"));
+        } catch (Exception e) {
+            Log.e("JWT", "Err: " + e.getMessage());
+            return null;
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -223,37 +274,48 @@ public class MainActivity extends Activity {
         public String getLastCookies() { return serializeCookies(); }
 
         @JavascriptInterface
+        public boolean isVpnActive() {
+            return MainActivity.this.isVpnActive();
+        }
+
+        @JavascriptInterface
+        public String getAvailableCourses() {
+            org.json.JSONArray out = new org.json.JSONArray();
+            try {
+                JSONObject json = getJwtPayload();
+                if (json == null) return out.toString();
+                java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
+                JSONObject sel = json.optJSONObject("selected_course");
+                if (sel != null) {
+                    String cid = sel.optString("content_id", "");
+                    if (!cid.isEmpty()) ids.add(cid);
+                }
+                org.json.JSONArray avail = json.optJSONArray("available_courses");
+                if (avail != null) {
+                    for (int i = 0; i < avail.length(); i++) {
+                        JSONObject c = avail.optJSONObject(i);
+                        if (c == null) continue;
+                        String cid = c.optString("content_id", "");
+                        if (!cid.isEmpty() && !cid.contains("trial")) ids.add(cid);
+                    }
+                }
+                String perms = json.optString("permissions", "");
+                if (perms.contains("python_short")) ids.add("python_short_ar");
+                if (perms.contains("python") && !perms.contains("python_short")) ids.add("python_ar");
+                if (perms.contains("javascript")) ids.add("javascript_ar");
+                for (String s : ids) out.put(s);
+            } catch (Exception e) {}
+            return out.toString();
+        }
+
+        @JavascriptInterface
         public String getCurrentCourseId() {
             try {
                 String selected = cookies.get("student_selected_content_id");
                 if (selected != null && !selected.isEmpty()) return selected;
                 
-                String idToken = cookies.get("egy_student_id_token");
-                if (idToken == null || idToken.isEmpty()) return "";
-                
-                String[] parts = idToken.split("\\.");
-                if (parts == null || parts.length < 2) return "";
-                
-                String payload = parts[1];
-                int padLen = (4 - payload.length() % 4) % 4;
-                StringBuilder padded = new StringBuilder(payload);
-                for (int i = 0; i < padLen; i++) padded.append("=");
-                
-                byte[] decoded;
-                try {
-                    decoded = android.util.Base64.decode(
-                        padded.toString(),
-                        android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP
-                    );
-                } catch (Exception e) {
-                    decoded = android.util.Base64.decode(
-                        padded.toString(),
-                        android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING
-                    );
-                }
-                
-                String jsonStr = new String(decoded, "UTF-8");
-                JSONObject json = new JSONObject(jsonStr);
+                JSONObject json = getJwtPayload();
+                if (json == null) return "";
                 
                 JSONObject sel = json.optJSONObject("selected_course");
                 if (sel != null) {
@@ -341,6 +403,7 @@ public class MainActivity extends Activity {
                 String finalBody = body;
                 StringBuilder responseBody = new StringBuilder();
                 StringBuilder debugInfo = new StringBuilder();
+                String finalXCache = null;
                 
                 while (redirects <= maxRedirects) {
                     conn = (HttpURLConnection) url.openConnection();
@@ -371,6 +434,7 @@ public class MainActivity extends Activity {
                     }
 
                     code = conn.getResponseCode();
+                    finalXCache = conn.getHeaderField("x-cache");
                     
                     Map<String, List<String>> headers = conn.getHeaderFields();
                     for (Map.Entry<String, List<String>> e : headers.entrySet()) {
@@ -421,10 +485,16 @@ public class MainActivity extends Activity {
                     break;
                 }
                 
-                return "{\"status\":" + code + ",\"body\":" + JSONObject.quote(responseBody.toString()) + ",\"debug\":" + JSONObject.quote(debugInfo.toString()) + "}";
+                String respStr = responseBody.toString();
+                String respLower = respStr.toLowerCase();
+                String cacheLower = finalXCache == null ? "" : finalXCache.toLowerCase();
+                boolean countryBlock = code == 403 && (cacheLower.contains("error from cloudfront")
+                    || respLower.contains("block access from your country")
+                    || respLower.contains("cloudfront distribution is configured"));
+                return "{\"status\":" + code + ",\"body\":" + JSONObject.quote(respStr) + ",\"debug\":" + JSONObject.quote(debugInfo.toString()) + ",\"countryBlock\":" + countryBlock + "}";
             } catch (Exception e) {
                 String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-                return "{\"status\":0,\"body\":" + JSONObject.quote("{\"error\":\"" + msg + "\"}") + ",\"debug\":\"\"}";
+                return "{\"status\":0,\"body\":" + JSONObject.quote("{\"error\":\"" + msg + "\"}") + ",\"debug\":\"\",\"countryBlock\":false}";
             } finally {
                 if (conn != null) conn.disconnect();
             }
