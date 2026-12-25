@@ -4,6 +4,9 @@
 set -euo pipefail
 
 API="https://console.altare.gg/api"
+if [ -z "${ALTARE_TOKEN:-}" ]; then
+  printf 'ALTARE_TOKEN: '; read -rs ALTARE_TOKEN; echo
+fi
 : "${ALTARE_TOKEN:?Set ALTARE_TOKEN first}"
 SRC="${SRC:-https://raw.githubusercontent.com/omar0alsher-coder/QuReoHTML/ahmed-ultimate/server/index.js}"
 WANT_SRV="${ALTARE_SERVER_ID:-a309ce35-218e-4909-8c07-130d862bdfe0}"
