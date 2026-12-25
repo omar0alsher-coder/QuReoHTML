@@ -1,7 +1,9 @@
 package com.qureo.premium;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -57,21 +59,21 @@ public class MainActivity extends Activity {
             getWindow().setAttributes(params);
         }
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        getWindow().getDecorView().setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-            | View.SYSTEM_UI_FLAG_FULLSCREEN
-            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-        );
+        applyImmersive();
         getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            getWindow().setStatusBarContrastEnforced(false);
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
         
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setBackgroundColor(Color.parseColor("#0f172a"));
+        layout.setBackgroundColor(Color.parseColor("#020617"));
 
         webView = new WebView(this);
         webView.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f));
-        webView.setBackgroundColor(Color.parseColor("#0f172a"));
+        webView.setBackgroundColor(Color.parseColor("#020617"));
         layout.addView(webView);
 
         try {
@@ -91,9 +93,26 @@ public class MainActivity extends Activity {
             s.setAllowFileAccessFromFileURLs(true);
             s.setAllowUniversalAccessFromFileURLs(true);
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+            s.setCacheMode(WebSettings.LOAD_DEFAULT);
+            s.setLoadsImagesAutomatically(true);
+            s.setMediaPlaybackRequiresUserGesture(false);
 
+            webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
-            webView.setWebViewClient(new WebViewClient());
+            webView.setWebViewClient(new WebViewClient() {
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                    if (url != null && !url.startsWith("file://") && !url.startsWith("about:")) {
+                        if (url.contains("t.me/") || url.contains("telegram")) {
+                            openTelegram(url);
+                        } else {
+                            openUrl(url);
+                        }
+                        return true;
+                    }
+                    return false;
+                }
+            });
             webView.setWebChromeClient(new WebChromeClient());
             webView.loadUrl("file:///android_asset/index.html");
         } catch (Exception e) {}
@@ -104,6 +123,48 @@ public class MainActivity extends Activity {
                 loadRewarded();
                 loadAppOpen();
             });
+        } catch (Exception e) {}
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) applyImmersive();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applyImmersive() {
+        getWindow().getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_FULLSCREEN
+            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        );
+    }
+
+    // Open the Telegram app if it is installed, otherwise open the link in a browser
+    private void openTelegram(String url) {
+        if (url == null) return;
+        String[] pkgs = { "org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.plus", "org.thunderdog.challegram" };
+        for (String pkg : pkgs) {
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                i.setPackage(pkg);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+                return;
+            } catch (Exception e) {}
+        }
+        openUrl(url);
+    }
+
+    private void openUrl(String url) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
         } catch (Exception e) {}
     }
 
@@ -218,6 +279,11 @@ public class MainActivity extends Activity {
                 Log.e("CourseId", "Err: " + e.getMessage());
             }
             return "";
+        }
+
+        @JavascriptInterface
+        public void openTelegram(String url) {
+            runOnUiThread(() -> MainActivity.this.openTelegram(url));
         }
 
         @JavascriptInterface
