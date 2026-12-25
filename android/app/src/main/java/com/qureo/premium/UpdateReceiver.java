@@ -19,7 +19,7 @@ import org.json.JSONObject;
  * No extra libraries needed.
  */
 public class UpdateReceiver extends BroadcastReceiver {
-    private static final long INTERVAL_MS = 15 * 60 * 1000L;
+    private static final long INTERVAL_MS = 5 * 60 * 1000L;
 
     public static void schedule(Context ctx) {
         try {

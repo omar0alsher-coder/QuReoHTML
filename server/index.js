@@ -28,13 +28,13 @@ if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 function defaultState() {
   return {
     adminPassword: crypto.randomBytes(4).toString('hex'),
-    app: { versionCode: 0, versionName: '', size: 0, notes: '', uploadedAt: 0 },
+    app: { versionCode: 0, versionName: '', size: 0, notes: '', uploadedAt: 0, downloadUrl: '' },
     minVersionCode: 0,
     nextNotifId: 1,
     notifications: [],
     reports: [],
     devices: {},
-    stats: { downloads: 0 }
+    stats: { downloads: 0, opensToday: 0, opensDate: '', solvedToday: 0, solvedDate: '' }
   };
 }
 
@@ -44,8 +44,8 @@ function loadState() {
     if (fs.existsSync(DB_PATH)) {
       const raw = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
       state = Object.assign(defaultState(), raw);
-      state.app = Object.assign({ versionCode: 0, versionName: '', size: 0, notes: '', uploadedAt: 0 }, raw.app || {});
-      state.stats = Object.assign({ downloads: 0 }, raw.stats || {});
+      state.app = Object.assign({ versionCode: 0, versionName: '', size: 0, notes: '', uploadedAt: 0, downloadUrl: '' }, raw.app || {});
+      state.stats = Object.assign({ downloads: 0, opensToday: 0, opensDate: '', solvedToday: 0, solvedDate: '' }, raw.stats || {});
       if (!state.nextNotifId) state.nextNotifId = 1;
       if (!Array.isArray(state.notifications)) state.notifications = [];
       if (!Array.isArray(state.reports)) state.reports = [];
@@ -181,7 +181,7 @@ function handleUpdate(req, res, u) {
       versionCode: app.versionCode,
       versionName: app.versionName,
       size: app.size,
-      url: baseUrl(req) + '/api/app.apk',
+      url: (app.downloadUrl && /^https?:\/\//i.test(app.downloadUrl)) ? app.downloadUrl : (baseUrl(req) + '/api/app.apk'),
       notes: app.notes || '',
       uploadedAt: app.uploadedAt
     } : null,
@@ -290,12 +290,38 @@ function handleDevice(req, res) {
   readJson(req, 16384).then(body => {
     const deviceId = str(body && body.deviceId, 80);
     if (!deviceId) return send(res, 400, { error: 'device_required' });
-    const d = state.devices[deviceId] || { firstSeen: Date.now() };
+    const today = new Date().toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const d = state.devices[deviceId] || { firstSeen: Date.now(), firstSeenDate: today };
+    if (!d.firstSeen) d.firstSeen = Date.now();
+    if (!d.firstSeenDate) d.firstSeenDate = today;
     d.lastSeen = Date.now();
+    if (state.stats.opensDate !== today) { state.stats.opensDate = today; state.stats.opensToday = 0; }
+    if (d.openedDate !== today) { d.openedDate = today; state.stats.opensToday = (state.stats.opensToday || 0) + 1; }
     if (body.appVersion) d.appVersion = str(body.appVersion, 40);
     if (body.versionCode) d.versionCode = parseInt(body.versionCode, 10) || 0;
     if (body.platform) d.platform = str(body.platform, 30);
     state.devices[deviceId] = d;
+    saveState();
+    send(res, 200, { ok: true });
+  }).catch(() => send(res, 400, { error: 'bad_request' }));
+}
+
+function handleSolve(req, res) {
+  readJson(req, 16384).then(body => {
+    const deviceId = str(body && body.deviceId, 80);
+    if (!deviceId) return send(res, 400, { error: 'device_required' });
+    const count = Math.max(0, parseInt(body && body.count, 10) || 0);
+    const today = new Date().toISOString().slice(0, 10);
+    const d = state.devices[deviceId] || { firstSeen: Date.now(), firstSeenDate: today };
+    if (!d.firstSeen) d.firstSeen = Date.now();
+    if (!d.firstSeenDate) d.firstSeenDate = today;
+    d.lastSeen = Date.now();
+    if (d.solvedDate !== today) { d.solvedDate = today; d.solvedStages = 0; }
+    d.solvedStages = (d.solvedStages || 0) + count;
+    state.devices[deviceId] = d;
+    if (state.stats.solvedDate !== today) { state.stats.solvedDate = today; state.stats.solvedToday = 0; }
+    state.stats.solvedToday = (state.stats.solvedToday || 0) + count;
     saveState();
     send(res, 200, { ok: true });
   }).catch(() => send(res, 400, { error: 'bad_request' }));
@@ -349,7 +375,22 @@ function handleAdmin(req, res, u) {
       notifications: state.notifications.slice().reverse().filter(n => !n.targetDevice),
       reports,
       deviceCount: Object.keys(state.devices).length,
-      stats: state.stats || { downloads: 0 },
+      stats: state.stats || { downloads: 0, opensToday: 0, opensDate: '', solvedToday: 0, solvedDate: '' },
+      computed: (function() {
+        const now = Date.now();
+        const today = new Date().toISOString().slice(0, 10);
+        const yday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        let activeNow = 0, opensToday = 0, newToday = 0, newYest = 0, solvedToday = 0;
+        for (const id in state.devices) {
+          const d = state.devices[id];
+          if (d.lastSeen && now - d.lastSeen < 5 * 60 * 1000) activeNow++;
+          if (d.firstSeenDate === today) newToday++;
+          if (d.firstSeenDate === yday) newYest++;
+        }
+        if (state.stats.opensDate === today) opensToday = state.stats.opensToday || 0;
+        if (state.stats.solvedDate === today) solvedToday = state.stats.solvedToday || 0;
+        return { activeNow, opensToday, newToday, newYest, solvedToday };
+      })(),
       openReports: reports.filter(r => r.status === 'open' && r.needsReply).length
     });
   }
@@ -403,6 +444,7 @@ function handleAdmin(req, res, u) {
       if (!body) return send(res, 400, { error: 'bad_json' });
       if (body.notes != null) state.app.notes = str(body.notes, 2000);
       if (body.versionName) state.app.versionName = str(body.versionName, 40);
+      if (body.downloadUrl != null) state.app.downloadUrl = str(body.downloadUrl, 500);
       if (body.minVersionCode != null) state.minVersionCode = Math.max(0, parseInt(body.minVersionCode, 10) || 0);
       saveState();
       send(res, 200, { ok: true, app: state.app });
@@ -462,6 +504,18 @@ function handleAdmin(req, res, u) {
     return send(res, 200, { ok: true, status: r.status });
   }
 
+  if (p === '/admin/api/notify-device' && req.method === 'POST') {
+    return readJson(req).then(body => {
+      const deviceId = str(body && body.deviceId, 80);
+      if (!deviceId) return send(res, 400, { error: 'device_required' });
+      const title = str(body && body.title, 120) || 'إشعار';
+      const message = str(body && body.body, 1000);
+      const n = pushNotification({ title, body: message, kind: body.kind || 'general', targetDevice: deviceId });
+      saveState();
+      send(res, 200, { ok: true, notification: n });
+    });
+  }
+
   if (p === '/admin/api/password' && req.method === 'POST') {
     return readJson(req).then(body => {
       const cur = str(body && body.current, 200);
@@ -504,6 +558,7 @@ const server = http.createServer((req, res) => {
     if (p === '/api/reports/ack' && req.method === 'POST') return handleAck(req, res);
     if (p === '/api/notifications' && req.method === 'GET') return handleNotifications(req, res, u);
     if (p === '/api/device' && req.method === 'POST') return handleDevice(req, res);
+    if (p === '/api/solve' && req.method === 'POST') return handleSolve(req, res);
     if (p === '/privacy' || p === '/privacy.html') return sendHtml(res, 200, PRIVACY_HTML);
     if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }
 
@@ -591,71 +646,67 @@ const ADMIN_HTML = `<!DOCTYPE html>
 <title>ALSHER X — لوحة التحكم</title>
 <style>
 * { box-sizing: border-box; }
-:root {
-  --bg: #020617;
-  --card: rgba(15,23,42,.78);
-  --card2: rgba(30,41,59,.6);
-  --border: rgba(0,242,254,.18);
-  --cyan: #22d3ee;
-  --blue: #2563eb;
-  --muted: #94a3b8;
-  --text: #e2e8f0;
-}
-body { margin:0; font-family: system-ui, Tahoma, Arial, sans-serif; background: radial-gradient(circle at 20% 0%, #0c2544 0%, #04101f 45%, #020617 100%); color: var(--text); min-height: 100vh; }
-.wrap { max-width: 980px; margin: 0 auto; padding: 20px 16px 70px; }
-h1 { font-size: 24px; margin: 6px 0; font-weight: 900; }
+:root { --bg:#020617; --card:rgba(15,23,42,.85); --border:rgba(0,242,254,.2); --cyan:#22d3ee; --muted:#94a3b8; --text:#e2e8f0; }
+body { margin:0; font-family: system-ui, Tahoma, Arial, sans-serif; background: radial-gradient(circle at 20% 0%, #0c2544 0%, #04101f 45%, #020617 100%); color: var(--text); min-height:100vh; font-size:16px; }
+.wrap { max-width: 1100px; margin:0 auto; padding:20px 16px 80px; }
+h1 { font-size:28px; margin:6px 0; font-weight:900; }
+h2 { font-size:20px; }
 .cyan { color: var(--cyan); }
-.muted { color: var(--muted); font-size: 12px; }
-.card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 18px; margin-top: 14px; backdrop-filter: blur(8px); box-shadow: 0 10px 40px rgba(0,0,0,.35); }
-.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.grow { flex: 1; min-width: 0; }
-input, textarea, select { width: 100%; background: rgba(2,6,23,.7); border: 1px solid rgba(148,163,184,.22); color: #f1f5f9; border-radius: 12px; padding: 11px 13px; font-family: inherit; font-size: 14px; transition: border .2s, box-shadow .2s; }
-input:focus, textarea:focus, select:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,242,254,.12); }
-button { border: 0; cursor: pointer; border-radius: 12px; padding: 11px 18px; font-weight: 800; font-size: 14px; font-family: inherit; color: #fff; background: linear-gradient(135deg,#00c6ff,#2563eb); box-shadow: 0 8px 24px rgba(0,198,255,.22); transition: transform .15s, filter .15s; }
-button:hover { filter: brightness(1.08); }
-button:active { transform: translateY(1px); }
-button.ghost { background: rgba(148,163,184,.14); color: #cbd5e1; box-shadow: none; }
-button.danger { background: rgba(239,68,68,.18); color: #fca5a5; box-shadow: none; }
-button.small { padding: 6px 12px; font-size: 12px; }
-.tabs { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
-.tab { padding: 9px 16px; border-radius: 999px; background: rgba(30,41,59,.7); border: 1px solid rgba(148,163,184,.18); color: #94a3b8; font-weight: 800; font-size: 13px; cursor: pointer; transition: all .2s; }
-.tab.active { background: linear-gradient(135deg,#00c6ff,#2563eb); color: #fff; border-color: transparent; box-shadow: 0 6px 18px rgba(0,198,255,.25); }
-.hidden { display: none !important; }
-.msg { padding: 10px 12px; border-radius: 10px; margin-top: 10px; font-weight: 700; font-size: 13px; }
-.msg.ok { background: rgba(16,185,129,.14); color: #6ee7b7; }
-.msg.err { background: rgba(239,68,68,.14); color: #fca5a5; }
-.stat { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
-.stat .box { background: rgba(2,6,23,.65); border: 1px solid var(--border); border-radius: 14px; padding: 14px; text-align: center; }
-.stat .num { font-size: 24px; font-weight: 900; color: var(--cyan); }
-.stat .lbl { font-size: 11px; color: var(--muted); font-weight: 700; }
-.bubble { max-width: 88%; padding: 10px 13px; border-radius: 15px; font-size: 13.5px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; margin-top: 8px; }
-.bubble.user { background: rgba(30,41,59,.9); border: 1px solid rgba(148,163,184,.2); }
-.bubble.admin { background: rgba(0,242,254,.12); border: 1px solid rgba(0,242,254,.3); margin-right: auto; }
-.bar { height: 10px; border-radius: 999px; background: rgba(2,6,23,.75); overflow: hidden; border: 1px solid rgba(255,255,255,.08); margin-top: 10px; }
-.bar > div { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg,#00f2fe,#4facfe,#7c3aed); transition: width .2s; }
-.chat-thread { background: rgba(2,6,23,.55); border: 1px solid rgba(148,163,184,.18); border-radius: 14px; padding: 12px; max-height: 260px; overflow-y: auto; }
-.chat-input { display: flex; gap: 8px; margin-top: 8px; }
-.chat-input textarea { flex: 1; min-height: 44px; resize: vertical; }
-.report-card { background: rgba(2,6,23,.5); border: 1px solid rgba(148,163,184,.18); border-radius: 16px; padding: 14px; margin-top: 12px; }
-.badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 900; }
-.badge.open { background: rgba(245,158,11,.15); color: #fbbf24; }
-.badge.closed { background: rgba(148,163,184,.15); color: #cbd5e1; }
-@media (max-width: 600px) { .stat { grid-template-columns: 1fr 1fr; } }
+.muted { color: var(--muted); font-size:14px; }
+.card { background: var(--card); border:1px solid var(--border); border-radius:22px; padding:20px; margin-top:16px; backdrop-filter: blur(8px); box-shadow:0 10px 40px rgba(0,0,0,.35); }
+.row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.grow { flex:1; min-width:0; }
+input, textarea, select { width:100%; background:rgba(2,6,23,.7); border:1px solid rgba(148,163,184,.22); color:#f1f5f9; border-radius:14px; padding:13px 15px; font-family:inherit; font-size:16px; }
+input:focus, textarea:focus, select:focus { outline:none; border-color:var(--cyan); box-shadow:0 0 0 3px rgba(0,242,254,.12); }
+button { border:0; cursor:pointer; border-radius:14px; padding:13px 20px; font-weight:800; font-size:16px; font-family:inherit; color:#fff; background:linear-gradient(135deg,#00c6ff,#2563eb); box-shadow:0 8px 24px rgba(0,198,255,.22); transition:transform .15s, filter .15s; }
+button:hover { filter:brightness(1.08); }
+button:active { transform:translateY(1px); }
+button.ghost { background:rgba(148,163,184,.14); color:#cbd5e1; box-shadow:none; }
+button.danger { background:rgba(239,68,68,.18); color:#fca5a5; box-shadow:none; }
+button.small { padding:8px 14px; font-size:14px; }
+.tabs { display:flex; gap:10px; margin-top:18px; flex-wrap:wrap; }
+.tab { padding:12px 20px; border-radius:999px; background:rgba(30,41,59,.7); border:1px solid rgba(148,163,184,.18); color:#94a3b8; font-weight:800; font-size:15px; cursor:pointer; transition:all .2s; }
+.tab.active { background:linear-gradient(135deg,#00c6ff,#2563eb); color:#fff; border-color:transparent; box-shadow:0 6px 18px rgba(0,198,255,.25); }
+.hidden { display:none !important; }
+.msg { padding:12px 14px; border-radius:12px; margin-top:12px; font-weight:700; font-size:15px; }
+.msg.ok { background:rgba(16,185,129,.14); color:#6ee7b7; }
+.msg.err { background:rgba(239,68,68,.14); color:#fca5a5; }
+.stat { display:grid; grid-template-columns: repeat(4,1fr); gap:12px; }
+.stat .box { background:rgba(2,6,23,.65); border:1px solid var(--border); border-radius:16px; padding:18px; text-align:center; }
+.stat .num { font-size:30px; font-weight:900; color:var(--cyan); }
+.stat .lbl { font-size:13px; color:var(--muted); font-weight:700; }
+@media (max-width: 800px) { .stat { grid-template-columns:1fr 1fr; } }
+.bubble { max-width:90%; padding:12px 15px; border-radius:16px; font-size:15px; line-height:1.7; white-space:pre-wrap; word-break:break-word; margin-top:8px; }
+.bubble.user { background:rgba(30,41,59,.9); border:1px solid rgba(148,163,184,.2); }
+.bubble.admin { background:rgba(0,242,254,.12); border:1px solid rgba(0,242,254,.3); margin-right:auto; }
+.bar { height:12px; border-radius:999px; background:rgba(2,6,23,.75); overflow:hidden; border:1px solid rgba(255,255,255,.08); margin-top:12px; }
+.bar > div { height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg,#00f2fe,#4facfe,#7c3aed); transition:width .2s; }
+.chat-thread { background:rgba(2,6,23,.55); border:1px solid rgba(148,163,184,.18); border-radius:16px; padding:14px; max-height:300px; overflow-y:auto; }
+.chat-input { display:flex; gap:8px; margin-top:8px; }
+.chat-input textarea { flex:1; min-height:50px; resize:vertical; }
+.report-card { background:rgba(2,6,23,.5); border:1px solid rgba(148,163,184,.18); border-radius:18px; padding:16px; margin-top:14px; }
+.badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:900; }
+.badge.open { background:rgba(245,158,11,.15); color:#fbbf24; }
+.badge.closed { background:rgba(148,163,184,.15); color:#cbd5e1; }
+.circle { width:90px; height:90px; }
+.circle svg { transform:rotate(-90deg); }
+.circle .bg { fill:none; stroke:rgba(255,255,255,.08); stroke-width:8; }
+.circle .fg { fill:none; stroke:#22d3ee; stroke-width:8; stroke-linecap:round; transition:stroke-dashoffset .2s; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div id="loginView">
-    <div class="card" style="margin-top: 70px; text-align: center; max-width: 440px; margin-left:auto;margin-right:auto;">
-      <div style="width:74px;height:74px;border-radius:22px;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#00c6ff,#2563eb);box-shadow:0 12px 34px rgba(0,198,255,.35);">
-        <span style="font-size:34px;font-weight:900;color:#fff;">X</span>
+    <div class="card" style="margin-top:80px; text-align:center; max-width:460px; margin-left:auto; margin-right:auto;">
+      <div style="width:80px;height:80px;border-radius:24px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#00c6ff,#2563eb);box-shadow:0 12px 34px rgba(0,198,255,.35);">
+        <span style="font-size:38px;font-weight:900;color:#fff;">X</span>
       </div>
       <h1>ALSHER <span class="cyan">X</span></h1>
       <div class="muted">لوحة تحكم التطبيق</div>
-      <form id="loginForm" style="margin-top: 20px; text-align: right;">
+      <form id="loginForm" style="margin-top:22px; text-align:right;">
         <label>كلمة المرور</label>
         <input id="loginPass" type="password" placeholder="كلمة مرور اللوحة" autocomplete="current-password">
-        <button type="submit" style="width:100%;margin-top:16px;">دخول</button>
+        <button type="submit" style="width:100%;margin-top:18px;">دخول</button>
         <div id="loginMsg" class="msg err hidden"></div>
       </form>
     </div>
@@ -672,32 +723,26 @@ button.small { padding: 6px 12px; font-size: 12px; }
 </div>
 
 <script>
-console.log('ADMIN SCRIPT START');
 var tab = 'updates';
 var st = null;
+var refreshTimer = null;
 
-function esc(s) { return String(s == null ? '' : s).replace(/[&<>\"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]; }); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>\"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
 function api(method, path, body) {
-  return fetch(path, {
-    method: method, credentials: 'same-origin',
-    headers: body ? { 'Content-Type': 'application/json' } : {},
-    body: body ? JSON.stringify(body) : undefined
-  }).then(function(r){
-    return r.json().catch(function(){ return {}; }).then(function(j){
-      if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
-      return j;
-    });
-  });
+  return fetch(path, { method: method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
+    .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); });
 }
 
 function showLogin() {
   document.getElementById('loginView').classList.remove('hidden');
   document.getElementById('mainView').classList.add('hidden');
+  if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
 }
 function showMain() {
   document.getElementById('loginView').classList.add('hidden');
   document.getElementById('mainView').classList.remove('hidden');
+  if (!refreshTimer) refreshTimer = setInterval(load, 2000);
 }
 
 function doLogin(e) {
@@ -706,29 +751,16 @@ function doLogin(e) {
   var msg = document.getElementById('loginMsg');
   msg.classList.add('hidden');
   if (!pass) return;
-  api('POST', '/admin/api/login', { password: pass }).then(function(){
-    document.getElementById('loginPass').value = '';
-    load();
-  }).catch(function(err){
-    msg.textContent = (err.message === 'wrong_password') ? 'كلمة المرور غير صحيحة' : ('خطأ: ' + err.message);
-    msg.classList.remove('hidden');
-  });
+  api('POST', '/admin/api/login', { password: pass }).then(function(){ document.getElementById('loginPass').value = ''; load(); })
+    .catch(function(err){ msg.textContent = (err.message === 'wrong_password') ? 'كلمة المرور غير صحيحة' : ('خطأ: ' + err.message); msg.classList.remove('hidden'); });
 }
-
 function doLogout() {
   api('POST', '/admin/api/logout', {}).then(function(){ st = null; showLogin(); }).catch(function(){});
 }
 
 function load() {
-  return api('GET', '/admin/api/state').then(function(data){
-    st = data;
-    showMain();
-    render();
-  }).catch(function(err){
-    console.error('load error:', err && err.message);
-    st = null;
-    showLogin();
-  });
+  return api('GET', '/admin/api/state').then(function(data){ st = data; showMain(); render(); })
+    .catch(function(err){ console.error('load error:', err && err.message); st = null; showLogin(); });
 }
 
 function render() {
@@ -737,7 +769,7 @@ function render() {
     { id: 'updates', label: 'التحديثات' },
     { id: 'notifs', label: 'الإشعارات' },
     { id: 'reports', label: 'البلاغات' },
-    { id: 'settings', label: 'الإعدادات' }
+    { id: 'settings', label: 'الإحصائيات' }
   ];
   var tabsHtml = '';
   for (var i = 0; i < tabs.length; i++) {
@@ -745,50 +777,58 @@ function render() {
   }
   document.getElementById('tabs').innerHTML = tabsHtml;
   var btns = document.querySelectorAll('#tabs .tab');
-  for (var i = 0; i < btns.length; i++) {
-    btns[i].onclick = function(){ tab = this.getAttribute('data-tab'); render(); };
-  }
+  for (var i = 0; i < btns.length; i++) btns[i].onclick = function(){ tab = this.getAttribute('data-tab'); render(); };
   var c = document.getElementById('content');
   if (tab === 'updates') c.innerHTML = renderUpdates();
   else if (tab === 'notifs') c.innerHTML = renderNotifs();
   else if (tab === 'reports') c.innerHTML = renderReports();
   else c.innerHTML = renderSettings();
   bindEvents();
+  initIcons();
 }
 
 function bindEvents() {
   var els = document.querySelectorAll('[data-del]');
-  for (var i = 0; i < els.length; i++) {
-    els[i].onclick = function(){ delNotif(this.getAttribute('data-del')); };
-  }
+  for (var i = 0; i < els.length; i++) els[i].onclick = function(){ delNotif(this.getAttribute('data-del')); };
   els = document.querySelectorAll('[data-close]');
-  for (var i = 0; i < els.length; i++) {
-    els[i].onclick = function(){ toggleClose(this.getAttribute('data-close')); };
-  }
+  for (var i = 0; i < els.length; i++) els[i].onclick = function(){ toggleClose(this.getAttribute('data-close')); };
   els = document.querySelectorAll('[data-send]');
-  for (var i = 0; i < els.length; i++) {
-    els[i].onclick = function(){ sendChat(this.getAttribute('data-send')); };
-  }
+  for (var i = 0; i < els.length; i++) els[i].onclick = function(){ sendChat(this.getAttribute('data-send')); };
+  els = document.querySelectorAll('[data-notify]');
+  for (var i = 0; i < els.length; i++) els[i].onclick = function(){ sendPrivateNotif(this.getAttribute('data-notify')); };
 }
+
+function initIcons() { try { if (window.lucide) lucide.createIcons(); } catch(e) {} }
 
 function renderUpdates() {
   var a = (st && st.app) ? st.app : {};
-  var html = '<div class="card"><div class="row"><b style="font-size:16px;">النسخة الحالية على الخادم</b></div>';
-  html += '<div style="margin-top:10px;">' + (a.hasApk ? ('الإصدار: <b>' + esc(a.versionName) + '</b> (code ' + esc(a.versionCode) + ')') : 'لا يوجد APK') + '</div>';
+  var html = '';
+  html += '<div class="card"><div class="row"><b style="font-size:20px;">النسخة الحالية على الخادم</b></div>';
+  html += '<div style="margin-top:12px; font-size:18px;">' + (a.hasApk ? ('الإصدار: <b>' + esc(a.versionName) + '</b> (code ' + esc(a.versionCode) + ') — ' + esc(Math.round((a.size||0)/1024/1024*10)/10) + ' MB') : 'لا يوجد APK') + '</div>';
+  if (a.downloadUrl) html += '<div class="muted" style="margin-top:6px;">رابط مباشر: ' + esc(a.downloadUrl) + '</div>';
   html += '</div>';
-  html += '<div class="card"><b style="font-size:16px;">رفع تحديث جديد (APK)</b>';
+
+  html += '<div class="card"><b style="font-size:20px;">رفع تحديث جديد (APK)</b>';
   html += '<label>رقم الإصدار (versionCode)</label>';
   html += '<input id="upVc" type="number" value="' + ((a.versionCode || 0) + 1) + '">';
   html += '<label>اسم الإصدار (versionName)</label>';
-  html += '<input id="upVn" type="text" placeholder="مثال: 1.2">';
+  html += '<input id="upVn" type="text" placeholder="مثال: 1.5" value="' + esc(a.versionName || '') + '">';
   html += '<label>ملاحظات</label>';
-  html += '<textarea id="upNotes" placeholder="إصلاحات وتحسينات"></textarea>';
+  html += '<textarea id="upNotes" placeholder="إصلاحات وتحسينات">' + esc(a.notes || '') + '</textarea>';
   html += '<label>ملف APK</label>';
   html += '<input id="upFile" type="file" accept=".apk">';
-  html += '<div class="bar"><div id="upBar"></div></div>';
-  html += '<div class="muted" id="upPct" style="margin-top:6px;">0%</div>';
-  html += '<button id="upBtn" style="width:100%;margin-top:12px;" onclick="doUpload()">رفع ونشر</button>';
+  html += '<div style="display:flex; align-items:center; gap:16px; margin-top:14px;">';
+  html += '<div class="circle"><svg width="90" height="90"><circle class="bg" cx="45" cy="45" r="38"/><circle class="fg" id="upCircle" cx="45" cy="45" r="38" stroke-dasharray="239" stroke-dashoffset="239"/></svg><div id="upPct" style="position:relative; top:-62px; text-align:center; font-size:18px; font-weight:900;">0%</div></div>';
+  html += '<div style="flex:1;"><div class="muted" id="upStatus">0 / 0 ميجا</div><div class="bar"><div id="upBar"></div></div></div>';
+  html += '</div>';
+  html += '<button id="upBtn" style="width:100%;margin-top:14px;" onclick="doUpload()">رفع ونشر</button>';
   html += '<div id="upMsg"></div></div>';
+
+  html += '<div class="card"><b style="font-size:20px;">رابط APK مباشر (بدون رفع)</b>';
+  html += '<label>رابط التحميل</label>';
+  html += '<input id="dlUrl" type="text" placeholder="https://example.com/app.apk" value="' + esc(a.downloadUrl || '') + '">';
+  html += '<button style="width:100%;margin-top:12px;" onclick="saveDlUrl()">حفظ الرابط</button>';
+  html += '<div id="dlMsg"></div></div>';
   return html;
 }
 
@@ -807,17 +847,20 @@ function doUpload() {
   xhr.open('POST', '/admin/api/upload');
   xhr.setRequestHeader('x-version-code', String(vc));
   xhr.setRequestHeader('x-version-name', encodeURIComponent(vn));
+  var circumference = 2 * Math.PI * 38;
   xhr.upload.onprogress = function(e){
     if (e.lengthComputable) {
       var p = Math.round(e.loaded / e.total * 100);
       document.getElementById('upBar').style.width = p + '%';
+      document.getElementById('upCircle').style.strokeDashoffset = circumference * (1 - p/100);
       document.getElementById('upPct').textContent = p + '%';
+      document.getElementById('upStatus').textContent = (e.loaded/1024/1024).toFixed(1) + ' / ' + (e.total/1024/1024).toFixed(1) + ' ميجا';
     }
   };
   xhr.onload = function(){
     btn.disabled = false;
     if (xhr.status >= 200 && xhr.status < 300) {
-      api('POST', '/admin/api/update-info', { notes: notes }).then(function(){ load(); }).catch(function(){});
+      api('POST', '/admin/api/update-info', { notes: notes, versionName: vn }).then(function(){ load(); }).catch(function(){});
       msg.className = 'msg ok'; msg.textContent = 'تم رفع التحديث ✅';
     } else {
       msg.className = 'msg err'; msg.textContent = 'فشل الرفع: ' + xhr.status;
@@ -827,19 +870,24 @@ function doUpload() {
   xhr.send(f);
 }
 
+function saveDlUrl() {
+  var url = document.getElementById('dlUrl').value.trim();
+  api('POST', '/admin/api/update-info', { downloadUrl: url }).then(function(){ load(); var m=document.getElementById('dlMsg'); m.className='msg ok'; m.textContent='تم حفظ الرابط ✅'; }).catch(function(e){ var m=document.getElementById('dlMsg'); m.className='msg err'; m.textContent='خطأ: '+e.message; });
+}
+
 function renderNotifs() {
   var ns = (st && st.notifications) ? st.notifications : [];
-  var html = '<div class="card"><b style="font-size:16px;">إرسال إشعار</b>';
+  var html = '<div class="card"><b style="font-size:20px;">إرسال إشعار للجميع</b>';
   html += '<label>العنوان</label><input id="notifTitle">';
   html += '<label>النص</label><textarea id="notifBody"></textarea>';
-  html += '<button style="margin-top:12px;" onclick="sendNotif()">إرسال للجميع</button>';
+  html += '<button style="margin-top:14px;" onclick="sendNotif()">إرسال</button>';
   html += '<div id="notifMsg"></div></div>';
-  html += '<div class="card"><b style="font-size:16px;">الإشعارات السابقة</b>';
-  if (ns.length === 0) html += '<div class="muted" style="margin-top:8px;">لا توجد إشعارات</div>';
+  html += '<div class="card"><b style="font-size:20px;">الإشعارات السابقة</b>';
+  if (ns.length === 0) html += '<div class="muted" style="margin-top:10px;">لا توجد إشعارات</div>';
   for (var i = 0; i < ns.length; i++) {
-    html += '<div style="padding:10px 0;border-bottom:1px dashed rgba(148,163,184,.18);">';
-    html += '<b>' + esc(ns[i].title) + '</b><div class="muted">' + esc(ns[i].body) + '</div>';
-    html += '<button class="ghost small" style="margin-top:6px;" data-del="' + ns[i].id + '">حذف</button>';
+    html += '<div style="padding:12px 0;border-bottom:1px dashed rgba(148,163,184,.18);">';
+    html += '<b style="font-size:17px;">' + esc(ns[i].title) + '</b><div class="muted">' + esc(ns[i].body) + '</div>';
+    html += '<button class="ghost small" style="margin-top:8px;" data-del="' + ns[i].id + '">حذف</button>';
     html += '</div>';
   }
   html += '</div>';
@@ -852,34 +900,33 @@ function sendNotif() {
   if (!t || !b) return;
   api('POST', '/admin/api/notification', { title: t, body: b }).then(function(){ load(); }).catch(function(e){ alert(e.message); });
 }
-
 function delNotif(id) {
   api('DELETE', '/admin/api/notification/' + id, {}).then(function(){ load(); }).catch(function(e){ alert(e.message); });
 }
 
 function renderReports() {
   var rs = (st && st.reports) ? st.reports : [];
-  if (rs.length === 0) return '<div class="card"><b style="font-size:16px;">البلاغات</b><div class="muted" style="margin-top:8px;">لا توجد بلاغات</div></div>';
-  var html = '<div class="card"><b style="font-size:16px;">البلاغات</b>';
+  if (rs.length === 0) return '<div class="card"><b style="font-size:20px;">البلاغات</b><div class="muted" style="margin-top:10px;">لا توجد بلاغات</div></div>';
+  var html = '<div class="card"><b style="font-size:20px;">البلاغات</b>';
   for (var i = 0; i < rs.length; i++) {
     var r = rs[i];
-    var needs = r.needsReply ? ' (بحاجة لرد)' : '';
     html += '<div class="report-card">';
-    html += '<div class="row"><b>' + esc(r.name || r.studentId || r.deviceId) + '</b><span class="badge ' + (r.status === 'closed' ? 'closed' : 'open') + '">' + esc(r.status === 'closed' ? 'مغلق' : 'مفتوح') + '</span><span class="muted">' + esc(r.type) + '</span></div>';
-    html += '<div class="muted" style="margin-top:4px;">' + esc(r.message) + '</div>';
-    html += '<div class="chat-thread" style="margin-top:10px;">';
+    html += '<div class="row"><b style="font-size:18px;">' + esc(r.name || r.studentId || r.deviceId) + '</b><span class="badge ' + (r.status === 'closed' ? 'closed' : 'open') + '">' + esc(r.status === 'closed' ? 'مغلق' : 'مفتوح') + '</span><span class="muted">' + esc(r.type) + '</span></div>';
+    html += '<div class="muted" style="margin-top:6px;">' + esc(r.message) + '</div>';
+    html += '<div class="muted" style="margin-top:4px; font-size:12px;">device: ' + esc(r.deviceId) + '</div>';
+    html += '<div class="chat-thread" style="margin-top:12px;">';
     html += '<div class="bubble user">' + esc(r.message) + '</div>';
     var reps = r.replies || [];
     for (var j = 0; j < reps.length; j++) {
       var x = reps[j];
-      html += '<div class="bubble ' + (x.from === 'admin' ? 'admin' : 'user') + '">' + (x.from === 'admin' ? '<span class="text-[10px] font-black text-emerald-300 block mb-1">الإدارة</span>' : '<span class="text-[10px] font-black text-slate-300 block mb-1">المستخدم</span>') + esc(x.text || '') + '</div>';
+      html += '<div class="bubble ' + (x.from === 'admin' ? 'admin' : 'user') + '">' + (x.from === 'admin' ? '<span style="font-size:11px;font-weight:900;color:#6ee7b7;display:block;margin-bottom:4px;">الإدارة</span>' : '<span style="font-size:11px;font-weight:900;color:#cbd5e1;display:block;margin-bottom:4px;">المستخدم</span>') + esc(x.text || '') + '</div>';
     }
     html += '</div>';
-    html += '<div class="chat-input">';
-    html += '<textarea id="rp_' + esc(r.id) + '" placeholder="اكتب رسالة..."></textarea>';
-    html += '<button class="small" data-send="' + esc(r.id) + '">إرسال</button>';
+    html += '<div class="chat-input"><textarea id="rp_' + esc(r.id) + '" placeholder="اكتب رسالة..."></textarea><button class="small" data-send="' + esc(r.id) + '">إرسال</button></div>';
+    html += '<div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">';
+    html += '<button class="ghost small" data-close="' + esc(r.id) + '">إغلاق/فتح</button>';
+    html += '<button class="ghost small" data-notify="' + esc(r.deviceId) + '">إشعار خاص</button>';
     html += '</div>';
-    html += '<div style="margin-top:8px;"><button class="ghost small" data-close="' + esc(r.id) + '">إغلاق/فتح</button></div>';
     html += '</div>';
   }
   html += '</div>';
@@ -892,21 +939,33 @@ function sendChat(id) {
   if (!text) return alert('اكتب نص الرد أولاً');
   api('POST', '/admin/api/report/' + encodeURIComponent(id) + '/reply', { text: text }).then(function(){ if (el) el.value = ''; load(); }).catch(function(e){ alert('خطأ: ' + e.message); });
 }
-
 function toggleClose(id) {
   api('POST', '/admin/api/report/' + encodeURIComponent(id) + '/close', {}).then(function(){ load(); }).catch(function(e){ alert('خطأ: ' + e.message); });
 }
+function sendPrivateNotif(deviceId) {
+  var title = prompt('عنوان الإشعار:') || '';
+  var body = prompt('نص الإشعار:') || '';
+  if (!title && !body) return;
+  api('POST', '/admin/api/notify-device', { deviceId: deviceId, title: title, body: body }).then(function(){ alert('تم إرسال الإشعار ✅'); }).catch(function(e){ alert('خطأ: ' + e.message); });
+}
 
 function renderSettings() {
-  var html = '<div class="card"><b style="font-size:16px;">إحصائيات</b><div class="stat" style="margin-top:12px;">';
-  html += '<div class="box"><div class="num">' + esc((st && st.deviceCount) || 0) + '</div><div class="lbl">جهاز</div></div>';
-  html += '<div class="box"><div class="num">' + esc((st && st.stats && st.stats.downloads) || 0) + '</div><div class="lbl">تحميل</div></div>';
+  var c = (st && st.computed) ? st.computed : {};
+  var html = '<div class="card"><b style="font-size:20px;">إحصائيات مباشرة (تتحدث كل 2 ثانية)</b><div class="stat" style="margin-top:14px;">';
+  html += '<div class="box"><div class="num">' + esc(c.activeNow || 0) + '</div><div class="lbl">مستخدم نشط الآن</div></div>';
+  html += '<div class="box"><div class="num">' + esc(c.opensToday || 0) + '</div><div class="lbl">فتحوا التطبيق اليوم</div></div>';
+  html += '<div class="box"><div class="num">' + esc(c.newToday || 0) + '</div><div class="lbl">مستخدم جديد اليوم</div></div>';
+  html += '<div class="box"><div class="num">' + esc(c.newYest || 0) + '</div><div class="lbl">مستخدم جديد أمس</div></div>';
+  html += '<div class="box"><div class="num">' + esc(c.solvedToday || 0) + '</div><div class="lbl">مرحلة محلولة اليوم</div></div>';
+  html += '<div class="box"><div class="num">' + esc((st && st.deviceCount) || 0) + '</div><div class="lbl">إجمالي الأجهزة</div></div>';
+  html += '<div class="box"><div class="num">' + esc((st && st.stats && st.stats.downloads) || 0) + '</div><div class="lbl">تحميل APK</div></div>';
   html += '<div class="box"><div class="num">' + esc((st && st.reports) ? st.reports.length : 0) + '</div><div class="lbl">بلاغ</div></div>';
   html += '</div></div>';
-  html += '<div class="card"><b style="font-size:16px;">تغيير كلمة المرور</b>';
+
+  html += '<div class="card"><b style="font-size:20px;">تغيير كلمة المرور</b>';
   html += '<label>الحالية</label><input id="pwCur" type="password">';
   html += '<label>الجديدة</label><input id="pwNew" type="password">';
-  html += '<button style="margin-top:12px;" onclick="changePw()">تغيير</button><div id="pwMsg"></div></div>';
+  html += '<button style="margin-top:14px;" onclick="changePw()">تغيير</button><div id="pwMsg"></div></div>';
   return html;
 }
 

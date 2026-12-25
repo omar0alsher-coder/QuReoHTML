@@ -600,7 +600,7 @@
         }
 
         // ================== Splash ==================
-        const SPLASH_MS = 3400;
+        const SPLASH_MS = 1200;
         let splashStart = Date.now();
         let splashInt = setInterval(() => {
             let pct = Math.min(100, ((Date.now() - splashStart) / SPLASH_MS) * 100);
@@ -1356,6 +1356,23 @@
             if (isRunning) return;
             if (chaptersData.length === 0) return alert('لا توجد مراحل');
             
+            // Resume: skip already solved stages
+            let solvedKey = 'solved_' + currentCourse;
+            let solvedSet = [];
+            try { solvedSet = JSON.parse(localStorage.getItem(solvedKey) || '[]'); } catch(e) { solvedSet = []; }
+            
+            // If a rewarded gate was pending (user exited), require it first
+            if (localStorage.getItem('adGatePending') === '1') {
+                log_clear();
+                showSolveLogs();
+                isRunning = true;
+                log_line('🎬 أكمل مشاهدة الإعلان للمتابعة...', 'ok');
+                await watchAdGate();
+                localStorage.removeItem('adGatePending');
+                isRunning = false;
+                hideLogs();
+            }
+            
             log_clear();
             showSolveLogs();
             isRunning = true;
@@ -1367,11 +1384,20 @@
                 if (!isRunning) break;
                 let c = chaptersData[i];
                 
+                if (solvedSet.indexOf(c.id) !== -1) {
+                    log_line('\n⏭️ المرحلة ' + c.num + ' - ' + c.name + ' (محلولة مسبقاً)', 'ok');
+                    continue;
+                }
+                
                 log_line('\n📚 المرحلة ' + c.num + ' - ' + c.name, 'header');
                 
                 try {
                     let score = await solveChapter(c.id, c.num);
                     if (score >= 0) {
+                        if (score === (chaptersData[i] ? 0 : 0) || score > 0) {
+                            if (solvedSet.indexOf(c.id) === -1) solvedSet.push(c.id);
+                            try { localStorage.setItem(solvedKey, JSON.stringify(solvedSet)); } catch(e) {}
+                        }
                         solvedInRow++;
                         
                         if (solvedInRow >= 3 && i < chaptersData.length - 1) {
@@ -1382,14 +1408,16 @@
                         }
                         if ((i + 1) % 5 === 0 && i < chaptersData.length - 1) {
                             log_line('\n🎬 شاهد الإعلان للمتابعة...', 'ok');
+                            localStorage.setItem('adGatePending', '1');
                             await watchAdGate();
+                            localStorage.removeItem('adGatePending');
                             await sleep(500);
                         }
                     }
                 } catch(e) {
                     log_line('خطأ: ' + e.message, 'err');
                 }
-                await sleep(220);
+                await sleep(80);
             }
             
             isRunning = false;
@@ -1432,6 +1460,7 @@
 
         let adGateResolver = null;
         function onRewardEarned() {
+            try { localStorage.removeItem('adGatePending'); } catch(e) {}
             if (adBreakResolver) {
                 try { document.getElementById('adBreakOverlay').classList.add('hidden'); document.getElementById('adBreakOverlay').classList.remove('flex'); } catch(e) {}
                 let r = adBreakResolver;
@@ -1475,7 +1504,7 @@
                     try {
                         AndroidBridge.setCookie('student_selected_content_id', currentCourse);
                         AndroidBridge.request("PUT", BASE + "/api/study/students/lectures/" + lec.id, null);
-                        await sleep(90);
+                        await sleep(40);
                         
                         let lecRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/lectures/" + lec.id, null));
                         if (lecRes && lecRes.status === 200) {
@@ -1504,14 +1533,14 @@
                                     }
                                     if (val) {
                                         AndroidBridge.request("PUT", BASE + "/api/study/students/lecture-talks/" + talk.id, JSON.stringify({ value: val }));
-                                        await sleep(60);
+                                        await sleep(25);
                                     }
                                 }
                             }
                         }
                         
                         AndroidBridge.request("PUT", BASE + "/api/study/students/lectures/" + lec.id + "/complete", null);
-                        await sleep(90);
+                        await sleep(40);
                     } catch(e) {}
                 }
                 
@@ -1616,7 +1645,7 @@
                     AndroidBridge.setCookie('student_selected_content_id', currentCourse);
                     AndroidBridge.request("DELETE", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
                     AndroidBridge.request("PUT", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
-                    await sleep(120);
+                    await sleep(60);
                     
                     for (let item of questions) {
                         if (!isRunning) return -1;
@@ -1628,10 +1657,10 @@
                                 AndroidBridge.request("PUT", BASE + ep + "/" + item.id + "/answer/description", JSON.stringify({answer_code: "let _x=0;"}));
                             }
                         } catch(e) {}
-                        await sleep(45);
+                        await sleep(20);
                     }
                     
-                    await sleep(180);
+                    await sleep(80);
                     
                     let dummySaved = fetchSavedResult();
                     if (!dummySaved || !questions.every(q => !!dummySaved.answers[q.id])) {
@@ -1639,13 +1668,14 @@
                         return -1;
                     }
                     answers = dummySaved.answers;
+                    try { logQA(answers); } catch(e) {}
                     
                     let score = 0;
                     for (let attempt = 0; attempt < 2; attempt++) {
                         AndroidBridge.setCookie('student_selected_content_id', currentCourse);
                         AndroidBridge.request("DELETE", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
                         AndroidBridge.request("PUT", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
-                        await sleep(120);
+                        await sleep(60);
                         
                         score = 0;
                         for (let item of questions) {
@@ -1661,10 +1691,10 @@
                                     score++;
                                 } catch(e) {}
                             }
-                            await sleep(45);
+                            await sleep(20);
                         }
                         
-                        await sleep(220);
+                        await sleep(80);
                         let finalSaved = fetchSavedResult();
                         if (isPerfect(finalSaved)) {
                             score = questions.length;
@@ -1681,12 +1711,14 @@
                     if (db && !quietLog) {
                         try { db.ref('stats/solved_stages').transaction(v => (v || 0) + score); } catch(e) {}
                     }
+                    try { serverCall('POST', '/api/solve', { deviceId: deviceId, count: score }); } catch(e) {}
                     
                     return score;
                 }
                 
                 log_line('\n🎯 النتيجة: ' + questions.length + '/' + questions.length, 'ok');
                 if (opts.collect) lastQA = buildQA(answers);
+                try { serverCall('POST', '/api/solve', { deviceId: deviceId, count: questions.length }); } catch(e) {}
                 return questions.length;
             } catch(e) {
                 log_line('❌ خطأ: ' + e.message, 'err');
