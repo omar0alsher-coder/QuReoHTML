@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
     private final String BANNER_ID = "ca-app-pub-4776915813805093/2834244871";
     private final String INTERSTITIAL_ID = "ca-app-pub-4776915813805093/2257987818";
     private final String REWARDED_ID = "ca-app-pub-4776915813805093/9806847330";
-    private final String APP_OPEN_ID = "ca-app-pub-4776915813805093/3524189218";
+    private final String APP_OPEN_ID = "ca-app-pub-4776915813805093/2598498621";
     private final Handler retryHandler = new Handler(Looper.getMainLooper());
 
     @Override

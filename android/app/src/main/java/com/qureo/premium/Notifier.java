@@ -22,6 +22,10 @@ public final class Notifier {
                 if (nm.getNotificationChannel(CHANNEL_ID) == null) {
                     NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "إشعارات وتحديثات ALSHER X", NotificationManager.IMPORTANCE_HIGH);
                     ch.setDescription("إشعارات التحديثات والردود على البلاغات");
+                    ch.enableLights(true);
+                    ch.enableVibration(true);
+                    ch.setShowBadge(true);
+                    ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
                     nm.createNotificationChannel(ch);
                 }
             } catch (Exception e) {}
@@ -50,6 +54,10 @@ public final class Notifier {
              .setContentText(body == null ? "" : body)
              .setStyle(new Notification.BigTextStyle().bigText(body == null ? "" : body))
              .setAutoCancel(true)
+             .setPriority(Notification.PRIORITY_HIGH)
+             .setCategory(Notification.CATEGORY_MESSAGE)
+             .setDefaults(Notification.DEFAULT_ALL)
+             .setNumber(1)
              .setContentIntent(pi);
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.notify(notifId, b.build());

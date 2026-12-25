@@ -588,47 +588,71 @@ const ADMIN_HTML = `<!DOCTYPE html>
 <title>ALSHER X — لوحة التحكم</title>
 <style>
 * { box-sizing: border-box; }
-body { margin: 0; font-family: system-ui, Tahoma, Arial, sans-serif; background: #020617; color: #e2e8f0; min-height: 100vh; }
-.wrap { max-width: 900px; margin: 0 auto; padding: 18px 14px 60px; }
-h1 { font-size: 22px; margin: 6px 0; font-weight: 900; }
-.cyan { color: #22d3ee; }
-.muted { color: #94a3b8; font-size: 12px; }
-.card { background: #0f172a; border: 1px solid rgba(0,242,254,.16); border-radius: 16px; padding: 16px; margin-top: 14px; }
+:root {
+  --bg: #020617;
+  --card: rgba(15,23,42,.78);
+  --card2: rgba(30,41,59,.6);
+  --border: rgba(0,242,254,.18);
+  --cyan: #22d3ee;
+  --blue: #2563eb;
+  --muted: #94a3b8;
+  --text: #e2e8f0;
+}
+body { margin:0; font-family: system-ui, Tahoma, Arial, sans-serif; background: radial-gradient(circle at 20% 0%, #0c2544 0%, #04101f 45%, #020617 100%); color: var(--text); min-height: 100vh; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 20px 16px 70px; }
+h1 { font-size: 24px; margin: 6px 0; font-weight: 900; }
+.cyan { color: var(--cyan); }
+.muted { color: var(--muted); font-size: 12px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 18px; margin-top: 14px; backdrop-filter: blur(8px); box-shadow: 0 10px 40px rgba(0,0,0,.35); }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .grow { flex: 1; min-width: 0; }
-input, textarea, select { width: 100%; background: #020617; border: 1px solid rgba(148,163,184,.25); color: #f1f5f9; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; }
-button { border: 0; cursor: pointer; border-radius: 10px; padding: 10px 16px; font-weight: 800; font-size: 14px; font-family: inherit; color: #fff; background: #2563eb; }
-button.ghost { background: rgba(148,163,184,.14); color: #cbd5e1; }
-button.danger { background: rgba(239,68,68,.16); color: #f87171; }
+input, textarea, select { width: 100%; background: rgba(2,6,23,.7); border: 1px solid rgba(148,163,184,.22); color: #f1f5f9; border-radius: 12px; padding: 11px 13px; font-family: inherit; font-size: 14px; transition: border .2s, box-shadow .2s; }
+input:focus, textarea:focus, select:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,242,254,.12); }
+button { border: 0; cursor: pointer; border-radius: 12px; padding: 11px 18px; font-weight: 800; font-size: 14px; font-family: inherit; color: #fff; background: linear-gradient(135deg,#00c6ff,#2563eb); box-shadow: 0 8px 24px rgba(0,198,255,.22); transition: transform .15s, filter .15s; }
+button:hover { filter: brightness(1.08); }
+button:active { transform: translateY(1px); }
+button.ghost { background: rgba(148,163,184,.14); color: #cbd5e1; box-shadow: none; }
+button.danger { background: rgba(239,68,68,.18); color: #fca5a5; box-shadow: none; }
 button.small { padding: 6px 12px; font-size: 12px; }
-.tabs { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-.tab { padding: 8px 14px; border-radius: 999px; background: rgba(30,41,59,.7); border: 1px solid rgba(148,163,184,.18); color: #94a3b8; font-weight: 800; font-size: 13px; cursor: pointer; }
-.tab.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+.tabs { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.tab { padding: 9px 16px; border-radius: 999px; background: rgba(30,41,59,.7); border: 1px solid rgba(148,163,184,.18); color: #94a3b8; font-weight: 800; font-size: 13px; cursor: pointer; transition: all .2s; }
+.tab.active { background: linear-gradient(135deg,#00c6ff,#2563eb); color: #fff; border-color: transparent; box-shadow: 0 6px 18px rgba(0,198,255,.25); }
 .hidden { display: none !important; }
 .msg { padding: 10px 12px; border-radius: 10px; margin-top: 10px; font-weight: 700; font-size: 13px; }
 .msg.ok { background: rgba(16,185,129,.14); color: #6ee7b7; }
 .msg.err { background: rgba(239,68,68,.14); color: #fca5a5; }
-.stat { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-.stat .box { background: #020617; border: 1px solid rgba(0,242,254,.14); border-radius: 12px; padding: 12px; text-align: center; }
-.stat .num { font-size: 22px; font-weight: 900; color: #22d3ee; }
-.stat .lbl { font-size: 11px; color: #94a3b8; font-weight: 700; }
-.bubble { max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; margin-top: 8px; }
+.stat { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+.stat .box { background: rgba(2,6,23,.65); border: 1px solid var(--border); border-radius: 14px; padding: 14px; text-align: center; }
+.stat .num { font-size: 24px; font-weight: 900; color: var(--cyan); }
+.stat .lbl { font-size: 11px; color: var(--muted); font-weight: 700; }
+.bubble { max-width: 88%; padding: 10px 13px; border-radius: 15px; font-size: 13.5px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; margin-top: 8px; }
 .bubble.user { background: rgba(30,41,59,.9); border: 1px solid rgba(148,163,184,.2); }
 .bubble.admin { background: rgba(0,242,254,.12); border: 1px solid rgba(0,242,254,.3); margin-right: auto; }
 .bar { height: 10px; border-radius: 999px; background: rgba(2,6,23,.75); overflow: hidden; border: 1px solid rgba(255,255,255,.08); margin-top: 10px; }
 .bar > div { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg,#00f2fe,#4facfe,#7c3aed); transition: width .2s; }
+.chat-thread { background: rgba(2,6,23,.55); border: 1px solid rgba(148,163,184,.18); border-radius: 14px; padding: 12px; max-height: 260px; overflow-y: auto; }
+.chat-input { display: flex; gap: 8px; margin-top: 8px; }
+.chat-input textarea { flex: 1; min-height: 44px; resize: vertical; }
+.report-card { background: rgba(2,6,23,.5); border: 1px solid rgba(148,163,184,.18); border-radius: 16px; padding: 14px; margin-top: 12px; }
+.badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 900; }
+.badge.open { background: rgba(245,158,11,.15); color: #fbbf24; }
+.badge.closed { background: rgba(148,163,184,.15); color: #cbd5e1; }
+@media (max-width: 600px) { .stat { grid-template-columns: 1fr 1fr; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div id="loginView">
-    <div class="card" style="margin-top: 60px; text-align: center;">
+    <div class="card" style="margin-top: 70px; text-align: center; max-width: 440px; margin-left:auto;margin-right:auto;">
+      <div style="width:74px;height:74px;border-radius:22px;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#00c6ff,#2563eb);box-shadow:0 12px 34px rgba(0,198,255,.35);">
+        <span style="font-size:34px;font-weight:900;color:#fff;">X</span>
+      </div>
       <h1>ALSHER <span class="cyan">X</span></h1>
       <div class="muted">لوحة تحكم التطبيق</div>
-      <form id="loginForm" style="margin-top: 18px; text-align: right;">
+      <form id="loginForm" style="margin-top: 20px; text-align: right;">
         <label>كلمة المرور</label>
         <input id="loginPass" type="password" placeholder="كلمة مرور اللوحة" autocomplete="current-password">
-        <button type="submit" style="width:100%;margin-top:14px;">دخول</button>
+        <button type="submit" style="width:100%;margin-top:16px;">دخول</button>
         <div id="loginMsg" class="msg err hidden"></div>
       </form>
     </div>
@@ -648,9 +672,8 @@ button.small { padding: 6px 12px; font-size: 12px; }
 console.log('ADMIN SCRIPT START');
 var tab = 'updates';
 var st = null;
-var drafts = {};
 
-function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>\"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]; }); }
 
 function api(method, path, body) {
   return fetch(path, {
@@ -731,26 +754,26 @@ function render() {
 }
 
 function bindEvents() {
-  var els = document.querySelectorAll('[data-reply]');
+  var els = document.querySelectorAll('[data-del]');
   for (var i = 0; i < els.length; i++) {
-    els[i].onclick = function(){ replyReport(this.getAttribute('data-reply')); };
+    els[i].onclick = function(){ delNotif(this.getAttribute('data-del')); };
   }
   els = document.querySelectorAll('[data-close]');
   for (var i = 0; i < els.length; i++) {
     els[i].onclick = function(){ toggleClose(this.getAttribute('data-close')); };
   }
-  els = document.querySelectorAll('[data-del]');
+  els = document.querySelectorAll('[data-send]');
   for (var i = 0; i < els.length; i++) {
-    els[i].onclick = function(){ delNotif(this.getAttribute('data-del')); };
+    els[i].onclick = function(){ sendChat(this.getAttribute('data-send')); };
   }
 }
 
 function renderUpdates() {
   var a = (st && st.app) ? st.app : {};
-  var html = '<div class="card"><b>النسخة الحالية على الخادم</b>';
-  html += '<div style="margin-top:10px;">' + (a.hasApk ? ('الإصدار: ' + esc(a.versionName) + ' (code ' + esc(a.versionCode) + ')') : 'لا يوجد APK') + '</div>';
+  var html = '<div class="card"><div class="row"><b style="font-size:16px;">النسخة الحالية على الخادم</b></div>';
+  html += '<div style="margin-top:10px;">' + (a.hasApk ? ('الإصدار: <b>' + esc(a.versionName) + '</b> (code ' + esc(a.versionCode) + ')') : 'لا يوجد APK') + '</div>';
   html += '</div>';
-  html += '<div class="card"><b>رفع تحديث جديد (APK)</b>';
+  html += '<div class="card"><b style="font-size:16px;">رفع تحديث جديد (APK)</b>';
   html += '<label>رقم الإصدار (versionCode)</label>';
   html += '<input id="upVc" type="number" value="' + ((a.versionCode || 0) + 1) + '">';
   html += '<label>اسم الإصدار (versionName)</label>';
@@ -803,12 +826,12 @@ function doUpload() {
 
 function renderNotifs() {
   var ns = (st && st.notifications) ? st.notifications : [];
-  var html = '<div class="card"><b>إرسال إشعار</b>';
+  var html = '<div class="card"><b style="font-size:16px;">إرسال إشعار</b>';
   html += '<label>العنوان</label><input id="notifTitle">';
   html += '<label>النص</label><textarea id="notifBody"></textarea>';
   html += '<button style="margin-top:12px;" onclick="sendNotif()">إرسال للجميع</button>';
   html += '<div id="notifMsg"></div></div>';
-  html += '<div class="card"><b>الإشعارات السابقة</b>';
+  html += '<div class="card"><b style="font-size:16px;">الإشعارات السابقة</b>';
   if (ns.length === 0) html += '<div class="muted" style="margin-top:8px;">لا توجد إشعارات</div>';
   for (var i = 0; i < ns.length; i++) {
     html += '<div style="padding:10px 0;border-bottom:1px dashed rgba(148,163,184,.18);">';
@@ -833,27 +856,38 @@ function delNotif(id) {
 
 function renderReports() {
   var rs = (st && st.reports) ? st.reports : [];
-  if (rs.length === 0) return '<div class="card"><b>البلاغات</b><div class="muted" style="margin-top:8px;">لا توجد بلاغات</div></div>';
-  var html = '<div class="card"><b>البلاغات</b>';
+  if (rs.length === 0) return '<div class="card"><b style="font-size:16px;">البلاغات</b><div class="muted" style="margin-top:8px;">لا توجد بلاغات</div></div>';
+  var html = '<div class="card"><b style="font-size:16px;">البلاغات</b>';
   for (var i = 0; i < rs.length; i++) {
     var r = rs[i];
-    html += '<div style="padding:12px 0;border-bottom:1px dashed rgba(148,163,184,.18);">';
-    html += '<div><b>' + esc(r.name || r.studentId || r.deviceId) + '</b> <span class="muted">' + esc(r.type) + '</span></div>';
-    html += '<div style="margin-top:6px;">' + esc(r.message) + '</div>';
-    html += '<div style="margin-top:8px;"><textarea id="rp_' + esc(r.id) + '" placeholder="رد..."></textarea>';
-    html += '<div style="margin-top:6px;"><button class="small" data-reply="' + esc(r.id) + '">إرسال رد</button>';
-    html += ' <button class="ghost small" data-close="' + esc(r.id) + '">إغلاق/فتح</button></div></div>';
+    var needs = r.needsReply ? ' (بحاجة لرد)' : '';
+    html += '<div class="report-card">';
+    html += '<div class="row"><b>' + esc(r.name || r.studentId || r.deviceId) + '</b><span class="badge ' + (r.status === 'closed' ? 'closed' : 'open') + '">' + esc(r.status === 'closed' ? 'مغلق' : 'مفتوح') + '</span><span class="muted">' + esc(r.type) + '</span></div>';
+    html += '<div class="muted" style="margin-top:4px;">' + esc(r.message) + '</div>';
+    html += '<div class="chat-thread" style="margin-top:10px;">';
+    html += '<div class="bubble user">' + esc(r.message) + '</div>';
+    var reps = r.replies || [];
+    for (var j = 0; j < reps.length; j++) {
+      var x = reps[j];
+      html += '<div class="bubble ' + (x.from === 'admin' ? 'admin' : 'user') + '">' + (x.from === 'admin' ? '<span class="text-[10px] font-black text-emerald-300 block mb-1">الإدارة</span>' : '<span class="text-[10px] font-black text-slate-300 block mb-1">المستخدم</span>') + esc(x.text || '') + '</div>';
+    }
+    html += '</div>';
+    html += '<div class="chat-input">';
+    html += '<textarea id="rp_' + esc(r.id) + '" placeholder="اكتب رسالة..."></textarea>';
+    html += '<button class="small" data-send="' + esc(r.id) + '">إرسال</button>';
+    html += '</div>';
+    html += '<div style="margin-top:8px;"><button class="ghost small" data-close="' + esc(r.id) + '">إغلاق/فتح</button></div>';
     html += '</div>';
   }
   html += '</div>';
   return html;
 }
 
-function replyReport(id) {
+function sendChat(id) {
   var el = document.getElementById('rp_' + id);
   var text = el ? el.value.trim() : '';
   if (!text) return alert('اكتب نص الرد أولاً');
-  api('POST', '/admin/api/report/' + encodeURIComponent(id) + '/reply', { text: text }).then(function(){ load(); }).catch(function(e){ alert('خطأ: ' + e.message); });
+  api('POST', '/admin/api/report/' + encodeURIComponent(id) + '/reply', { text: text }).then(function(){ if (el) el.value = ''; load(); }).catch(function(e){ alert('خطأ: ' + e.message); });
 }
 
 function toggleClose(id) {
@@ -861,12 +895,12 @@ function toggleClose(id) {
 }
 
 function renderSettings() {
-  var html = '<div class="card"><b>إحصائيات</b><div class="stat" style="margin-top:12px;">';
+  var html = '<div class="card"><b style="font-size:16px;">إحصائيات</b><div class="stat" style="margin-top:12px;">';
   html += '<div class="box"><div class="num">' + esc((st && st.deviceCount) || 0) + '</div><div class="lbl">جهاز</div></div>';
   html += '<div class="box"><div class="num">' + esc((st && st.stats && st.stats.downloads) || 0) + '</div><div class="lbl">تحميل</div></div>';
   html += '<div class="box"><div class="num">' + esc((st && st.reports) ? st.reports.length : 0) + '</div><div class="lbl">بلاغ</div></div>';
   html += '</div></div>';
-  html += '<div class="card"><b>تغيير كلمة المرور</b>';
+  html += '<div class="card"><b style="font-size:16px;">تغيير كلمة المرور</b>';
   html += '<label>الحالية</label><input id="pwCur" type="password">';
   html += '<label>الجديدة</label><input id="pwNew" type="password">';
   html += '<button style="margin-top:12px;" onclick="changePw()">تغيير</button><div id="pwMsg"></div></div>';
@@ -891,5 +925,4 @@ load();
 console.log('ADMIN SCRIPT LOADED OK');
 </script>
 </body>
-</html>
-`;
+</html>`;
