@@ -43,6 +43,7 @@ PY
 )"
 [ -n "$SRV" ] || { echo "No server found:"; cat "$TMP/servers.json"; exit 1; }
 BASE="$API/tenants/$TEAM/servers/$SRV"
+BASE_REL="/tenants/$TEAM/servers/$SRV"
 echo "   server=$SRV"
 
 echo "3) downloading server/index.js..."
@@ -54,16 +55,16 @@ print(json.dumps({"path": "/index.js", "content": open(sys.argv[1], encoding="ut
 PY
 
 echo "4) writing /index.js ..."
-api POST "$BASE/files/write" -H "Content-Type: application/json" --data-binary @"$TMP/write.json" -w "\n   HTTP %{http_code}\n"
+api POST "$BASE_REL/files/write" -H "Content-Type: application/json" --data-binary @"$TMP/write.json" -w "\n   HTTP %{http_code}\n"
 
 echo "5) restarting server..."
-api POST "$BASE/power" -H "Content-Type: application/json" -d '{"signal":"restart"}' -w "\n   HTTP %{http_code}\n" || true
-api POST "$BASE/power" -H "Content-Type: application/json" -d '{"signal":"start"}' -w "\n   HTTP %{http_code}\n" || true
+api POST "$BASE_REL/power" -H "Content-Type: application/json" -d '{"signal":"restart"}' -w "\n   HTTP %{http_code}\n" || true
+api POST "$BASE_REL/power" -H "Content-Type: application/json" -d '{"signal":"start"}' -w "\n   HTTP %{http_code}\n" || true
 
 echo "6) waiting for data/data.json ..."
 for i in $(seq 1 15); do
   sleep 2
-  code="$(api GET "$BASE/files/contents?path=/data/data.json" -o "$TMP/data.json" -w "%{http_code}" || true)"
+  code="$(api GET "$BASE_REL/files/contents?path=/data/data.json" -o "$TMP/data.json" -w "%{http_code}" || true)"
   if [ "$code" = "200" ]; then
     python3 - "$TMP/data.json" <<'PY'
 import json, sys, base64
