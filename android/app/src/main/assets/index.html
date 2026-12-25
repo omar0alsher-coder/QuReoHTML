@@ -33,6 +33,9 @@
         .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #00f2fe, #4facfe); box-shadow: 0 0 10px #00f2fe; transition: width 0.2s; }
         
         .neon-text { text-shadow: 0 0 10px #00f2fe, 0 0 20px rgba(0,242,254,0.5); }
+        
+        /* hide number spin buttons */
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
     </style>
 </head>
 <body class="flex flex-col relative">
@@ -56,7 +59,7 @@
         } catch(e) {}
     </script>
 
-    <!-- 1. Splash (التصميم القديم) -->
+    <!-- 1. Splash -->
     <div id="splash" class="fixed inset-0 z-[100] flex-col items-center justify-center flex" style="background: radial-gradient(circle at center, rgba(0,242,254,0.15) 0%, #020617 70%);">
         <div class="w-32 h-32 mb-6 relative">
             <div class="absolute inset-0 bg-cyan-500 rounded-full blur-[50px] opacity-30 animate-pulse"></div>
@@ -70,8 +73,8 @@
         <p class="mt-4 font-black text-cyan-400 text-xl" id="splashPercent">0%</p>
     </div>
 
-    <!-- 2. Login (التصميم القديم) -->
-    <div id="loginScreen" class="fixed inset-0 bg-[#0f172a] z-[90] hidden flex-col justify-center p-6">
+    <!-- 2. Login -->
+    <div id="loginScreen" class="fixed inset-0 bg-[#0f172a] z-[90] hidden flex-col justify-center p-6 overflow-y-auto">
         <div class="relative z-10 w-full max-w-md mx-auto">
             <div class="text-center mb-8">
                 <div class="w-20 h-20 mx-auto bg-cyan-500/10 rounded-3xl flex items-center justify-center mb-4 border border-cyan-500/20">
@@ -81,7 +84,7 @@
                 <p class="text-slate-400 font-bold text-sm">مرحبا بك، يرجى تسجيل الدخول</p>
             </div>
             
-            <div id="loginError" class="bg-red-500/10 text-red-500 p-3 rounded-xl mb-6 text-sm font-bold text-center border border-red-500/30 hidden"></div>
+            <div id="loginError" class="bg-red-500/10 text-red-500 p-3 rounded-xl mb-6 text-sm font-bold text-center border border-red-500/30 hidden" style="word-break:break-word;"></div>
             
             <div class="space-y-5">
                 <div class="relative">
@@ -94,16 +97,24 @@
                 </div>
                 <div class="relative">
                     <i data-lucide="key" class="absolute right-4 top-4 w-5 h-5 text-slate-400"></i>
-                    <input type="password" id="loginPass" placeholder="كلمة المرور" class="w-full glass rounded-2xl py-4 pr-12 pl-4 text-white focus:outline-none focus:border-cyan-500 placeholder-slate-500" style="border:1px solid rgba(255,255,255,0.1);">
+                    <input type="password" id="loginPass" placeholder="كلمة المرور" class="w-full glass rounded-2xl py-4 pr-12 pl-12 text-white focus:outline-none focus:border-cyan-500 placeholder-slate-500" style="border:1px solid rgba(255,255,255,0.1);">
+                    <button type="button" onclick="togglePassword()" class="absolute left-4 top-4 text-slate-400 hover:text-cyan-400 transition-colors">
+                        <i data-lucide="eye" id="eyeIcon" class="w-5 h-5"></i>
+                    </button>
                 </div>
-                <button id="loginBtn" onclick="processLogin()" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 py-4 rounded-2xl font-black text-lg text-white shadow-[0_0_20px_rgba(0,242,254,0.3)] active:scale-95 transition-all flex justify-center items-center gap-3 mt-6">
-                    <div class="spinner" id="loginSpinner" style="display:none;width:20px;height:20px;border-width:3px;"></div>
+                <button id="loginBtn" onclick="processLogin()" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 py-4 rounded-2xl font-black text-lg text-white shadow-[0_0_20px_rgba(0,242,254,0.3)] active:scale-95 transition-all flex justify-center items-center gap-3 mt-6" style="min-height:60px;">
+                    <div class="spinner" id="loginSpinner" style="display:none;width:20px;height:20px;border-width:3px;margin:0;"></div>
                     <span id="loginBtnText">دخول للمنصة</span>
                     <i data-lucide="log-in" class="w-6 h-6" id="loginIcon"></i>
                 </button>
+                <button onclick="showLoginLog()" class="w-full text-slate-400 text-xs py-2 underline">
+                    عرض سجل الدخول
+                </button>
             </div>
             
-            <div class="mt-10 text-center">
+            <div id="loginLogBox" class="hidden mt-4 glass rounded-xl p-3 text-xs" style="font-family:monospace;max-height:200px;overflow-y:auto;direction:ltr;text-align:left;"></div>
+            
+            <div class="mt-8 text-center">
                 <a href="https://wa.me/201500972046" class="inline-flex items-center gap-2 text-[#25D366] font-bold text-sm opacity-80">
                     <i data-lucide="phone" class="w-5 h-5"></i> تواصل مع الدعم (واتساب)
                 </a>
@@ -148,10 +159,9 @@
         <div id="settingsTab" class="flex-1 overflow-y-auto p-4 hidden">
             <h2 class="text-xl font-bold mb-4">الإعدادات</h2>
             <div class="glass p-4 rounded-xl mb-4 space-y-3" style="border:1px solid rgba(255,255,255,0.1);">
-                <h3 class="text-sm font-bold text-cyan-400 pb-2 mb-2" style="border-bottom:1px solid rgba(255,255,255,0.1);">إحصائيات المنصة (Firebase)</h3>
+                <h3 class="text-sm font-bold text-cyan-400 pb-2 mb-2" style="border-bottom:1px solid rgba(255,255,255,0.1);">إحصائيات المنصة</h3>
                 <div class="flex justify-between"><span class="text-sm opacity-80">إجمالي المستخدمين</span><span class="font-black text-cyan-400" id="stat-users">0</span></div>
                 <div class="flex justify-between"><span class="text-sm opacity-80">إجمالي المراحل المحلولة</span><span class="font-black text-emerald-400" id="stat-stages">0</span></div>
-                <div class="flex justify-between"><span class="text-sm opacity-80">طلاب أنهوا 42 مرحلة</span><span class="font-black text-purple-400" id="stat-completed">0</span></div>
             </div>
             <a href="https://chat.whatsapp.com/DrLD3MFAEUu91T7KcRKr5h?s=cl&p=a&iam=2" class="w-full py-3 bg-[#25D366]/20 text-[#25D366] rounded-xl font-bold flex justify-center items-center gap-2 mb-3" style="border:1px solid rgba(37,211,102,0.3);">
                 <i data-lucide="users" class="w-5 h-5"></i> انضم لجروب الواتساب
@@ -162,7 +172,7 @@
             <button onclick="logout()" class="w-full py-3 bg-red-500/10 text-red-500 rounded-xl font-bold" style="border:1px solid rgba(239,68,68,0.3);">تسجيل خروج</button>
         </div>
 
-        <!-- الشريط السفلي بدون خط رمادي -->
+        <!-- الشريط السفلي بدون borders -->
         <div class="fixed bottom-0 left-0 w-full p-2 flex justify-around z-50 pb-4" style="background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(20px);">
             <button onclick="switchTab('home')" id="btnHome" class="flex flex-col items-center p-2 text-cyan-400"><i data-lucide="home" class="w-6 h-6"></i><span class="text-[10px]">الرئيسية</span></button>
             <button onclick="showLogs()" id="btnLogs" class="flex flex-col items-center p-2 text-gray-400"><i data-lucide="file-text" class="w-6 h-6"></i><span class="text-[10px]">السجل</span></button>
@@ -170,7 +180,7 @@
         </div>
     </div>
 
-    <!-- 4. Logs Overlay -->
+    <!-- 4. Logs -->
     <div id="logsOverlay" class="fixed inset-0 bg-[#0f172a] z-[70] hidden flex-col">
         <header class="glass p-4 flex justify-between items-center" style="border-bottom:1px solid rgba(255,255,255,0.1);">
             <div class="flex items-center gap-2 text-cyan-400 font-bold">
@@ -182,7 +192,7 @@
         <div id="logContainer" class="flex-1 overflow-y-auto p-4"></div>
     </div>
 
-    <!-- 5. Ad Break Overlay -->
+    <!-- 5. Ad Break -->
     <div id="adBreakOverlay" class="fixed inset-0 bg-black/95 z-[500] hidden flex-col items-center justify-center p-6">
         <i data-lucide="tv" class="w-20 h-20 text-cyan-400 mb-6 animate-pulse"></i>
         <h2 class="text-2xl font-black text-white text-center mb-3">لقد أكملت 5 مراحل! 🎉</h2>
@@ -211,6 +221,33 @@
         function cleanText(t) {
             if (!t) return "";
             return t.replace(/\[\[bdi\]\]|\[\[\/bdi\]\]|\[\[bold\]\]|\[\[\/bold\]\]|\[\[code\]\]|\[\[\/code\]\]|\[\[copy\]\]|\[\[\/copy\]\]/g, "").replace(/\n/g, " ").trim();
+        }
+
+        // ================== Password Toggle ==================
+        function togglePassword() {
+            let pwd = document.getElementById('loginPass');
+            let icon = document.getElementById('eyeIcon');
+            if (pwd.type === 'password') {
+                pwd.type = 'text';
+                icon.setAttribute('data-lucide', 'eye-off');
+            } else {
+                pwd.type = 'password';
+                icon.setAttribute('data-lucide', 'eye');
+            }
+            initIcons();
+        }
+
+        // ================== Login Log (debug) ==================
+        let loginLogs = [];
+        function loginLog(msg) {
+            loginLogs.push(msg);
+            console.log('[LOGIN] ' + msg);
+        }
+        function showLoginLog() {
+            let box = document.getElementById('loginLogBox');
+            box.innerHTML = loginLogs.map(l => '<div style="padding:2px 0;border-bottom:1px solid #1e293b;color:#60a5fa;">' + l + '</div>').join('');
+            box.classList.toggle('hidden');
+            box.scrollTop = box.scrollHeight;
         }
 
         // ================== Splash ==================
@@ -254,18 +291,8 @@
                         let el = document.getElementById('stat-stages');
                         if (el) el.innerText = s.val() || 0;
                     });
-                    db.ref('completed_students').on('value', s => {
-                        let el = document.getElementById('stat-completed');
-                        if (el) el.innerText = s.val() ? Object.keys(s.val()).length : 0;
-                    });
                 } catch(e) {}
             }
-            
-            setInterval(() => {
-                if (!isRunning && !document.getElementById('dashboard').classList.contains('hidden')) {
-                    try { AndroidBridge.showInterstitial(); } catch(e) {}
-                }
-            }, 60000);
         };
 
         function showLogin() {
@@ -277,17 +304,80 @@
             if (savedPass) document.getElementById('loginPass').value = savedPass;
         }
 
-        // ================== التحقق من الكورس + جلب المراحل ==================
+        // ================== التحقق من الكورس ==================
         async function verifyAndLoadCourse(courseId, sectionId) {
+            loginLog('Trying course: ' + courseId + ' section: ' + sectionId);
+            
             AndroidBridge.setCookie('student_selected_content_id', courseId);
             
             let chapsRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/sections/" + sectionId, null));
-            if (!chapsRes || chapsRes.status !== 200) return null;
+            if (!chapsRes) {
+                loginLog('  ❌ No response');
+                return null;
+            }
+            if (chapsRes.status !== 200) {
+                loginLog('  ❌ HTTP ' + chapsRes.status + ' body=' + (chapsRes.body || '').substring(0, 100));
+                return null;
+            }
             
             let data = safeParse(chapsRes.body);
-            if (!data || !data.chapters || data.chapters.length === 0) return null;
+            if (!data || !data.chapters || data.chapters.length === 0) {
+                loginLog('  ⚠️ Empty chapters. body=' + (chapsRes.body || '').substring(0, 100));
+                return null;
+            }
             
+            loginLog('  ✅ Found ' + data.chapters.length + ' chapters');
             return { course: courseId, section: sectionId, chapters: data.chapters };
+        }
+
+        // ================== اكتشاف الكورس + الداشبورد ==================
+        async function detectAndStart() {
+            loginLog('=== Starting detection ===');
+            
+            let jwtCourse = '';
+            try { jwtCourse = AndroidBridge.getCurrentCourseId() || ''; } catch(e) {}
+            loginLog('JWT course: ' + jwtCourse);
+            
+            let sectionsMap = {
+                'javascript_ar': 5, 'javascript': 5,
+                'python_short_ar': 106, 'python_ar': 106, 'python': 106
+            };
+            
+            let candidates = [];
+            if (jwtCourse && sectionsMap[jwtCourse]) {
+                candidates.push(jwtCourse);
+            }
+            ['python_short_ar', 'javascript_ar', 'python_ar'].forEach(c => {
+                if (!candidates.includes(c)) candidates.push(c);
+            });
+            
+            loginLog('Candidates: ' + candidates.join(', '));
+            
+            let found = null;
+            for (let c of candidates) {
+                let s = sectionsMap[c] || 5;
+                let result = await verifyAndLoadCourse(c, s);
+                if (result) {
+                    found = result;
+                    break;
+                }
+            }
+            
+            if (!found) {
+                loginLog('=== All candidates failed ===');
+                throw new Error('فشل جلب المراحل. اضغط "عرض سجل الدخول" للمزيد.');
+            }
+            
+            currentCourse = found.course;
+            currentSection = found.section;
+            
+            loginLog('=== Success: ' + currentCourse + ' section ' + currentSection + ' ===');
+            AndroidBridge.setCookie('student_selected_content_id', currentCourse);
+            
+            localStorage.setItem('working_course', currentCourse);
+            localStorage.setItem('working_section', currentSection);
+            
+            await loadDashboard(found.chapters);
         }
 
         // ================== تسجيل الدخول ==================
@@ -307,17 +397,25 @@
                 return;
             }
             errEl.classList.add('hidden');
+            loginLogs = [];
+            loginLog('=== Login started ===');
             
+            // تفعيل حالة التحميل
             btn.disabled = true;
             btnText.innerText = 'جاري الدخول...';
             spinner.style.display = 'block';
             icon.style.display = 'none';
             
+            // ⭐ انتظار بسيط عشان الشاشة تحدث
+            await sleep(80);
+            
             try {
-                // 1. Login
+                loginLog('Sending login request...');
                 AndroidBridge.clearCookies();
                 let res = safeParse(AndroidBridge.request("POST", PORTAL + "/oauth2/password-login", 
                     JSON.stringify({student_id: id, password: pass})));
+                
+                loginLog('Login response: status=' + (res ? res.status : 'null'));
                 
                 if (!res || (res.status !== 200 && res.status !== 302)) {
                     let errMsg = 'بيانات الدخول غير صحيحة';
@@ -331,6 +429,8 @@
                     throw new Error(errMsg);
                 }
                 
+                loginLog('Login OK. Cookies: ' + AndroidBridge.getLastCookies().split(';').map(c => c.split('=')[0].trim()).join(', '));
+                
                 userId = id;
                 userPass = pass;
                 userName = name || 'طالب';
@@ -339,45 +439,17 @@
                 localStorage.setItem('user_pass', pass);
                 localStorage.setItem('user_name', name);
                 
-                // 2. اكتشاف الكورس + التحقق + جلب المراحل
                 btnText.innerText = 'جاري التحقق...';
+                await sleep(50);
                 
-                let jwtCourse = '';
-                try { jwtCourse = AndroidBridge.getCurrentCourseId() || ''; } catch(e) {}
-                
-                let sectionsMap = { 'python_short_ar': 106, 'python_ar': 106, 'javascript_ar': 5, 'javascript': 5, 'python': 106 };
-                let candidates = [];
-                if (jwtCourse && sectionsMap[jwtCourse]) candidates.push(jwtCourse);
-                ['python_short_ar', 'javascript_ar'].forEach(c => { if (!candidates.includes(c)) candidates.push(c); });
-                
-                let found = null;
-                for (let c of candidates) {
-                    btnText.innerText = 'جاري التحقق...';
-                    let s = sectionsMap[c] || 5;
-                    let result = await verifyAndLoadCourse(c, s);
-                    if (result) {
-                        found = result;
-                        break;
-                    }
-                }
-                
-                if (!found) {
-                    throw new Error('فشل جلب المراحل. تأكد من حسابك أو من اتصالك بالإنترنت.');
-                }
-                
-                currentCourse = found.course;
-                currentSection = found.section;
-                
-                // تأكيد الكوكي
-                AndroidBridge.setCookie('student_selected_content_id', currentCourse);
-                
-                // 3. عرض الداشبورد + جلب البيانات
-                btnText.innerText = 'جاري التحميل...';
-                await loadDashboard(found.chapters);
+                await detectAndStart();
                 
             } catch(e) {
-                errEl.innerText = e.message;
+                loginLog('ERROR: ' + e.message);
+                errEl.innerHTML = e.message + '<br><br><span style="font-size:11px;opacity:0.7;">اضغط "عرض سجل الدخول" للمزيد</span>';
                 errEl.classList.remove('hidden');
+                // افتح السجل أوتوماتيك عشان المستخدم يشوف المشكلة
+                showLoginLog();
             } finally {
                 btn.disabled = false;
                 btnText.innerText = 'دخول للمنصة';
@@ -388,6 +460,9 @@
 
         async function autoLogin() {
             try {
+                loginLogs = [];
+                loginLog('=== Auto-login ===');
+                
                 AndroidBridge.clearCookies();
                 let res = safeParse(AndroidBridge.request("POST", PORTAL + "/oauth2/password-login", 
                     JSON.stringify({student_id: userId, password: userPass})));
@@ -399,31 +474,7 @@
                     return;
                 }
                 
-                let jwtCourse = '';
-                try { jwtCourse = AndroidBridge.getCurrentCourseId() || ''; } catch(e) {}
-                
-                let sectionsMap = { 'python_short_ar': 106, 'python_ar': 106, 'javascript_ar': 5, 'javascript': 5, 'python': 106 };
-                let candidates = [];
-                if (jwtCourse && sectionsMap[jwtCourse]) candidates.push(jwtCourse);
-                ['python_short_ar', 'javascript_ar'].forEach(c => { if (!candidates.includes(c)) candidates.push(c); });
-                
-                let found = null;
-                for (let c of candidates) {
-                    let s = sectionsMap[c] || 5;
-                    let result = await verifyAndLoadCourse(c, s);
-                    if (result) { found = result; break; }
-                }
-                
-                if (!found) {
-                    showLogin();
-                    return;
-                }
-                
-                currentCourse = found.course;
-                currentSection = found.section;
-                AndroidBridge.setCookie('student_selected_content_id', currentCourse);
-                
-                await loadDashboard(found.chapters);
+                await detectAndStart();
             } catch(e) {
                 showLogin();
             }
@@ -441,7 +492,6 @@
             document.getElementById('userNameLabel').innerText = 'مرحبا بك، ' + userName;
             document.getElementById('userIdLabel').innerText = userId;
             
-            // Firebase tracking
             if (db) {
                 try {
                     let deviceId = localStorage.getItem('deviceId') || 'dev_' + Math.random().toString(36).substr(2, 9);
@@ -459,12 +509,8 @@
                 }
             } catch(e) {}
             
-            // استخدم المراحل المحملة مسبقاً أو اجلبها
             if (preloadedChapters) {
-                AndroidBridge.setCookie('student_selected_content_id', currentCourse);
                 await buildChaptersFromList(preloadedChapters);
-            } else {
-                await fetchChapters();
             }
         }
 
@@ -505,26 +551,15 @@
             renderGrid();
         }
 
-        async function fetchChapters() {
+        async function refreshChapters() {
             try {
                 AndroidBridge.setCookie('student_selected_content_id', currentCourse);
                 let chapsRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/sections/" + currentSection, null));
-                if (!chapsRes || chapsRes.status !== 200) {
-                    document.getElementById('gridContainer').innerHTML = '<div class="col-span-2 text-center text-red-500 mt-10">فشل جلب المراحل (HTTP ' + (chapsRes ? chapsRes.status : '?') + ')</div>';
-                    return;
-                }
-                
+                if (!chapsRes || chapsRes.status !== 200) return;
                 let chapsData = safeParse(chapsRes.body);
                 let chaptersList = (chapsData && chapsData.chapters) || [];
-                if (chaptersList.length === 0) {
-                    document.getElementById('gridContainer').innerHTML = '<div class="col-span-2 text-center text-red-500 mt-10">لا توجد مراحل متاحة</div>';
-                    return;
-                }
-                
-                await buildChaptersFromList(chaptersList);
-            } catch(e) {
-                document.getElementById('gridContainer').innerHTML = '<div class="col-span-2 text-center text-red-500 mt-10">خطأ: ' + e.message + '</div>';
-            }
+                if (chaptersList.length > 0) await buildChaptersFromList(chaptersList);
+            } catch(e) {}
         }
 
         function renderGrid() {
@@ -632,7 +667,7 @@
             log_line('\n🎊 انتهى!', 'ok');
             setTimeout(() => {
                 hideLogs();
-                fetchChapters();
+                refreshChapters();
             }, 2000);
         }
 
@@ -651,7 +686,7 @@
             isRunning = false;
             setTimeout(() => {
                 hideLogs();
-                fetchChapters();
+                refreshChapters();
             }, 2000);
         }
 
@@ -666,7 +701,6 @@
             showLogin();
         }
 
-        // ================== Ad Break ==================
         function showAdBreak() {
             return new Promise((resolve) => {
                 adBreakResolver = resolve;
@@ -699,7 +733,6 @@
             }
         }
 
-        // ================== Solve Chapter ==================
         async function solveChapter(chapId, chapNum) {
             try {
                 AndroidBridge.setCookie('student_selected_content_id', currentCourse);
@@ -714,7 +747,6 @@
                 let lectures = data.lectures || [];
                 let testType = (data.chapter && data.chapter.test_type) || 'test';
                 
-                // 1. Lectures + talks
                 for (let lec of lectures) {
                     if (!isRunning) return -1;
                     
@@ -749,7 +781,6 @@
                     } catch(e) {}
                 }
                 
-                // 2. Questions
                 AndroidBridge.setCookie('student_selected_content_id', currentCourse);
                 let qRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/chapters/" + chapId + "/test", null));
                 if (!qRes || qRes.status !== 200) {
@@ -780,7 +811,6 @@
                 let prefix = testType === 'test' ? 'test' : 'review';
                 let ep = '/api/study/students/' + prefix + '-questions';
                 
-                // Pass 1
                 AndroidBridge.setCookie('student_selected_content_id', currentCourse);
                 AndroidBridge.request("DELETE", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
                 AndroidBridge.request("PUT", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
@@ -801,7 +831,6 @@
                 
                 await sleep(300);
                 
-                // Get correct
                 let answers = {};
                 AndroidBridge.setCookie('student_selected_content_id', currentCourse);
                 let resultRes = safeParse(AndroidBridge.request("GET", BASE + "/api/study/students/chapters/" + chapId + "/" + prefix + "/result", null));
@@ -826,7 +855,6 @@
                     });
                 }
                 
-                // Pass 2
                 AndroidBridge.setCookie('student_selected_content_id', currentCourse);
                 AndroidBridge.request("DELETE", BASE + "/api/study/students/chapters/" + chapId + "/test", null);
                 AndroidBridge.request("PUT", BASE + "/api/study/students/chapters/" + chapId + "/test", null);

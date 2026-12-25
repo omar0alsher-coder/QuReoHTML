@@ -51,7 +51,6 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         
-        // شفافية النوتش (منطقة الكاميرا)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams params = getWindow().getAttributes();
             params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -59,26 +58,19 @@ public class MainActivity extends Activity {
         }
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().getDecorView().setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-            | View.SYSTEM_UI_FLAG_FULLSCREEN
-            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         );
         getWindow().setStatusBarColor(Color.TRANSPARENT);
-        getWindow().setNavigationBarColor(Color.TRANSPARENT);
         
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setBackgroundColor(Color.parseColor("#0f172a"));
-        layout.setFitsSystemWindows(false);
 
-        // WebView أولاً (عشان يغطي النوتش)
         webView = new WebView(this);
         webView.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f));
         webView.setBackgroundColor(Color.parseColor("#0f172a"));
         layout.addView(webView);
 
-        // Banner تحت (مش فوق)
         try {
             bannerAd = new AdView(this);
             bannerAd.setAdUnitId(BANNER_ID);
@@ -96,7 +88,6 @@ public class MainActivity extends Activity {
             s.setAllowFileAccessFromFileURLs(true);
             s.setAllowUniversalAccessFromFileURLs(true);
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-            s.setMediaPlaybackRequiresUserGesture(false);
 
             webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
             webView.setWebViewClient(new WebViewClient());
@@ -106,14 +97,11 @@ public class MainActivity extends Activity {
 
         try {
             MobileAds.initialize(this, status -> {
-                Log.d("AdMob", "Initialized: " + status);
                 loadInterstitial();
                 loadRewarded();
                 loadAppOpen();
             });
-        } catch (Exception e) {
-            Log.e("AdMob", "Init failed: " + e.getMessage());
-        }
+        } catch (Exception e) {}
     }
 
     private void loadInterstitial() {
@@ -121,10 +109,9 @@ public class MainActivity extends Activity {
         loadingInt = true;
         try {
             InterstitialAd.load(this, INTERSTITIAL_ID, new AdRequest.Builder().build(), new InterstitialAdLoadCallback() {
-                @Override public void onAdLoaded(InterstitialAd ad) { interstitialAd = ad; loadingInt = false; Log.d("AdMob", "Int OK"); }
+                @Override public void onAdLoaded(InterstitialAd ad) { interstitialAd = ad; loadingInt = false; }
                 @Override public void onAdFailedToLoad(LoadAdError e) {
                     loadingInt = false;
-                    Log.e("AdMob", "Int failed: " + e.getCode() + " " + e.getMessage());
                     retryHandler.postDelayed(() -> loadInterstitial(), 15000);
                 }
             });
@@ -136,10 +123,9 @@ public class MainActivity extends Activity {
         loadingRew = true;
         try {
             RewardedAd.load(this, REWARDED_ID, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
-                @Override public void onAdLoaded(RewardedAd ad) { rewardedAd = ad; loadingRew = false; Log.d("AdMob", "Rew OK"); }
+                @Override public void onAdLoaded(RewardedAd ad) { rewardedAd = ad; loadingRew = false; }
                 @Override public void onAdFailedToLoad(LoadAdError e) {
                     loadingRew = false;
-                    Log.e("AdMob", "Rew failed: " + e.getCode() + " " + e.getMessage());
                     retryHandler.postDelayed(() -> loadRewarded(), 15000);
                 }
             });
@@ -151,10 +137,9 @@ public class MainActivity extends Activity {
         loadingAppOpen = true;
         try {
             AppOpenAd.load(this, APP_OPEN_ID, new AdRequest.Builder().build(), new AppOpenAd.AppOpenAdLoadCallback() {
-                @Override public void onAdLoaded(AppOpenAd ad) { appOpenAd = ad; loadingAppOpen = false; Log.d("AdMob", "AppOpen OK"); }
+                @Override public void onAdLoaded(AppOpenAd ad) { appOpenAd = ad; loadingAppOpen = false; }
                 @Override public void onAdFailedToLoad(LoadAdError e) {
                     loadingAppOpen = false;
-                    Log.e("AdMob", "AppOpen failed: " + e.getCode() + " " + e.getMessage());
                     retryHandler.postDelayed(() -> loadAppOpen(), 15000);
                 }
             });
@@ -173,7 +158,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getLastCookies() { return serializeCookies(); }
 
-        // ⭐ اكتشاف الكورس الحالي من الـ JWT
+        // فك الـ JWT بأمان
         @JavascriptInterface
         public String getCurrentCourseId() {
             try {
@@ -184,26 +169,43 @@ public class MainActivity extends Activity {
                 if (idToken == null || idToken.isEmpty()) return "";
                 
                 String[] parts = idToken.split("\\.");
-                if (parts.length < 2) return "";
+                if (parts == null || parts.length < 2) return "";
                 
                 String payload = parts[1];
                 int padLen = (4 - payload.length() % 4) % 4;
                 StringBuilder padded = new StringBuilder(payload);
                 for (int i = 0; i < padLen; i++) padded.append("=");
                 
-                byte[] decoded = android.util.Base64.decode(
-                    padded.toString(), 
-                    android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP
-                );
+                byte[] decoded;
+                try {
+                    decoded = android.util.Base64.decode(
+                        padded.toString(), 
+                        android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP
+                    );
+                } catch (Exception e) {
+                    decoded = android.util.Base64.decode(
+                        padded.toString(), 
+                        android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING
+                    );
+                }
+                
                 String jsonStr = new String(decoded, "UTF-8");
                 JSONObject json = new JSONObject(jsonStr);
                 
+                // 1. selected_course (لو موجود)
                 JSONObject sel = json.optJSONObject("selected_course");
                 if (sel != null) {
                     String cid = sel.optString("content_id", "");
                     if (!cid.isEmpty()) return cid;
                 }
                 
+                // 2. permissions (أولوية: python → javascript)
+                String perms = json.optString("permissions", "");
+                if (perms.contains("python_short")) return "python_short_ar";
+                if (perms.contains("python")) return "python_ar";
+                if (perms.contains("javascript")) return "javascript_ar";
+                
+                // 3. available_courses (أول واحد مش trial)
                 org.json.JSONArray avail = json.optJSONArray("available_courses");
                 if (avail != null && avail.length() > 0) {
                     for (int i = 0; i < avail.length(); i++) {
@@ -250,9 +252,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try {
                     if (rewardedAd != null) {
-                        rewardedAd.show(MainActivity.this, r -> {
-                            webView.evaluateJavascript("onRewardEarned()", null);
-                        });
+                        rewardedAd.show(MainActivity.this, r -> webView.evaluateJavascript("onRewardEarned()", null));
                         rewardedAd = null;
                         loadRewarded();
                     } else {
@@ -272,8 +272,8 @@ public class MainActivity extends Activity {
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod(method);
                 conn.setInstanceFollowRedirects(false);
-                conn.setConnectTimeout(15000);
-                conn.setReadTimeout(15000);
+                conn.setConnectTimeout(20000);
+                conn.setReadTimeout(20000);
                 conn.setRequestProperty("Content-Type", "application/json");
                 conn.setRequestProperty("Accept", "*/*");
                 conn.setRequestProperty("Origin", "https://" + url.getHost());
@@ -294,8 +294,14 @@ public class MainActivity extends Activity {
 
                 int code = conn.getResponseCode();
                 Map<String, List<String>> headers = conn.getHeaderFields();
-                List<String> setCookies = headers.get("Set-Cookie");
-                if (setCookies == null) setCookies = headers.get("set-cookie");
+                // بحث عن Set-Cookie بأي case
+                List<String> setCookies = null;
+                for (Map.Entry<String, List<String>> e : headers.entrySet()) {
+                    if (e.getKey() != null && e.getKey().equalsIgnoreCase("set-cookie")) {
+                        setCookies = e.getValue();
+                        break;
+                    }
+                }
                 if (setCookies != null) for (String c : setCookies) mergeCookie(c);
 
                 InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
