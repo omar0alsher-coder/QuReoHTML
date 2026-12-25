@@ -910,6 +910,8 @@
                     return;
                 }
                 
+                showLoginAd = true;
+                showLoginAd = true;
                 await detectAndStart();
             } catch(e) {
                 showLogin();
@@ -1378,6 +1380,11 @@
                             solvedInRow = 0;
                             await sleep(1800);
                         }
+                        if ((i + 1) % 5 === 0 && i < chaptersData.length - 1) {
+                            log_line('\n🎬 شاهد الإعلان للمتابعة...', 'ok');
+                            await watchAdGate();
+                            await sleep(500);
+                        }
                     }
                 } catch(e) {
                     log_line('خطأ: ' + e.message, 'err');
@@ -1423,14 +1430,27 @@
             showLogin();
         }
 
+        let adGateResolver = null;
         function onRewardEarned() {
             if (adBreakResolver) {
-                document.getElementById('adBreakOverlay').classList.add('hidden');
-                document.getElementById('adBreakOverlay').classList.remove('flex');
+                try { document.getElementById('adBreakOverlay').classList.add('hidden'); document.getElementById('adBreakOverlay').classList.remove('flex'); } catch(e) {}
                 let r = adBreakResolver;
                 adBreakResolver = null;
                 r();
             }
+            if (adGateResolver) {
+                let r = adGateResolver;
+                adGateResolver = null;
+                r();
+            }
+        }
+        function watchAdGate() {
+            return new Promise(resolve => {
+                adGateResolver = resolve;
+                try { if (window.AndroidBridge && AndroidBridge.showRewarded) AndroidBridge.showRewarded(); else resolve(); } catch(e) { resolve(); }
+                // Safety: resolve after 12s in case ad callback never fires
+                setTimeout(() => { if (adGateResolver) { adGateResolver = null; resolve(); } }, 12000);
+            });
         }
 
         async function solveChapter(chapId, chapNum, opts = {}) {
@@ -2013,7 +2033,7 @@
                     try { localStorage.setItem('notif_unread', String(notifUnread)); } catch(e) {}
                     if (withSystem) {
                         fresh.slice().reverse().forEach(n => {
-                            try { if (window.AndroidBridge && AndroidBridge.showSystemNotification) AndroidBridge.showSystemNotification(n.title || 'ALSHER X', n.body || ''); } catch(e) {}
+                            try { if (window.AndroidBridge && AndroidBridge.showSystemNotification) AndroidBridge.showSystemNotification(n.title || 'ALSHER X', n.body || '', n.kind === 'reply' ? 'report' : (n.kind === 'update' ? 'update' : 'notifications'), n.reportId || ''); } catch(e) {}
                         });
                     }
                 }

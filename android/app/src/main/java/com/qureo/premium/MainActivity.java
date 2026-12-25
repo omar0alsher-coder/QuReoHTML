@@ -564,9 +564,10 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void showSystemNotification(String title, String body) {
+        public void showSystemNotification(String title, String body, String openAction, String reportId) {
             int nid = (int) (5000 + (System.currentTimeMillis() % 200000));
-            Notifier.show(getApplicationContext(), title, body, "notifications", null, nid);
+            String action = (openAction == null || openAction.isEmpty()) ? "notifications" : openAction;
+            Notifier.show(getApplicationContext(), title, body, action, reportId, nid);
         }
 
         @JavascriptInterface

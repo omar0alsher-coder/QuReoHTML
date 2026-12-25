@@ -7,6 +7,8 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
 
 /** System notifications (updates, admin notifications, replies to reports). */
@@ -23,9 +25,13 @@ public final class Notifier {
                     NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "إشعارات وتحديثات ALSHER X", NotificationManager.IMPORTANCE_HIGH);
                     ch.setDescription("إشعارات التحديثات والردود على البلاغات");
                     ch.enableLights(true);
+                    ch.setLightColor(0xFF00F2FE);
                     ch.enableVibration(true);
+                    ch.setVibrationPattern(new long[]{0, 300, 200, 300});
                     ch.setShowBadge(true);
                     ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                    Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+                    ch.setSound(sound, null);
                     nm.createNotificationChannel(ch);
                 }
             } catch (Exception e) {}
@@ -57,6 +63,8 @@ public final class Notifier {
              .setPriority(Notification.PRIORITY_HIGH)
              .setCategory(Notification.CATEGORY_MESSAGE)
              .setDefaults(Notification.DEFAULT_ALL)
+             .setVibrate(new long[]{0, 300, 200, 300})
+             .setLights(0xFF00F2FE, 500, 500)
              .setNumber(1)
              .setContentIntent(pi);
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);

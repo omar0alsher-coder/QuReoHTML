@@ -387,6 +387,7 @@ function handleAdmin(req, res, u) {
             fs.renameSync(tmp, APK_PATH);
           } catch (e) { return fail(500, 'save_failed'); }
           state.app = { versionCode: vc, versionName: vn, size, notes: '', uploadedAt: Date.now() };
+          pushNotification({ title: 'تحديث جديد متوفر', body: 'ALSHER X v' + vn + ' — حدّث التطبيق الآن', kind: 'update' });
           saveState();
           send(res, 200, { ok: true, app: Object.assign({}, state.app, { hasApk: true }) });
           resolve();
