@@ -1105,11 +1105,15 @@ function bindEvents(){
   for(var i=0;i<els.length;i++) els[i].onclick = function(){ sendPrivateNotif(this.getAttribute('data-notify')); };
 }
 
-document.getElementById('loginForm').addEventListener('submit', doLogin);
-document.getElementById('logoutBtn').onclick = doLogout;
-
-if (adminPw) { load(); } else { showLogin(); }
-console.log('ADMIN SCRIPT LOADED OK');
+function initAdmin(){
+  var lf = document.getElementById('loginForm');
+  if (lf) lf.addEventListener('submit', doLogin);
+  var lb = document.getElementById('logoutBtn');
+  if (lb) lb.onclick = doLogout;
+  if (adminPw) { load(); } else { showLogin(); }
+  console.log('ADMIN SCRIPT LOADED OK');
+}
+if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initAdmin); } else { initAdmin(); }
 </script>
 </body>
 </html>`;
