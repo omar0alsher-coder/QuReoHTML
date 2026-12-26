@@ -825,7 +825,7 @@ var adminPw = '';
 try { adminPw = sessionStorage.getItem('alsher_pw') || ''; } catch (e) { adminPw = ''; }
 var refreshTimer = null;
 
-function esc(s){ return String(s==null?'':s).replace(/[&<>"\\]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"\\\\]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
 function api(method, path, body){
   var headers = body ? {'Content-Type':'application/json'} : {};
@@ -884,15 +884,20 @@ function render(){
   bindEvents();
 }
 
-function backBtn(){ return '<button class="back" onclick="page=\'home\';render();">← رجوع</button>'; }
+function backBtn(){ return '<button class="back" onclick="goHome()">← رجوع</button>'; }
 
+function goHome(){ page='home'; render(); }
+function goUpdates(){ page='updates'; render(); }
+function goNotifs(){ page='notifs'; render(); }
+function goReports(){ page='reports'; render(); }
+function goSettings(){ page='settings'; render(); }
 function renderHome(){
   var html = '';
   html += '<div class="home">';
-  html += '<div class="tile" onclick="page=\'updates\';render();"><div class="icon">📦</div><div class="lbl">التحديثات</div></div>';
-  html += '<div class="tile" onclick="page=\'notifs\';render();"><div class="icon">🔔</div><div class="lbl">الإشعارات</div></div>';
-  html += '<div class="tile" onclick="page=\'reports\';render();"><div class="icon">💬</div><div class="lbl">البلاغات</div></div>';
-  html += '<div class="tile" onclick="page=\'settings\';render();"><div class="icon">⚙️</div><div class="lbl">الإعدادات</div></div>';
+  html += '<div class="tile" onclick="goUpdates()"><div class="icon">📦</div><div class="lbl">التحديثات</div></div>';
+  html += '<div class="tile" onclick="goNotifs()"><div class="icon">🔔</div><div class="lbl">الإشعارات</div></div>';
+  html += '<div class="tile" onclick="goReports()"><div class="icon">💬</div><div class="lbl">البلاغات</div></div>';
+  html += '<div class="tile" onclick="goSettings()"><div class="icon">⚙️</div><div class="lbl">الإعدادات</div></div>';
   html += '</div>';
   return html;
 }
