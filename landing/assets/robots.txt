@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://alsher-x-gtvcoj.freebuff.site/sitemap.xml
