@@ -198,6 +198,7 @@ a{color:inherit;text-decoration:none}
     <div class="stat"><div class="num" id="s2">8.2MB</div><div class="lbl" id="sl2">الحجم</div></div>
     <div class="stat"><div class="num">7.0+</div><div class="lbl" id="sl3">Android</div></div>
     <div class="stat"><div class="num">FREE</div><div class="lbl" id="sl4">السعر</div></div>
+    <div class="stat"><div class="num" id="s3">0</div><div class="lbl" id="sl5">تحميل</div></div>
   </div>
 
   <section class="section" id="features">
@@ -244,6 +245,23 @@ a{color:inherit;text-decoration:none}
       <span>⬇</span><span id="download-text2">تحميل APK</span>
     </a>
   </div>
+
+  <section class="section" id="reportsec">
+    <div class="head">
+      <h2 id="report-title">ابلاغ عن مشكلة</h2>
+      <p id="report-sub">اذا واجهت مشكلة في الموقع او التطبيق، أرسل لنا</p>
+    </div>
+    <div class="card" style="max-width:640px;margin:0 auto;">
+      <label id="rn-lbl">الاسم (اختياري)</label>
+      <input id="rname" type="text" placeholder="اسمك">
+      <label id="rm-lbl" style="margin-top:10px;display:block;">الرسالة</label>
+      <textarea id="rmsg" rows="4" placeholder="صف المشكلة..." style="width:100%;background:rgba(2,6,23,.6);border:1px solid var(--border2);color:#f1f5f9;border-radius:12px;padding:12px;font-family:inherit;font-size:15px;resize:vertical;"></textarea>
+      <button class="btn" style="margin-top:12px;width:100%;" onclick="submitReport()" id="rbtn">إرسال</button>
+      <div id="rstatus" style="margin-top:10px;font-size:14px;"></div>
+    </div>
+  </section>
+
+  <div id="toast" style="position:fixed;bottom:20px;right:20px;left:20px;max-width:420px;margin:0 auto;background:linear-gradient(135deg,rgba(0,242,254,.15),rgba(124,77,255,.15));border:1px solid var(--border);border-radius:14px;padding:14px 18px;color:var(--text);font-weight:700;font-size:14px;display:none;z-index:9999;backdrop-filter:blur(12px);box-shadow:0 10px 40px rgba(0,0,0,.4);"></div>
 
   <div class="footer">
     <div class="links">
@@ -351,11 +369,72 @@ async function loadFromServer() {
     if (L) {
       applyVersion(L.versionName || L.versionCode, L.url, L.size ? (Math.round(L.size/1024/1024*10)/10 + 'MB') : null);
     }
+    if (typeof d.downloads === 'number') {
+      const s3 = document.getElementById('s3');
+      if (s3) s3.textContent = d.downloads;
+    }
     const sb = document.getElementById('status-badge');
     if (sb) { sb.textContent = (document.documentElement.lang === 'en' ? '● Online' : '● متصل'); sb.classList.add('green'); }
   } catch (e) {
     const sb = document.getElementById('status-badge');
     if (sb) { sb.textContent = (document.documentElement.lang === 'en' ? '● Offline' : '● غير متصل'); sb.classList.remove('green'); }
+  }
+}
+
+function getVisitorId() {
+  try {
+    let v = localStorage.getItem('vx_id');
+    if (!v) { v = 'v' + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('vx_id', v); }
+    return v;
+  } catch (e) { return 'anon'; }
+}
+
+async function pingVisit() {
+  try {
+    await fetch(SERVER + '/api/visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visitorId: getVisitorId() }), cache: 'no-store' });
+  } catch (e) {}
+}
+
+let notifSince = 0;
+async function pollSiteNotifs() {
+  try {
+    const r = await fetch(SERVER + '/api/notifications?since=' + notifSince + '&deviceId=' + encodeURIComponent(getVisitorId()), { cache: 'no-store' });
+    if (!r.ok) return;
+    const d = await r.json();
+    const list = (d && d.notifications) || [];
+    if (list.length) {
+      const n = list[list.length - 1];
+      const toast = document.getElementById('toast');
+      if (toast) {
+        toast.textContent = (n.title ? n.title + ' — ' : '') + (n.body || '');
+        toast.style.display = 'block';
+        clearTimeout(window.__toastT);
+        window.__toastT = setTimeout(function(){ toast.style.display = 'none'; }, 6000);
+      }
+      notifSince = d.lastId || notifSince;
+    }
+  } catch (e) {}
+}
+
+async function submitReport() {
+  const name = (document.getElementById('rname').value || '').trim();
+  const msg = (document.getElementById('rmsg').value || '').trim();
+  const status = document.getElementById('rstatus');
+  const btn = document.getElementById('rbtn');
+  if (msg.length < 2) { status.textContent = 'اكتب رسالة (2 أحرف على الأقل)'; status.style.color = '#fca5a5'; return; }
+  btn.disabled = true;
+  try {
+    const r = await fetch(SERVER + '/api/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceId: getVisitorId(), name: name, message: msg, type: 'موقع' }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'fail');
+    status.textContent = 'تم الإرسال ✅ (رقم: ' + d.id + ')';
+    status.style.color = '#6ee7b7';
+    document.getElementById('rmsg').value = '';
+  } catch (e) {
+    status.textContent = 'خطأ: ' + (e.message || 'network');
+    status.style.color = '#fca5a5';
+  } finally {
+    btn.disabled = false;
   }
 }
 
@@ -420,6 +499,9 @@ const saved = (function(){ try { return localStorage.getItem('lang'); } catch(e)
 setLang(saved === 'en' ? 'en' : 'ar');
 applyVersion(DEFAULT_VERSION, DEFAULT_URL, DEFAULT_SIZE);
 loadFromServer();
+pingVisit();
+pollSiteNotifs();
+setInterval(pollSiteNotifs, 30000);
 </script>
 </body>
 </html>
