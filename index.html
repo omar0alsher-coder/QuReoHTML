@@ -3,42 +3,146 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title id="page-title">ALsher X - حل منصات QuREO و Tofas</title>
+<title id="page-title">ALsher X — حل منصات QuREO و Tofas</title>
 <meta name="description" id="page-desc" content="ALsher X تطبيق Android لحل منصتي QuREO و Tofas بسرعة. تحميل مجاني.">
 <meta name="keywords" content="ALsher X, QuREO, Tofas, حل منصة, تطبيق android, حل كيريو, حل توفاس, qureo solver, tofas solver">
 <meta name="author" content="ALsher X">
+<meta name="theme-color" content="#050816">
 <meta property="og:title" id="og-title" content="ALsher X - حل منصات QuREO و Tofas">
 <meta property="og:description" id="og-desc" content="تطبيق Android لحل منصتي QuREO و Tofas بسرعة.">
 <meta property="og:type" content="website">
+<meta property="og:image" content="icon.png">
 <meta property="og:locale" content="ar_IQ">
 <meta property="og:locale:alternate" content="en_US">
 <link rel="canonical" id="canonical" href="">
+<link rel="icon" href="icon.png">
 <meta name="robots" content="index, follow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
+:root{
+  --bg:#050816;--bg2:#0a0f24;--card:rgba(12,18,40,.55);--card2:rgba(20,28,60,.45);
+  --border:rgba(0,242,254,.22);--border2:rgba(124,92,255,.22);
+  --cyan:#22d3ee;--cyan2:#00f2fe;--purple:#7c4dff;--pink:#ff4fd8;--green:#22c55e;
+  --text:#e8ecf4;--muted:#9aa3b2;--dim:#5b6478;
+}
 *{box-sizing:border-box;margin:0;padding:0}
-:root{--bg:#0b0f1a;--card:#141a2e;--accent:#00e5ff;--accent2:#7c4dff;--text:#e8ecf4;--muted:#9aa3b2}
-body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;min-height:100vh}
-.container{max-width:960px;margin:0 auto;padding:24px}
-.langbar{display:flex;justify-content:flex-end;gap:8px;margin-bottom:16px}
-.langbar button{background:var(--card);color:var(--text);border:1px solid #2a3354;padding:6px 14px;border-radius:8px;cursor:pointer;font-size:14px}
-.langbar button.active{background:var(--accent);color:#000;border-color:var(--accent)}
-.hero{text-align:center;padding:48px 16px;background:linear-gradient(135deg,#141a2e,#1a1033);border-radius:16px;margin-bottom:32px}
-.hero h1{font-size:42px;margin-bottom:12px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
-.hero p{font-size:18px;color:var(--muted);max-width:600px;margin:0 auto 24px}
-.btn{display:inline-block;background:var(--accent);color:#000;padding:14px 32px;border-radius:12px;text-decoration:none;font-weight:700;font-size:16px;margin:6px}
-.btn.secondary{background:var(--accent2);color:#fff}
-.features{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-bottom:32px}
-.card{background:var(--card);padding:24px;border-radius:12px;border:1px solid #2a3354}
-.card h3{color:var(--accent);margin-bottom:8px;font-size:20px}
+html,body{min-height:100vh}
+body{
+  font-family:'Cairo','Segoe UI',Tahoma,Arial,sans-serif;
+  background:var(--bg);color:var(--text);line-height:1.6;overflow-x:hidden;
+  background-image:
+    radial-gradient(1200px 600px at 10% -10%, rgba(0,242,254,.18), transparent 60%),
+    radial-gradient(900px 500px at 90% 10%, rgba(124,77,255,.16), transparent 60%),
+    radial-gradient(700px 400px at 50% 100%, rgba(255,79,216,.10), transparent 60%);
+}
+a{color:inherit;text-decoration:none}
+.container{max-width:1180px;margin:0 auto;padding:24px 20px 60px;position:relative;z-index:2}
+.langbar{display:flex;justify-content:flex-end;gap:8px;margin-bottom:18px}
+.langbar button{background:rgba(15,23,42,.6);color:var(--text);border:1px solid var(--border);padding:8px 16px;border-radius:999px;cursor:pointer;font-size:14px;font-weight:700;backdrop-filter:blur(8px);transition:.2s}
+.langbar button.active{background:linear-gradient(135deg,var(--cyan2),var(--purple));color:#020617;border-color:transparent;box-shadow:0 0 24px rgba(0,242,254,.4)}
+
+/* animated background grid */
+.bg-grid{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.35;
+  background-image:linear-gradient(rgba(0,242,254,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(0,242,254,.06) 1px,transparent 1px);
+  background-size:48px 48px;
+  mask-image:radial-gradient(ellipse at center, black 30%, transparent 75%);
+  animation:gridmove 20s linear infinite}
+@keyframes gridmove{0%{transform:translate(0,0)}100%{transform:translate(48px,48px)}}
+.orb{position:fixed;border-radius:50%;filter:blur(60px);opacity:.35;pointer-events:none;z-index:0;animation:float 8s ease-in-out infinite}
+.orb1{width:360px;height:360px;background:var(--cyan2);top:-120px;left:-100px}
+.orb2{width:420px;height:420px;background:var(--purple);top:10%;right:-150px;animation-delay:-3s}
+.orb3{width:300px;height:300px;background:var(--pink);bottom:-100px;left:40%;animation-delay:-6s}
+@keyframes float{0%,100%{transform:translate(0,0)}50%{transform:translate(30px,-40px)}}
+
+/* hero */
+.hero{text-align:center;padding:40px 16px 56px;position:relative}
+.hero .badge-row{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:800;border:1px solid var(--border);background:rgba(0,242,254,.08);color:var(--cyan);backdrop-filter:blur(8px)}
+.badge.green{border-color:rgba(34,197,94,.4);background:rgba(34,197,94,.1);color:var(--green)}
+.hero .icon-wrap{position:relative;display:inline-block;margin-bottom:20px}
+.hero .icon-glow{position:absolute;inset:-20px;border-radius:50%;background:radial-gradient(circle,rgba(0,242,254,.5),transparent 70%);filter:blur(20px);animation:pulse 3s ease-in-out infinite}
+.hero .icon{position:relative;width:150px;height:150px;border-radius:36px;box-shadow:0 20px 60px rgba(0,242,254,.35),0 0 0 1px rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.15);background:#0a0f24;object-fit:cover}
+@keyframes pulse{0%,100%{opacity:.7;transform:scale(1)}50%{opacity:1;transform:scale(1.08)}}
+.hero h1{font-family:'Orbitron','Cairo',sans-serif;font-size:62px;font-weight:900;margin-bottom:10px;letter-spacing:2px;background:linear-gradient(90deg,var(--cyan2),var(--purple),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 40px rgba(0,242,254,.25)}
+.hero .tagline{font-size:20px;color:var(--muted);max-width:640px;margin:0 auto 28px}
+.hero .version{display:inline-block;font-family:'Orbitron',monospace;font-size:15px;color:var(--cyan);background:rgba(0,242,254,.08);border:1px solid var(--border);padding:6px 14px;border-radius:8px;margin-bottom:22px;letter-spacing:1px}
+.btn{display:inline-flex;align-items:center;gap:10px;background:linear-gradient(135deg,var(--cyan2),var(--purple));color:#020617;padding:16px 36px;border-radius:14px;text-decoration:none;font-weight:900;font-size:17px;margin:6px;box-shadow:0 12px 40px rgba(0,242,254,.35);transition:transform .15s,box-shadow .15s;position:relative;overflow:hidden;border:0;cursor:pointer;font-family:inherit}
+.btn:hover{transform:translateY(-3px);box-shadow:0 18px 50px rgba(0,242,254,.5)}
+.btn::after{content:'';position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(-100%);transition:transform .6s}
+.btn:hover::after{transform:translateX(100%)}
+.btn.secondary{background:rgba(15,23,42,.6);color:var(--text);border:1px solid var(--border);box-shadow:none}
+.btn.secondary:hover{background:rgba(0,242,254,.1);box-shadow:0 0 24px rgba(0,242,254,.2)}
+.btn.ghost{background:transparent;color:var(--cyan);border:1px solid var(--border)}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:30px 0 50px}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:20px;text-align:center;backdrop-filter:blur(12px);transition:transform .2s,border-color .2s}
+.stat:hover{transform:translateY(-4px);border-color:var(--cyan)}
+.stat .num{font-family:'Orbitron',monospace;font-size:26px;font-weight:900;color:var(--cyan2);text-shadow:0 0 18px rgba(0,242,254,.4)}
+.stat .lbl{font-size:13px;color:var(--muted);margin-top:6px;font-weight:700}
+@media(max-width:720px){.stats{grid-template-columns:1fr 1fr}}
+@media(max-width:420px){.stats{grid-template-columns:1fr}}
+
+/* sections */
+.section{margin:60px 0}
+.section .head{text-align:center;margin-bottom:32px}
+.section .head h2{font-family:'Orbitron','Cairo',sans-serif;font-size:34px;font-weight:900;letter-spacing:1px;margin-bottom:8px;background:linear-gradient(90deg,var(--cyan2),var(--purple));-webkit-background-clip:text;background-clip:text;color:transparent}
+.section .head p{color:var(--muted);font-size:16px;max-width:600px;margin:0 auto}
+.features{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:22px;padding:26px;backdrop-filter:blur(12px);transition:transform .2s,border-color .2s,box-shadow .2s;position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;inset:0;background:radial-gradient(400px circle at var(--mx,50%) var(--my,50%),rgba(0,242,254,.12),transparent 40%);opacity:0;transition:opacity .3s;pointer-events:none}
+.card:hover::before{opacity:1}
+.card:hover{transform:translateY(-6px);border-color:var(--cyan);box-shadow:0 20px 50px rgba(0,242,254,.15)}
+.card .ic{width:56px;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:16px;background:linear-gradient(135deg,rgba(0,242,254,.15),rgba(124,77,255,.15));border:1px solid var(--border)}
+.card h3{font-size:20px;font-weight:800;margin-bottom:8px;color:var(--text)}
 .card p{color:var(--muted);font-size:15px}
-.section{margin-bottom:32px}
-.section h2{text-align:center;font-size:28px;margin-bottom:16px}
-.faq details{background:var(--card);padding:16px;border-radius:10px;margin-bottom:10px;border:1px solid #2a3354}
-.faq summary{cursor:pointer;font-weight:600;color:var(--accent)}
-.footer{text-align:center;color:var(--muted);font-size:13px;padding:24px 0;border-top:1px solid #2a3354;margin-top:32px}
-ul{padding-inline-start:20px}
-li{margin-bottom:6px}
-@media(max-width:600px){.hero h1{font-size:30px}}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;counter-reset:step}
+.step{background:var(--card);border:1px solid var(--border);border-radius:22px;padding:26px;position:relative;counter-increment:step}
+.step::before{content:counter(step,decimal-leading-zero);position:absolute;top:18px;left:18px;font-family:'Orbitron',monospace;font-size:22px;font-weight:900;color:rgba(0,242,254,.25)}
+.step h3{font-size:18px;font-weight:800;margin-bottom:6px;margin-top:8px}
+.step p{color:var(--muted);font-size:14px}
+
+/* faq */
+.faq details{background:var(--card);border:1px solid var(--border);border-radius:16px;margin-bottom:12px;overflow:hidden;backdrop-filter:blur(8px)}
+.faq summary{cursor:pointer;padding:18px 22px;font-weight:800;color:var(--cyan);list-style:none;display:flex;justify-content:space-between;align-items:center}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:'+';font-size:22px;font-weight:900;color:var(--cyan);transition:transform .2s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq details p{padding:0 22px 18px;color:var(--muted);font-size:15px}
+
+/* cta */
+.cta{text-align:center;padding:48px 20px;background:linear-gradient(135deg,rgba(0,242,254,.08),rgba(124,77,255,.08));border:1px solid var(--border);border-radius:28px;margin:40px 0;position:relative;overflow:hidden}
+.cta::before{content:'';position:absolute;inset:0;background:radial-gradient(600px circle at 50% 50%,rgba(0,242,254,.12),transparent 60%);pointer-events:none}
+.cta h2{font-family:'Orbitron','Cairo',sans-serif;font-size:30px;font-weight:900;margin-bottom:10px;background:linear-gradient(90deg,var(--cyan2),var(--purple));-webkit-background-clip:text;background-clip:text;color:transparent}
+.cta p{color:var(--muted);margin-bottom:22px}
+
+/* footer */
+.footer{border-top:1px solid var(--border);margin-top:50px;padding:30px 0 10px;text-align:center;color:var(--muted);font-size:13px}
+.footer .links{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin-bottom:14px}
+.footer .links a{color:var(--cyan);font-weight:700;font-size:14px;transition:.2s}
+.footer .links a:hover{color:var(--purple)}
+
+/* legal pages */
+.legal{max-width:820px;margin:0 auto;padding:40px 20px 80px}
+.legal h1{font-family:'Orbitron','Cairo',sans-serif;font-size:34px;font-weight:900;margin-bottom:6px;background:linear-gradient(90deg,var(--cyan2),var(--purple));-webkit-background-clip:text;background-clip:text;color:transparent}
+.legal .muted{color:var(--muted);font-size:13px;margin-bottom:24px}
+.legal .card{background:var(--card);border:1px solid var(--border);border-radius:22px;padding:28px;backdrop-filter:blur(12px)}
+.legal h2{color:var(--cyan);font-size:20px;margin:24px 0 10px;font-weight:800}
+.legal h2:first-child{margin-top:0}
+.legal p,.legal li{color:var(--muted);font-size:15px;line-height:1.9}
+.legal ul{padding-inline-start:22px;margin:8px 0}
+.legal a{color:var(--cyan)}
+
+@media(max-width:600px){
+  .hero h1{font-size:42px}
+  .hero .tagline{font-size:17px}
+  .section .head h2{font-size:26px}
+  .container{padding:18px 14px 50px}
+}
 </style>
 <script type="application/ld+json">
 {
@@ -49,74 +153,114 @@ li{margin-bottom:6px}
   "applicationCategory": "UtilitiesApplication",
   "description": "Android app to solve QuREO and Tofas platforms fast.",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-  "downloadUrl": "https://raw.githubusercontent.com/omar0alsher-coder/QuReoHTML/ahmed-ultimate/releases/qureo-1.6.apk"
+  "downloadUrl": "https://raw.githubusercontent.com/omar0alsher-coder/QuReoHTML/ahmed-ultimate/releases/qureo-1.6.apk",
+  "softwareVersion": "1.6",
+  "fileSize": "8.2MB"
 }
 </script>
 </head>
 <body>
+<div class="bg-grid"></div>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
 <div class="container">
   <div class="langbar">
     <button id="btn-ar" class="active" onclick="setLang('ar')">العربية</button>
     <button id="btn-en" onclick="setLang('en')">English</button>
   </div>
 
-  <div class="hero">
+  <section class="hero">
+    <div class="badge-row">
+      <span class="badge">🚀 2050 Edition</span>
+      <span class="badge green" id="status-badge">● Online</span>
+      <span class="badge" id="version-badge">v1.6</span>
+    </div>
+    <div class="icon-wrap">
+      <div class="icon-glow"></div>
+      <img class="icon" src="icon.png" alt="ALsher X app icon" width="150" height="150">
+    </div>
     <h1 id="title">ALsher X</h1>
-    <p id="tagline">تطبيق Android لحل منصتي QuREO و Tofas بسرعة وسهولة</p>
-    <a id="download" class="btn" href="https://raw.githubusercontent.com/omar0alsher-coder/QuReoHTML/ahmed-ultimate/releases/qureo-1.6.apk" download>تحميل APK</a>
-    <a class="btn secondary" href="#features" id="learnmore">المزيد</a>
+    <p class="tagline" id="tagline">تطبيق Android لحل منصتي QuREO و Tofas بسرعة وسهولة</p>
+    <div class="version" id="version-line">Version 1.6 · 8.2 MB · Android 7.0+</div>
+    <div style="margin-top:18px;">
+      <a id="download" class="btn" href="https://raw.githubusercontent.com/omar0alsher-coder/QuReoHTML/ahmed-ultimate/releases/qureo-1.6.apk" download>
+        <span>⬇</span><span id="download-text">تحميل APK</span>
+      </a>
+      <a class="btn secondary" href="#features" id="learnmore">المزيد</a>
+    </div>
+  </section>
+
+  <div class="stats">
+    <div class="stat"><div class="num" id="s1">1.6</div><div class="lbl" id="sl1">الإصدار</div></div>
+    <div class="stat"><div class="num" id="s2">8.2MB</div><div class="lbl" id="sl2">الحجم</div></div>
+    <div class="stat"><div class="num">7.0+</div><div class="lbl" id="sl3">Android</div></div>
+    <div class="stat"><div class="num">FREE</div><div class="lbl" id="sl4">السعر</div></div>
   </div>
 
-  <div class="features" id="features">
-    <div class="card">
-      <h3 id="f1t">حل QuREO</h3>
-      <p id="f1d">حل تلقائي لمنصة QuREO (كيريو) بسرعة.</p>
+  <section class="section" id="features">
+    <div class="head">
+      <h2 id="feat-title">الميزات</h2>
+      <p id="feat-sub">كل ما تحتاجه لحل منصات QuREO و Tofas بسرعة</p>
     </div>
-    <div class="card">
-      <h3 id="f2t">حل Tofas</h3>
-      <p id="f2d">حل تلقائي لمنصة Tofas (توفاس) بسرعة.</p>
+    <div class="features">
+      <div class="card"><div class="ic">⚡</div><h3 id="f1t">حل QuREO</h3><p id="f1d">حل تلقائي لمنصة QuREO (كيريو) بسرعة.</p></div>
+      <div class="card"><div class="ic">🎯</div><h3 id="f2t">حل Tofas</h3><p id="f2d">حل تلقائي لمنصة Tofas (توفاس) بسرعة.</p></div>
+      <div class="card"><div class="ic">🛡️</div><h3 id="f3t">سريع وسهل</h3><p id="f3d">واجهة بسيطة، تثبيت بضغطة واحدة.</p></div>
+      <div class="card"><div class="ic">🔄</div><h3 id="f4t">تحديثات مستمرة</h3><p id="f4d">تحديثات تلقائية داخل التطبيق.</p></div>
     </div>
-    <div class="card">
-      <h3 id="f3t">سريع وسهل</h3>
-      <p id="f3d">واجهة بسيطة، تثبيت بضغطة واحدة.</p>
-    </div>
-    <div class="card">
-      <h3 id="f4t">تحديثات مستمرة</h3>
-      <p id="f4d">تحديثات تلقائية داخل التطبيق.</p>
-    </div>
-  </div>
+  </section>
 
-  <div class="section">
-    <h2 id="howtitle">كيفية الاستخدام</h2>
-    <ul id="howlist">
-      <li>حمّل ملف APK وثبّته على هاتف Android.</li>
-      <li>افتح التطبيق وسجّل الدخول.</li>
-      <li>اختر المنصة (QuREO أو Tofas) وابدأ الحل.</li>
-    </ul>
-  </div>
+  <section class="section">
+    <div class="head">
+      <h2 id="howtitle">كيفية الاستخدام</h2>
+      <p id="howsub">ثلاث خطوات للبدء</p>
+    </div>
+    <div class="steps">
+      <div class="step"><h3 id="st1t">حمّل APK</h3><p id="st1d">حمّل ملف APK وثبّته على هاتف Android.</p></div>
+      <div class="step"><h3 id="st2t">سجّل الدخول</h3><p id="st2d">افتح التطبيق وسجّل الدخول بحسابك الدراسي.</p></div>
+      <div class="step"><h3 id="st3t">ابدأ الحل</h3><p id="st3d">اختر المنصة (QuREO أو Tofas) وابدأ الحل.</p></div>
+    </div>
+  </section>
 
-  <div class="section faq">
-    <h2 id="faqtitle">أسئلة شائعة</h2>
-    <details>
-      <summary id="q1">هل التطبيق مجاني؟</summary>
-      <p id="a1">نعم، التحميل والاستخدام مجاني.</p>
-    </details>
-    <details>
-      <summary id="q2">هل يدعم Android؟</summary>
-      <p id="a2">نعم، Android 7.0 وما فوق.</p>
-    </details>
-    <details>
-      <summary id="q3">كيف أحصل على التحديثات؟</summary>
-      <p id="a3">التطبيق يتحقق من التحديثات تلقائياً.</p>
-    </details>
+  <section class="section">
+    <div class="head">
+      <h2 id="faqtitle">أسئلة شائعة</h2>
+    </div>
+    <div class="faq">
+      <details open><summary id="q1">هل التطبيق مجاني؟</summary><p id="a1">نعم، التحميل والاستخدام مجاني.</p></details>
+      <details><summary id="q2">هل يدعم Android؟</summary><p id="a2">نعم، Android 7.0 وما فوق.</p></details>
+      <details><summary id="q3">كيف أحصل على التحديثات؟</summary><p id="a3">التطبيق يتحقق من التحديثات تلقائياً ويُعلمك عند توفرها.</p></details>
+      <details><summary id="q4">هل بياناتي آمنة؟</summary><p id="a4">رقم الطالب وكلمة المرور تُحفظ على جهازك فقط.</p></details>
+    </div>
+  </section>
+
+  <div class="cta">
+    <h2 id="cta-title">جاهز للبدء؟</h2>
+    <p id="cta-sub">حمّل ALsher X الآن وابدأ حل منصات QuREO و Tofas</p>
+    <a id="download2" class="btn" href="https://raw.githubusercontent.com/omar0alsher-coder/QuReoHTML/ahmed-ultimate/releases/qureo-1.6.apk" download>
+      <span>⬇</span><span id="download-text2">تحميل APK</span>
+    </a>
   </div>
 
   <div class="footer">
+    <div class="links">
+      <a href="privacy.html" id="privacy-link">سياسة الخصوصية</a>
+      <a href="terms.html" id="terms-link">الشروط والأحكام</a>
+      <a href="https://t.me/ALSHER_X" target="_blank" rel="noopener">Telegram</a>
+      <a href="https://t.me/hoda14525" target="_blank" rel="noopener">Contact</a>
+    </div>
     <p id="foot">© 2026 ALsher X. جميع الحقوق محفوظة.</p>
   </div>
 </div>
 
 <script>
+const SERVER = 'http://nl-ams06.altare.global:26318';
+const DEFAULT_VERSION = '1.6';
+const DEFAULT_URL = 'https://raw.githubusercontent.com/omar0alsher-coder/QuReoHTML/ahmed-ultimate/releases/qureo-1.6.apk';
+const DEFAULT_SIZE = '8.2MB';
+
 const T = {
  ar: {
   title: "ALsher X",
@@ -127,15 +271,23 @@ const T = {
   f2t: "حل Tofas", f2d: "حل تلقائي لمنصة Tofas (توفاس) بسرعة.",
   f3t: "سريع وسهل", f3d: "واجهة بسيطة، تثبيت بضغطة واحدة.",
   f4t: "تحديثات مستمرة", f4d: "تحديثات تلقائية داخل التطبيق.",
-  howtitle: "كيفية الاستخدام",
-  howlist: ["حمّل ملف APK وثبّته على هاتف Android.", "افتح التطبيق وسجّل الدخول.", "اختر المنصة (QuREO أو Tofas) وابدأ الحل."],
+  feat_title: "الميزات", feat_sub: "كل ما تحتاجه لحل منصات QuREO و Tofas بسرعة",
+  howtitle: "كيفية الاستخدام", howsub: "ثلاث خطوات للبدء",
+  st1t: "حمّل APK", st1d: "حمّل ملف APK وثبّته على هاتف Android.",
+  st2t: "سجّل الدخول", st2d: "افتح التطبيق وسجّل الدخول بحسابك الدراسي.",
+  st3t: "ابدأ الحل", st3d: "اختر المنصة (QuREO أو Tofas) وابدأ الحل.",
   faqtitle: "أسئلة شائعة",
   q1: "هل التطبيق مجاني؟", a1: "نعم، التحميل والاستخدام مجاني.",
   q2: "هل يدعم Android؟", a2: "نعم، Android 7.0 وما فوق.",
-  q3: "كيف أحصل على التحديثات؟", a3: "التطبيق يتحقق من التحديثات تلقائياً.",
+  q3: "كيف أحصل على التحديثات؟", a3: "التطبيق يتحقق من التحديثات تلقائياً ويُعلمك عند توفرها.",
+  q4: "هل بياناتي آمنة؟", a4: "رقم الطالب وكلمة المرور تُحفظ على جهازك فقط.",
+  cta_title: "جاهز للبدء؟", cta_sub: "حمّل ALsher X الآن وابدأ حل منصات QuREO و Tofas",
+  sl1: "الإصدار", sl2: "الحجم", sl3: "Android", sl4: "السعر",
+  privacy_link: "سياسة الخصوصية", terms_link: "الشروط والأحكام",
   foot: "© 2026 ALsher X. جميع الحقوق محفوظة.",
   pagetitle: "ALsher X - حل منصات QuREO و Tofas",
-  pagedesc: "ALsher X تطبيق Android لحل منصتي QuREO و Tofas بسرعة. تحميل مجاني."
+  pagedesc: "ALsher X تطبيق Android لحل منصتي QuREO و Tofas بسرعة. تحميل مجاني.",
+  status: "● متصل"
  },
  en: {
   title: "ALsher X",
@@ -146,47 +298,127 @@ const T = {
   f2t: "Solve Tofas", f2d: "Automatic solver for the Tofas platform.",
   f3t: "Fast & Easy", f3d: "Simple interface, one-tap install.",
   f4t: "Continuous Updates", f4d: "Automatic in-app updates.",
-  howtitle: "How to use",
-  howlist: ["Download the APK and install it on your Android phone.", "Open the app and log in.", "Choose a platform (QuREO or Tofas) and start solving."],
+  feat_title: "Features", feat_sub: "Everything you need to solve QuREO and Tofas fast",
+  howtitle: "How to use", howsub: "Three steps to start",
+  st1t: "Download APK", st1d: "Download the APK and install it on your Android phone.",
+  st2t: "Log in", st2d: "Open the app and log in with your student account.",
+  st3t: "Start solving", st3d: "Choose a platform (QuREO or Tofas) and start solving.",
   faqtitle: "FAQ",
   q1: "Is the app free?", a1: "Yes, download and use are free.",
   q2: "Does it support Android?", a2: "Yes, Android 7.0 and above.",
-  q3: "How do I get updates?", a3: "The app checks for updates automatically.",
+  q3: "How do I get updates?", a3: "The app checks for updates automatically and notifies you.",
+  q4: "Is my data safe?", a4: "Student ID and password are stored only on your device.",
+  cta_title: "Ready to start?", cta_sub: "Download ALsher X now and solve QuREO and Tofas",
+  sl1: "Version", sl2: "Size", sl3: "Android", sl4: "Price",
+  privacy_link: "Privacy Policy", terms_link: "Terms of Service",
   foot: "© 2026 ALsher X. All rights reserved.",
   pagetitle: "ALsher X - Solve QuREO and Tofas Platforms",
-  pagedesc: "ALsher X Android app to solve QuREO and Tofas platforms fast. Free download."
+  pagedesc: "ALsher X Android app to solve QuREO and Tofas platforms fast. Free download.",
+  status: "● Online"
  }
 };
-function setLang(lang){
+
+let currentVersion = DEFAULT_VERSION;
+let currentUrl = DEFAULT_URL;
+let currentSize = DEFAULT_SIZE;
+
+function applyVersion(v, url, size) {
+  if (v) currentVersion = v;
+  if (url) currentUrl = url;
+  if (size) currentSize = size;
+  const vline = (document.documentElement.lang === 'en' ? 'Version ' : 'الإصدار ') + currentVersion + ' · ' + currentSize + ' · Android 7.0+';
+  const el = document.getElementById('version-line');
+  if (el) el.textContent = vline;
+  const vb = document.getElementById('version-badge');
+  if (vb) vb.textContent = 'v' + currentVersion;
+  const s1 = document.getElementById('s1');
+  if (s1) s1.textContent = currentVersion;
+  const s2 = document.getElementById('s2');
+  if (s2) s2.textContent = currentSize;
+  const d1 = document.getElementById('download');
+  if (d1) d1.href = currentUrl;
+  const d2 = document.getElementById('download2');
+  if (d2) d2.href = currentUrl;
+}
+
+async function loadFromServer() {
+  try {
+    const r = await fetch(SERVER + '/api/update?vc=0&vn=', { mode: 'cors', cache: 'no-store' });
+    if (!r.ok) throw new Error('http ' + r.status);
+    const d = await r.json();
+    const L = d && d.latest;
+    if (L) {
+      applyVersion(L.versionName || L.versionCode, L.url, L.size ? (Math.round(L.size/1024/1024*10)/10 + 'MB') : null);
+    }
+    const sb = document.getElementById('status-badge');
+    if (sb) { sb.textContent = (document.documentElement.lang === 'en' ? '● Online' : '● متصل'); sb.classList.add('green'); }
+  } catch (e) {
+    const sb = document.getElementById('status-badge');
+    if (sb) { sb.textContent = (document.documentElement.lang === 'en' ? '● Offline' : '● غير متصل'); sb.classList.remove('green'); }
+  }
+}
+
+function setLang(lang) {
   const t = T[lang];
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.getElementById('title').textContent = t.title;
   document.getElementById('tagline').textContent = t.tagline;
-  document.getElementById('download').textContent = t.download;
+  document.getElementById('download-text').textContent = t.download;
+  document.getElementById('download-text2').textContent = t.download;
   document.getElementById('learnmore').textContent = t.learnmore;
   document.getElementById('f1t').textContent = t.f1t; document.getElementById('f1d').textContent = t.f1d;
   document.getElementById('f2t').textContent = t.f2t; document.getElementById('f2d').textContent = t.f2d;
   document.getElementById('f3t').textContent = t.f3t; document.getElementById('f3d').textContent = t.f3d;
   document.getElementById('f4t').textContent = t.f4t; document.getElementById('f4d').textContent = t.f4d;
+  document.getElementById('feat-title').textContent = t.feat_title;
+  document.getElementById('feat-sub').textContent = t.feat_sub;
   document.getElementById('howtitle').textContent = t.howtitle;
-  const hl = document.getElementById('howlist'); hl.innerHTML = '';
-  t.howlist.forEach(x=>{const li=document.createElement('li');li.textContent=x;hl.appendChild(li);});
+  document.getElementById('howsub').textContent = t.howsub;
+  document.getElementById('st1t').textContent = t.st1t; document.getElementById('st1d').textContent = t.st1d;
+  document.getElementById('st2t').textContent = t.st2t; document.getElementById('st2d').textContent = t.st2d;
+  document.getElementById('st3t').textContent = t.st3t; document.getElementById('st3d').textContent = t.st3d;
   document.getElementById('faqtitle').textContent = t.faqtitle;
   document.getElementById('q1').textContent = t.q1; document.getElementById('a1').textContent = t.a1;
   document.getElementById('q2').textContent = t.q2; document.getElementById('a2').textContent = t.a2;
   document.getElementById('q3').textContent = t.q3; document.getElementById('a3').textContent = t.a3;
+  document.getElementById('q4').textContent = t.q4; document.getElementById('a4').textContent = t.a4;
+  document.getElementById('cta-title').textContent = t.cta_title;
+  document.getElementById('cta-sub').textContent = t.cta_sub;
+  document.getElementById('sl1').textContent = t.sl1;
+  document.getElementById('sl2').textContent = t.sl2;
+  document.getElementById('sl3').textContent = t.sl3;
+  document.getElementById('sl4').textContent = t.sl4;
+  document.getElementById('privacy-link').textContent = t.privacy_link;
+  document.getElementById('terms-link').textContent = t.terms_link;
   document.getElementById('foot').textContent = t.foot;
   document.getElementById('page-title').textContent = t.pagetitle;
   document.getElementById('page-desc').setAttribute('content', t.pagedesc);
   document.getElementById('og-title').setAttribute('content', t.pagetitle);
   document.getElementById('og-desc').setAttribute('content', t.pagedesc);
-  document.getElementById('btn-ar').classList.toggle('active', lang==='ar');
-  document.getElementById('btn-en').classList.toggle('active', lang==='en');
-  try{localStorage.setItem('lang', lang);}catch(e){}
+  document.getElementById('btn-ar').classList.toggle('active', lang === 'ar');
+  document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+  try { localStorage.setItem('lang', lang); } catch (e) {}
+  applyVersion(currentVersion, currentUrl, currentSize);
+  const sb = document.getElementById('status-badge');
+  if (sb) sb.textContent = t.status;
 }
-const saved = (function(){try{return localStorage.getItem('lang');}catch(e){return null;}})();
+
+// card mouse glow
+document.addEventListener('mousemove', function (e) {
+  document.querySelectorAll('.card').forEach(function (c) {
+    const r = c.getBoundingClientRect();
+    c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+    c.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  });
+});
+
+const canonicalEl = document.getElementById('canonical');
+if (canonicalEl) canonicalEl.setAttribute('href', location.origin + location.pathname);
+const saved = (function(){ try { return localStorage.getItem('lang'); } catch(e){ return null; } })();
 setLang(saved === 'en' ? 'en' : 'ar');
+applyVersion(DEFAULT_VERSION, DEFAULT_URL, DEFAULT_SIZE);
+loadFromServer();
 </script>
 </body>
 </html>
