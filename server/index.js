@@ -837,6 +837,7 @@ button.small{padding:9px 16px;font-size:14px;border-radius:12px}
 
 <script>
 var page = 'home';
+var upEditing = false;
 var showFullLink = false;
 var st = null;
 var adminPw = '';
@@ -884,6 +885,7 @@ function load(){
     // do not re-render while typing (keyboard fix)
     var ae = document.activeElement;
     var typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
+    if (page === 'updates' && upEditing) typing = true;
     if (!typing) render();
   }).catch(function(err){
     console.error('load error:', err && err.message);
@@ -904,8 +906,8 @@ function render(){
 
 function backBtn(){ return '<button class="back" onclick="goHome()">← رجوع</button>'; }
 
-function goHome(){ page='home'; render(); }
-function goUpdates(){ page='updates'; render(); }
+function goHome(){ page='home'; upEditing=false; render(); }
+function goUpdates(){ page='updates'; upEditing=false; render(); }
 function goNotifs(){ page='notifs'; render(); }
 function goReports(){ page='reports'; render(); }
 function goSettings(){ page='settings'; render(); }
@@ -935,9 +937,9 @@ function renderUpdates(){
 
   html += '<div class="card"><b style="font-size:20px;">رفع تحديث جديد (APK)</b>';
   html += '<label>رقم الإصدار</label>';
-  html += '<input id="upVn" type="text" placeholder="مثال: 1.6" value="'+esc(a.versionName||'')+'">';
+  html += '<input id="upVn" type="text" placeholder="مثال: 1.6" value="'+esc(a.versionName||'')+'" oninput="upEditing=true">';
   html += '<label>ملاحظات</label>';
-  html += '<textarea id="upNotes" placeholder="إصلاحات وتحسينات">'+esc(a.notes||'')+'</textarea>';
+  html += '<textarea id="upNotes" placeholder="إصلاحات وتحسينات" oninput="upEditing=true">'+esc(a.notes||'')+'</textarea>';
   html += '<div style="display:flex;justify-content:center;margin-top:12px;">';
   html += '<div style="position:relative;width:200px;height:200px;">';
   html += '<svg width="200" height="200" style="position:absolute;top:0;left:0;transform:rotate(-90deg);"><circle class="bg" cx="100" cy="100" r="92" fill="none" stroke="rgba(148,163,184,.15)" stroke-width="6"/><circle class="fg" id="upCircle" cx="100" cy="100" r="92" fill="none" stroke="var(--accent)" stroke-width="6" stroke-dasharray="578" stroke-dashoffset="578" stroke-linecap="round"/></svg>';
@@ -963,6 +965,7 @@ function renderUpdates(){
 
 function triggerUpload(){ document.getElementById('upFile').click(); }
 function onFileSelected(){
+  upEditing = true;
   var f = document.getElementById('upFile').files[0];
   if(f){ document.getElementById('upFileName').textContent = f.name; }
 }
@@ -996,6 +999,7 @@ function doUpload(){
   xhr.onload = function(){
     btn.disabled = false;
     if(xhr.status>=200 && xhr.status<300){
+      upEditing = false;
       api('POST','/admin/api/update-info',{notes:notes,versionName:vn}).then(function(){ load(); }).catch(function(){});
       msg.className='msg ok'; msg.textContent='تم رفع التحديث ✅';
     } else {
