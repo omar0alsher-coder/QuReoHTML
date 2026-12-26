@@ -191,6 +191,7 @@ a{color:inherit;text-decoration:none}
         <span>⬇</span><span id="download-text">تحميل APK</span>
       </a>
       <a class="btn secondary" href="#features" id="learnmore">المزيد</a>
+      <a class="btn secondary" href="/app" id="webbtn"><span>🌐</span><span id="webbtn-text">فتح من المتصفح</span></a>
     </div>
   </section>
 
@@ -245,6 +246,7 @@ a{color:inherit;text-decoration:none}
     <a id="download2" class="btn" href="https://raw.githubusercontent.com/omar0alsher-coder/QuReoHTML/ahmed-ultimate/releases/qureo-1.6.apk" download>
       <span>⬇</span><span id="download-text2">تحميل APK</span>
     </a>
+    <a id="webbtn2" class="btn secondary" href="/app" style="margin-top:10px;"><span>🌐</span><span id="webbtn2-text">فتح من المتصفح</span></a>
   </div>
 
   <section class="section" id="reportsec">
@@ -287,6 +289,7 @@ const T = {
   tagline: "تطبيق Android لحل منصتي QuREO و Tofas بسرعة وسهولة",
   download: "تحميل APK",
   learnmore: "المزيد",
+  webbtn: "فتح من المتصفح",
   f1t: "حل QuREO", f1d: "حل تلقائي لمنصة QuREO (كيريو) بسرعة.",
   f2t: "حل Tofas", f2d: "حل تلقائي لمنصة Tofas (توفاس) بسرعة.",
   f3t: "سريع وسهل", f3d: "واجهة بسيطة، تثبيت بضغطة واحدة.",
@@ -314,6 +317,7 @@ const T = {
   tagline: "Android app to solve QuREO and Tofas platforms fast and easy",
   download: "Download APK",
   learnmore: "Learn more",
+  webbtn: "Open in browser",
   f1t: "Solve QuREO", f1d: "Automatic solver for the QuREO platform.",
   f2t: "Solve Tofas", f2d: "Automatic solver for the Tofas platform.",
   f3t: "Fast & Easy", f3d: "Simple interface, one-tap install.",
@@ -456,6 +460,8 @@ function setLang(lang) {
   document.getElementById('download-text').textContent = t.download;
   document.getElementById('download-text2').textContent = t.download;
   document.getElementById('learnmore').textContent = t.learnmore;
+  document.getElementById('webbtn-text').textContent = t.webbtn;
+  document.getElementById('webbtn2-text').textContent = t.webbtn;
   document.getElementById('f1t').textContent = t.f1t; document.getElementById('f1d').textContent = t.f1d;
   document.getElementById('f2t').textContent = t.f2t; document.getElementById('f2d').textContent = t.f2d;
   document.getElementById('f3t').textContent = t.f3t; document.getElementById('f3d').textContent = t.f3d;
