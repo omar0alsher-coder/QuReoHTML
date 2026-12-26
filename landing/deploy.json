@@ -4,6 +4,6 @@
   "modules": [
     { "name": "worker.js", "type": "esm", "path": "worker.js" }
   ],
-  "assetsDirectory": "assets",
+  "assetsDirectory": "public",
   "spa": false
 }
