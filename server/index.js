@@ -941,7 +941,7 @@ function renderUpdates(){
   html += '<div style="display:flex;justify-content:center;margin-top:12px;">';
   html += '<div style="position:relative;width:200px;height:200px;">';
   html += '<svg width="200" height="200" style="position:absolute;top:0;left:0;transform:rotate(-90deg);"><circle class="bg" cx="100" cy="100" r="92" fill="none" stroke="rgba(148,163,184,.15)" stroke-width="6"/><circle class="fg" id="upCircle" cx="100" cy="100" r="92" fill="none" stroke="var(--accent)" stroke-width="6" stroke-dasharray="578" stroke-dashoffset="578" stroke-linecap="round"/></svg>';
-  html += '<div id="upDrop" onclick="document.getElementById(\'upFile\').click()" style="position:absolute;top:10px;left:10px;width:180px;height:180px;border:2px dashed var(--border2);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;background:rgba(2,6,23,.5);text-align:center;">';
+  html += '<div id="upDrop" onclick="triggerUpload()" style="position:absolute;top:10px;left:10px;width:180px;height:180px;border:2px dashed var(--border2);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;background:rgba(2,6,23,.5);text-align:center;">';
   html += '<div style="font-size:18px;font-weight:800;">ALSHER X</div>';
   html += '<div style="margin-top:6px;font-size:13px;color:var(--muted);">ارفع APK هنا</div>';
   html += '<div id="upFileName" style="margin-top:6px;font-size:11px;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">لم يتم اختيار ملف</div>';
@@ -961,6 +961,7 @@ function renderUpdates(){
   return html;
 }
 
+function triggerUpload(){ document.getElementById('upFile').click(); }
 function onFileSelected(){
   var f = document.getElementById('upFile').files[0];
   if(f){ document.getElementById('upFileName').textContent = f.name; }
