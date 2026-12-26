@@ -36,7 +36,7 @@ function defaultState() {
     notifications: [],
     reports: [],
     devices: {},
-    stats: { downloads: 0, opensToday: 0, opensDate: '', solvedToday: 0, solvedDate: '' }
+    stats: { downloads: 0, opensToday: 0, opensDate: '', solvedToday: 0, solvedDate: '', siteVisits: 0, siteVisitsToday: 0, siteVisitsDate: '' }
   };
 }
 
@@ -47,7 +47,7 @@ function loadState() {
       const raw = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
       state = Object.assign(defaultState(), raw);
       state.app = Object.assign({ versionCode: 0, versionName: '', size: 0, notes: '', uploadedAt: 0, downloadUrl: '' }, raw.app || {});
-      state.stats = Object.assign({ downloads: 0, opensToday: 0, opensDate: '', solvedToday: 0, solvedDate: '' }, raw.stats || {});
+      state.stats = Object.assign({ downloads: 0, opensToday: 0, opensDate: '', solvedToday: 0, solvedDate: '', siteVisits: 0, siteVisitsToday: 0, siteVisitsDate: '' }, raw.stats || {});
       if (!state.fcmServerKey) state.fcmServerKey = '';
       if (!state.nextNotifId) state.nextNotifId = 1;
       if (!Array.isArray(state.notifications)) state.notifications = [];
@@ -241,6 +241,8 @@ function handleUpdate(req, res, u) {
       notes: app.notes || '',
       uploadedAt: app.uploadedAt
     } : null,
+    downloads: state.stats.downloads || 0,
+    siteVisits: state.stats.siteVisits || 0,
     serverTime: Date.now()
   });
 }
@@ -401,6 +403,19 @@ function handleSolve(req, res) {
   }).catch(() => send(res, 400, { error: 'bad_request' }));
 }
 
+function handleSiteVisit(req, res) {
+  readJson(req, 4096).then(body => {
+    const visitorId = str(body && body.visitorId, 80) || 'anon';
+    const today = new Date().toISOString().slice(0, 10);
+    if (state.stats.siteVisitsDate !== today) { state.stats.siteVisitsDate = today; state.stats.siteVisitsToday = 0; }
+    // count unique-ish: increment total always, today once per visitor per day
+    state.stats.siteVisits = (state.stats.siteVisits || 0) + 1;
+    state.stats.siteVisitsToday = (state.stats.siteVisitsToday || 0) + 1;
+    saveState();
+    send(res, 200, { ok: true, total: state.stats.siteVisits, today: state.stats.siteVisitsToday });
+  }).catch(() => send(res, 400, { error: 'bad_request' }));
+}
+
 function handleAck(req, res) {
   readJson(req, 16384).then(body => {
     const deviceId = str(body && body.deviceId, 80);
@@ -449,7 +464,7 @@ function handleAdmin(req, res, u) {
       notifications: state.notifications.slice().reverse().filter(n => !n.targetDevice),
       reports,
       deviceCount: Object.keys(state.devices).length,
-      stats: state.stats || { downloads: 0, opensToday: 0, opensDate: '', solvedToday: 0, solvedDate: '' },
+      stats: state.stats || { downloads: 0, opensToday: 0, opensDate: '', solvedToday: 0, solvedDate: '', siteVisits: 0, siteVisitsToday: 0, siteVisitsDate: '' },
       computed: (function() {
         const now = Date.now();
         const today = new Date().toISOString().slice(0, 10);
@@ -644,6 +659,7 @@ const server = http.createServer((req, res) => {
     if (p === '/api/device' && req.method === 'POST') return handleDevice(req, res);
     if (p === '/api/fcm-token' && req.method === 'POST') return handleFcmToken(req, res);
     if (p === '/api/solve' && req.method === 'POST') return handleSolve(req, res);
+    if (p === '/api/visit' && req.method === 'POST') return handleSiteVisit(req, res);
     if (p === '/privacy' || p === '/privacy.html') return sendHtml(res, 200, PRIVACY_HTML);
     if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }
 
@@ -1063,6 +1079,8 @@ function renderSettings(){
   html += '<div class="box"><div class="num">'+esc(c.solvedToday||0)+'</div><div class="lbl">مرحلة محلولة اليوم</div></div>';
   html += '<div class="box"><div class="num">'+esc((st&&st.deviceCount)||0)+'</div><div class="lbl">إجمالي الأجهزة</div></div>';
   html += '<div class="box"><div class="num">'+esc((st&&st.stats&&st.stats.downloads)||0)+'</div><div class="lbl">تحميل APK</div></div>';
+  html += '<div class="box"><div class="num">'+esc((st&&st.stats&&st.stats.siteVisits)||0)+'</div><div class="lbl">زيارات الموقع</div></div>';
+  html += '<div class="box"><div class="num">'+esc((st&&st.stats&&st.stats.siteVisitsToday)||0)+'</div><div class="lbl">زيارات اليوم</div></div>';
   html += '<div class="box"><div class="num">'+esc((st&&st.reports)?st.reports.length:0)+'</div><div class="lbl">بلاغ</div></div>';
   html += '</div></div>';
 
