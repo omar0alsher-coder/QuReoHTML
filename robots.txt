@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://omar0alsher-coder.github.io/QuReoHTML/sitemap.xml
