@@ -784,7 +784,9 @@ button.small{padding:9px 16px;font-size:14px;border-radius:12px}
 </head>
 <body>
 <div class="wrap">
-  <div id="loginView">
+  <div id="jserr" style="display:none;position:fixed;top:0;left:0;right:0;background:#ef4444;color:#fff;padding:12px;font-family:monospace;font-size:13px;z-index:9999;white-space:pre-wrap;"></div>
+<script>window.onerror=function(m,s,l,c,e){var d=document.getElementById('jserr');if(d){d.style.display='block';d.textContent='JS ERROR: '+m+' (line '+l+')';}return false;};</script>
+<div id="loginView">
     <div class="card" style="margin-top:80px;text-align:center;max-width:460px;margin-left:auto;margin-right:auto;">
       <div style="width:80px;height:80px;border-radius:24px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#00c6ff,#2563eb);box-shadow:0 12px 34px rgba(0,198,255,.35);">
         <span style="font-size:38px;font-weight:900;color:#fff;">X</span>
