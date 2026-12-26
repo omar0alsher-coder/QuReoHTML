@@ -820,7 +820,7 @@ var adminPw = '';
 try { adminPw = sessionStorage.getItem('alsher_pw') || ''; } catch (e) { adminPw = ''; }
 var refreshTimer = null;
 
-function esc(s){ return String(s==null?'':s).replace(/[&<>"\\]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"\\\\]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
 function api(method, path, body){
   var headers = body ? {'Content-Type':'application/json'} : {};
