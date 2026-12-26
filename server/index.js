@@ -228,7 +228,8 @@ function handleUpdate(req, res, u) {
   const app = state.app;
   const hasApk = !!app.versionCode && fs.existsSync(APK_PATH);
   const nameDiffers = !!vn && !!app.versionName && app.versionName !== vn;
-  const hasUpdate = hasApk && (app.versionCode > vc || nameDiffers);
+  const noNameInfo = !vn || !app.versionName;
+  const hasUpdate = hasApk && (nameDiffers || (noNameInfo && app.versionCode > vc));
   send(res, 200, {
     hasUpdate,
     force: hasApk && vc < (state.minVersionCode || 0),
@@ -487,7 +488,8 @@ function handleAdmin(req, res, u) {
 
   // Upload APK: raw binary body, headers x-version-code + x-version-name
   if (p === '/admin/api/upload' && req.method === 'POST') {
-    const vc = parseInt(req.headers['x-version-code'] || '0', 10) || 0;
+    let vc = parseInt(req.headers['x-version-code'] || '0', 10) || 0;
+    if (vc < 1) vc = (state.app && state.app.versionCode ? state.app.versionCode : 0) + 1;
     let vn = '';
     try { vn = decodeURIComponent(req.headers['x-version-name'] || ''); } catch (e) { vn = ''; }
     vn = str(vn, 40) || String(vc);
@@ -932,18 +934,22 @@ function renderUpdates(){
   html += '</div>';
 
   html += '<div class="card"><b style="font-size:20px;">رفع تحديث جديد (APK)</b>';
-  html += '<label>رقم الإصدار (versionCode)</label>';
-  html += '<input id="upVc" type="number" value="'+((a.versionCode||0)+1)+'">';
-  html += '<label>اسم الإصدار (versionName)</label>';
-  html += '<input id="upVn" type="text" placeholder="مثال: 1.5" value="'+esc(a.versionName||'')+'">';
+  html += '<label>رقم الإصدار</label>';
+  html += '<input id="upVn" type="text" placeholder="مثال: 1.6" value="'+esc(a.versionName||'')+'">';
   html += '<label>ملاحظات</label>';
   html += '<textarea id="upNotes" placeholder="إصلاحات وتحسينات">'+esc(a.notes||'')+'</textarea>';
-  html += '<label>ملف APK</label>';
-  html += '<input id="upFile" type="file" accept=".apk">';
-  html += '<div style="display:flex;align-items:center;gap:16px;margin-top:14px;">';
-  html += '<div class="circle"><svg width="90" height="90"><circle class="bg" cx="45" cy="45" r="38"/><circle class="fg" id="upCircle" cx="45" cy="45" r="38" stroke-dasharray="239" stroke-dashoffset="239"/></svg><div id="upPct" style="position:relative;top:-62px;text-align:center;font-size:18px;font-weight:900;">0%</div></div>';
-  html += '<div style="flex:1;"><div class="muted" id="upStatus">0 / 0 ميجا</div><div class="bar"><div id="upBar"></div></div></div>';
-  html += '</div>';
+  html += '<div style="display:flex;justify-content:center;margin-top:12px;">';
+  html += '<div style="position:relative;width:200px;height:200px;">';
+  html += '<svg width="200" height="200" style="position:absolute;top:0;left:0;transform:rotate(-90deg);"><circle class="bg" cx="100" cy="100" r="92" fill="none" stroke="rgba(148,163,184,.15)" stroke-width="6"/><circle class="fg" id="upCircle" cx="100" cy="100" r="92" fill="none" stroke="var(--accent)" stroke-width="6" stroke-dasharray="578" stroke-dashoffset="578" stroke-linecap="round"/></svg>';
+  html += '<div id="upDrop" onclick="document.getElementById(\'upFile\').click()" style="position:absolute;top:10px;left:10px;width:180px;height:180px;border:2px dashed var(--border2);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;background:rgba(2,6,23,.5);text-align:center;">';
+  html += '<div style="font-size:18px;font-weight:800;">ALSHER X</div>';
+  html += '<div style="margin-top:6px;font-size:13px;color:var(--muted);">ارفع APK هنا</div>';
+  html += '<div id="upFileName" style="margin-top:6px;font-size:11px;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">لم يتم اختيار ملف</div>';
+  html += '<div id="upPct" style="margin-top:8px;font-size:22px;font-weight:900;">0%</div>';
+  html += '</div></div></div>';
+  html += '<div class="muted" id="upStatus" style="text-align:center;margin-top:8px;">0 / 0 ميجا</div>';
+  html += '<div class="bar" style="margin-top:8px;"><div id="upBar"></div></div>';
+  html += '<input id="upFile" type="file" accept=".apk" style="display:none;" onchange="onFileSelected()">';
   html += '<button id="upBtn" style="width:100%;margin-top:14px;" onclick="doUpload()">رفع ونشر</button>';
   html += '<div id="upMsg"></div></div>';
 
@@ -955,8 +961,13 @@ function renderUpdates(){
   return html;
 }
 
+function onFileSelected(){
+  var f = document.getElementById('upFile').files[0];
+  if(f){ document.getElementById('upFileName').textContent = f.name; }
+}
 function doUpload(){
-  var vc = parseInt(document.getElementById('upVc').value,10)||0;
+  var a = (st && st.app) ? st.app : {};
+  var vc = (a.versionCode||0)+1;
   var vn = document.getElementById('upVn').value.trim() || String(vc);
   var notes = document.getElementById('upNotes').value.trim();
   var f = document.getElementById('upFile').files[0];
@@ -971,7 +982,7 @@ function doUpload(){
   xhr.setRequestHeader('x-version-code',String(vc));
   xhr.setRequestHeader('x-version-name',encodeURIComponent(vn));
   if(adminPw) xhr.setRequestHeader('x-admin-password',adminPw);
-  var circumference = 2*Math.PI*38;
+  var circumference = 2*Math.PI*92;
   xhr.upload.onprogress = function(e){
     if(e.lengthComputable){
       var p = Math.round(e.loaded/e.total*100);

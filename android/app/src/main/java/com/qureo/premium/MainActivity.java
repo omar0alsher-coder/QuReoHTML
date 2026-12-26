@@ -609,8 +609,9 @@ public class MainActivity extends Activity {
                     conn = (HttpURLConnection) u.openConnection();
                     conn.setInstanceFollowRedirects(true);
                     conn.setConnectTimeout(20000);
-                    conn.setReadTimeout(30000);
+                    conn.setReadTimeout(60000);
                     conn.setUseCaches(false);
+                    conn.setRequestProperty("Connection", "keep-alive");
                     conn.setRequestProperty("Accept-Encoding", "identity");
                     int code = conn.getResponseCode();
                     if (code != 200) throw new Exception("HTTP " + code);
@@ -618,7 +619,7 @@ public class MainActivity extends Activity {
                     if (total <= 0) total = expectedSize;
                     InputStream is = conn.getInputStream();
                     fos = new FileOutputStream(out);
-                    byte[] buf = new byte[16384];
+                    byte[] buf = new byte[262144];
                     int n;
                     long done = 0;
                     long lastSent = 0;

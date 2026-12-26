@@ -1822,6 +1822,7 @@
                 let latest = r.data.latest || null;
                 let hasUpdate = !!r.data.hasUpdate;
                 if (!hasUpdate && latest && latest.versionName && latest.versionName !== APP_VERSION_NAME) hasUpdate = true;
+                if (hasUpdate && latest && latest.versionName && latest.versionName === APP_VERSION_NAME) hasUpdate = false;
                 resolve({ hasUpdate: hasUpdate, latest: latest });
             });
         }

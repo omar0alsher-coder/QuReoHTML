@@ -90,8 +90,10 @@ public class UpdateReceiver extends BroadcastReceiver {
                 if (u.optBoolean("hasUpdate", false)) {
                     JSONObject latest = u.optJSONObject("latest");
                     int newVc = latest != null ? latest.optInt("versionCode", 0) : 0;
+                    String newVn = latest != null ? latest.optString("versionName", "") : "";
+                    boolean nameDiffers = !newVn.isEmpty() && !newVn.equals(BuildConfig.VERSION_NAME);
                     int notified = sp.getInt("notified_update_vc", 0);
-                    if (newVc > vc && newVc > notified) {
+                    if ((nameDiffers || (newVc > vc && newVn.isEmpty())) && newVc > notified) {
                         String vn = latest.optString("versionName", "");
                         Notifier.show(ctx, "تحديث جديد للتطبيق",
                                 "الإصدار " + vn + " متاح الآن. اضغط لتحميل التحديث.",
