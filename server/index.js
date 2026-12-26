@@ -776,9 +776,15 @@ button.small{padding:9px 16px;font-size:14px;border-radius:12px}
 .circle svg{transform:rotate(-90deg)}
 .circle .bg{fill:none;stroke:rgba(255,255,255,.08);stroke-width:8}
 .circle .fg{fill:none;stroke:#22d3ee;stroke-width:8;stroke-linecap:round;transition:stroke-dashoffset .2s}
-.tabs{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
-.tab{padding:10px 18px;border-radius:999px;background:rgba(148,163,184,.12);color:#cbd5e1;border:1px solid var(--border2);cursor:pointer;font-weight:700;font-size:15px}
-.tab.active{background:linear-gradient(135deg,#00c6ff,#2563eb);color:#fff;border-color:transparent}
+/* home grid */
+.home{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:520px;margin:40px auto 0}
+.tile{aspect-ratio:1/1;border-radius:28px;background:linear-gradient(135deg,rgba(0,198,255,.18),rgba(124,58,237,.18));border:1px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.tile:hover{transform:translateY(-4px);box-shadow:0 20px 50px rgba(0,198,255,.25)}
+.tile .icon{font-size:56px}
+.tile .lbl{font-size:20px;font-weight:900}
+@media (max-width:520px){.home{gap:12px;max-width:100%}.tile .icon{font-size:44px}.tile .lbl{font-size:17px}}
+.back{display:inline-flex;align-items:center;gap:8px;background:rgba(148,163,184,.12);color:#cbd5e1;border:1px solid var(--border2);padding:10px 18px;border-radius:999px;cursor:pointer;font-weight:700;font-size:15px;margin-bottom:12px}
+.back:hover{background:rgba(148,163,184,.2)}
 @media (max-width:640px){.wrap{padding:16px 12px 80px}h1{font-size:24px}}
 </style>
 </head>
@@ -802,23 +808,22 @@ button.small{padding:9px 16px;font-size:14px;border-radius:12px}
 
   <div id="mainView" class="hidden">
     <div class="row">
-      <h1 class="grow">ALSHER <span class="cyan">X</span> <span class="muted" style="font-weight:400">لوحة التحكم</span></h1>
+      <h1 class="grow">ALSHER <span class="cyan">X</span></h1>
       <button class="ghost" id="logoutBtn">خروج</button>
     </div>
-    <div class="tabs" id="tabs"></div>
     <div id="content"></div>
   </div>
 </div>
 
 <script>
-var tab = 'updates';
+var page = 'home';
 var showFullLink = false;
 var st = null;
 var adminPw = '';
 try { adminPw = sessionStorage.getItem('alsher_pw') || ''; } catch (e) { adminPw = ''; }
 var refreshTimer = null;
 
-function esc(s){ return String(s==null?'':s).replace(/[&<>"\\\\]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"\\]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
 function api(method, path, body){
   var headers = body ? {'Content-Type':'application/json'} : {};
@@ -838,7 +843,7 @@ function doLogin(e){
   if(!pass) return;
   api('POST','/admin/api/login',{password:pass}).then(function(j){
     adminPw = pass;
-    try { sessionStorage.setItem('alsher_pw', adminPw); } catch (e) {}
+    try { sessionStorage.setItem('alsher_pw', adminPw); } catch(e){}
     document.getElementById('loginPass').value = '';
     load();
   }).catch(function(err){
@@ -847,53 +852,52 @@ function doLogin(e){
   });
 }
 function doLogout(){
-  try { sessionStorage.removeItem('alsher_pw'); } catch (e) {}
+  try { sessionStorage.removeItem('alsher_pw'); } catch(e){}
   adminPw = '';
   st = null; showLogin();
 }
 
 function load(){
   return api('GET','/admin/api/state').then(function(data){
-    st = data; showMain(); render();
+    st = data;
+    showMain();
+    // do not re-render while typing (keyboard fix)
+    var ae = document.activeElement;
+    var typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
+    if (!typing) render();
   }).catch(function(err){
     console.error('load error:', err && err.message);
     st = null; showLogin();
   });
 }
 
-var TABS = [
-  {id:'updates', label:'📦 التحديثات'},
-  {id:'notifs', label:'🔔 الإشعارات'},
-  {id:'reports', label:'💬 البلاغات'},
-  {id:'stats', label:'📊 الإحصائيات'},
-  {id:'fcm', label:'🔥 FCM'}
-];
-
-function renderTabs(){
-  var html = '';
-  for(var i=0;i<TABS.length;i++){
-    html += '<button class="tab'+(tab===TABS[i].id?' active':'')+'" data-tab="'+TABS[i].id+'">'+esc(TABS[i].label)+'</button>';
-  }
-  document.getElementById('tabs').innerHTML = html;
-  var btns = document.querySelectorAll('#tabs .tab');
-  for(var i=0;i<btns.length;i++) btns[i].onclick = function(){ tab = this.getAttribute('data-tab'); render(); };
-}
-
 function render(){
   if(!st) return;
-  renderTabs();
   var c = document.getElementById('content');
-  if(tab==='updates') c.innerHTML = renderUpdates();
-  else if(tab==='notifs') c.innerHTML = renderNotifs();
-  else if(tab==='reports') c.innerHTML = renderReports();
-  else if(tab==='stats') c.innerHTML = renderSettings();
-  else if(tab==='fcm') c.innerHTML = renderFcm();
+  if(page==='home') c.innerHTML = renderHome();
+  else if(page==='updates') c.innerHTML = renderUpdates();
+  else if(page==='notifs') c.innerHTML = renderNotifs();
+  else if(page==='reports') c.innerHTML = renderReports();
+  else if(page==='settings') c.innerHTML = renderSettings();
   bindEvents();
+}
+
+function backBtn(){ return '<button class="back" onclick="page=\'home\';render();">← رجوع</button>'; }
+
+function renderHome(){
+  var html = '';
+  html += '<div class="home">';
+  html += '<div class="tile" onclick="page=\'updates\';render();"><div class="icon">📦</div><div class="lbl">التحديثات</div></div>';
+  html += '<div class="tile" onclick="page=\'notifs\';render();"><div class="icon">🔔</div><div class="lbl">الإشعارات</div></div>';
+  html += '<div class="tile" onclick="page=\'reports\';render();"><div class="icon">💬</div><div class="lbl">البلاغات</div></div>';
+  html += '<div class="tile" onclick="page=\'settings\';render();"><div class="icon">⚙️</div><div class="lbl">الإعدادات</div></div>';
+  html += '</div>';
+  return html;
 }
 
 function renderUpdates(){
   var a = (st && st.app) ? st.app : {};
-  var html = '';
+  var html = backBtn();
   html += '<div class="card"><div class="row"><b style="font-size:20px;">النسخة الحالية على الخادم</b></div>';
   html += '<div style="margin-top:12px;font-size:18px;">'+(a.hasApk ? ('الإصدار: <b>'+esc(a.versionName)+'</b> (code '+esc(a.versionCode)+') — '+esc(Math.round((a.size||0)/1024/1024*10)/10)+' MB') : 'لا يوجد APK')+'</div>';
   if(a.downloadUrl){
@@ -973,7 +977,7 @@ function saveDlUrl(){
 
 function renderNotifs(){
   var ns = (st && st.notifications) ? st.notifications : [];
-  var html = '';
+  var html = backBtn();
   html += '<div class="card"><b style="font-size:20px;">إرسال إشعار للجميع</b>';
   html += '<label>العنوان</label><input id="notifTitle">';
   html += '<label>النص</label><textarea id="notifBody"></textarea>';
@@ -1000,8 +1004,9 @@ function delNotif(id){ api('DELETE','/admin/api/notification/'+id,{}).then(funct
 
 function renderReports(){
   var rs = (st && st.reports) ? st.reports : [];
-  if(rs.length===0) return '<div class="card"><b style="font-size:20px;">البلاغات</b><div class="muted" style="margin-top:10px;">لا توجد بلاغات</div></div>';
-  var html = '<div class="card"><b style="font-size:20px;">البلاغات</b>';
+  var html = backBtn();
+  if(rs.length===0) return html + '<div class="card"><b style="font-size:20px;">البلاغات</b><div class="muted" style="margin-top:10px;">لا توجد بلاغات</div></div>';
+  html += '<div class="card"><b style="font-size:20px;">البلاغات</b>';
   for(var i=0;i<rs.length;i++){
     var r = rs[i];
     html += '<div class="report-card">';
@@ -1042,8 +1047,8 @@ function sendPrivateNotif(deviceId){
 
 function renderSettings(){
   var c = (st && st.computed) ? st.computed : {};
-  var html = '';
-  html += '<div class="card"><b style="font-size:20px;">إحصائيات مباشرة (تتحدث كل 3 ثوانٍ)</b><div class="stat" style="margin-top:14px;">';
+  var html = backBtn();
+  html += '<div class="card"><b style="font-size:20px;">إحصائيات مباشرة</b><div class="stat" style="margin-top:14px;">';
   html += '<div class="box"><div class="num">'+esc(c.activeNow||0)+'</div><div class="lbl">مستخدم نشط الآن</div></div>';
   html += '<div class="box"><div class="num">'+esc(c.opensToday||0)+'</div><div class="lbl">فتحوا التطبيق اليوم</div></div>';
   html += '<div class="box"><div class="num">'+esc(c.newToday||0)+'</div><div class="lbl">مستخدم جديد اليوم</div></div>';
@@ -1058,6 +1063,13 @@ function renderSettings(){
   html += '<label>الحالية</label><input id="pwCur" type="password">';
   html += '<label>الجديدة</label><input id="pwNew" type="password">';
   html += '<button style="margin-top:14px;" onclick="changePw()">تغيير</button><div id="pwMsg"></div></div>';
+
+  var key = (st && st.fcmServerKey) ? st.fcmServerKey : '';
+  var masked = key ? ('••••'+key.slice(-6)) : 'غير مضبوط';
+  html += '<div class="card"><b style="font-size:20px;">مفتاح FCM (Firebase)</b>';
+  html += '<div class="muted" style="margin-top:8px;">الحالي: '+esc(masked)+'</div>';
+  html += '<label>FCM Server Key</label><input id="fcmKey" type="password" placeholder="BFVw...">';
+  html += '<button style="margin-top:14px;" onclick="saveFcmKey()">حفظ</button><div id="fcmMsg"></div></div>';
   return html;
 }
 function changePw(){
@@ -1070,17 +1082,6 @@ function changePw(){
   }).catch(function(e){
     msg.className='msg err'; msg.textContent=(e.message==='wrong_password')?'كلمة المرور الحالية غير صحيحة':('خطأ: '+e.message);
   });
-}
-
-function renderFcm(){
-  var key = (st && st.fcmServerKey) ? st.fcmServerKey : '';
-  var masked = key ? ('••••'+key.slice(-6)) : 'غير مضبوط';
-  var html = '';
-  html += '<div class="card"><b style="font-size:20px;">مفتاح FCM (Firebase)</b>';
-  html += '<div class="muted" style="margin-top:8px;">الحالي: '+esc(masked)+'</div>';
-  html += '<label>FCM Server Key</label><input id="fcmKey" type="password" placeholder="BFVw...">';
-  html += '<button style="margin-top:14px;" onclick="saveFcmKey()">حفظ</button><div id="fcmMsg"></div></div>';
-  return html;
 }
 function saveFcmKey(){
   var k = document.getElementById('fcmKey').value.trim();
