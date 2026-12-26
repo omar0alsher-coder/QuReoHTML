@@ -356,9 +356,17 @@ function applyVersion(v, url, size) {
   const s2 = document.getElementById('s2');
   if (s2) s2.textContent = currentSize;
   const d1 = document.getElementById('download');
-  if (d1) d1.href = currentUrl;
+  if (d1) d1.href = downloadHref();
   const d2 = document.getElementById('download2');
-  if (d2) d2.href = currentUrl;
+  if (d2) d2.href = downloadHref();
+}
+
+function downloadHref() {
+  const u = currentUrl || '';
+  // Avoid insecure http links on an https page: use the same-origin /api proxy instead
+  if (/^https?:/i.test(location.protocol) && /^http:\/\//i.test(u)) return '/api/app.apk';
+  if (/altare\.global/i.test(u)) return '/api/app.apk';
+  return u;
 }
 
 async function loadFromServer() {
