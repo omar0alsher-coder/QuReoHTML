@@ -1,4 +1,7 @@
 {
+  "version": 2,
+  "buildCommand": "",
+  "outputDirectory": ".",
   "rewrites": [
     { "source": "/api/:path*", "destination": "http://nl-ams06.altare.global:26318/api/:path*" }
   ],
