@@ -674,6 +674,11 @@ const qrRuntime = { lastGood: '', autoRefreshing: false, autoTried: false };
 function parseQrProxy(raw) {
   let s = String(raw || '').trim();
   if (!s) return null;
+  const rel = /^relay\+(https?:\/\/[^\s]+)$/i.exec(s);
+  if (rel) {
+    try { const ru = new URL(rel[1]); return { relay: true, url: ru.toString(), host: ru.hostname, port: ru.port ? parseInt(ru.port, 10) : (ru.protocol === 'https:' ? 443 : 80), user: '', pass: '', secure: ru.protocol === 'https:', raw: s }; }
+    catch (e) { return null; }
+  }
   let scheme = 'http';
   const m = /^(https?|socks5?):\/\//i.exec(s);
   if (m) { scheme = m[1].toLowerCase(); s = s.slice(m[0].length); }
@@ -699,6 +704,7 @@ function parseQrProxy(raw) {
 function maskQrProxy(raw) {
   const p = parseQrProxy(raw);
   if (!p) return String(raw || '').slice(0, 80);
+  if (p.relay) return 'relay → ' + p.host;
   return (p.secure ? 'https://' : 'http://') + (p.user ? p.user + ':***@' : '') + p.host + ':' + p.port;
 }
 
@@ -731,6 +737,14 @@ function qrMergeCookies(jar, setCookieList) {
     if (del) delete jar[name]; else jar[name] = val;
   });
   return jar;
+}
+
+function qrWithTimeout(promise, ms, label) {
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const timer = setTimeout(() => { if (!done) { done = true; reject(new Error(label || 'timeout')); } }, ms);
+    promise.then(v => { if (!done) { done = true; clearTimeout(timer); resolve(v); } }, e => { if (!done) { done = true; clearTimeout(timer); reject(e); } });
+  });
 }
 
 function qrConnectProxy(proxy, host, port, timeoutMs) {
@@ -770,10 +784,52 @@ function qrConnectProxy(proxy, host, port, timeoutMs) {
   });
 }
 
+function qrRelayRequest(relayUrl, urlStr, method, headers, body, responseTimeoutMs) {
+  return new Promise((resolve, reject) => {
+    let ru;
+    try { ru = new URL(relayUrl); } catch (e) { return reject(new Error('bad_relay_url')); }
+    const mod = ru.protocol === 'http:' ? http : https;
+    const payload = Buffer.from(JSON.stringify({ method: method, url: urlStr, headers: headers, body: body || null }));
+    const req = mod.request({
+      hostname: ru.hostname,
+      port: ru.port ? parseInt(ru.port, 10) : (ru.protocol === 'http:' ? 80 : 443),
+      path: ru.pathname + ru.search,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': payload.length, 'Accept': 'application/json', 'User-Agent': QR_UA },
+      timeout: responseTimeoutMs
+    }, res => {
+      const chunks = [];
+      let size = 0;
+      res.on('data', c => {
+        size += c.length;
+        if (size > 8 * 1024 * 1024) { req.destroy(new Error('too_large')); return; }
+        chunks.push(c);
+      });
+      res.on('end', () => {
+        let j;
+        try { j = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) { return reject(new Error('relay_bad_response')); }
+        if (!j || typeof j.status !== 'number') return reject(new Error('relay_error'));
+        const h = {};
+        const src = j.headers || {};
+        Object.keys(src).forEach(k => { if (src[k]) h[k.toLowerCase()] = src[k]; });
+        if (Array.isArray(j.setCookie) && j.setCookie.length) h['set-cookie'] = j.setCookie;
+        else if (Array.isArray(src['set-cookie'])) h['set-cookie'] = src['set-cookie'];
+        resolve({ status: j.status, headers: h, body: typeof j.body === 'string' ? j.body : '' });
+      });
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error('relay_timeout')));
+    req.on('error', reject);
+    req.write(payload);
+    req.end();
+  });
+}
+
 function qrRequestOnce(urlStr, method, headers, body, proxy, connectTimeoutMs, responseTimeoutMs) {
   return new Promise((resolve, reject) => {
     let u;
     try { u = new URL(urlStr); } catch (e) { return reject(new Error('bad_url')); }
+    if (proxy && proxy.relay) { qrRelayRequest(proxy.url, urlStr, method, headers, body, responseTimeoutMs).then(resolve, reject); return; }
     const start = createConnection => {
       const reqOpts = {
         host: u.hostname,
@@ -842,7 +898,7 @@ async function qrRequest(opts, proxy, connectTimeoutMs, responseTimeoutMs) {
     if (cookieStr) headers['Cookie'] = cookieStr;
     const hasBody = curBody != null;
     if (hasBody) headers['Content-Length'] = Buffer.byteLength(curBody);
-    const res = await qrRequestOnce(curUrl, curMethod, headers, hasBody ? curBody : null, proxy, cms, rms);
+    const res = await qrWithTimeout(qrRequestOnce(curUrl, curMethod, headers, hasBody ? curBody : null, proxy, cms, rms), cms + rms + 4000, 'qr_hard_timeout');
     lastRes = res;
     if (res.headers['set-cookie']) qrMergeCookies(jar, res.headers['set-cookie']);
     const loc = res.headers.location;
@@ -957,7 +1013,7 @@ async function qrTestProxy(raw) {
   const p = parseQrProxy(raw);
   if (!p) return false;
   try {
-    const r = await qrRequest({ method: 'GET', url: 'https://me-tp.qureo.education/api/study/sections/5', body: null, cookies: {} }, p, 5000, 10000);
+    const r = await qrWithTimeout(qrRequest({ method: 'GET', url: 'https://me-tp.qureo.education/api/study/sections/5', body: null, cookies: {} }, p, 5000, 10000), 18000, 'test_timeout');
     return r.status !== 0 && !r.countryBlock;
   } catch (e) { return false; }
 }
@@ -966,11 +1022,12 @@ async function qrRefreshProxies() {
   if (qrRuntime.autoRefreshing) return { tested: 0, working: 0, busy: true };
   qrRuntime.autoRefreshing = true;
   try {
-    const cands = await qrFreeProxyCandidates();
+    const cands = await qrWithTimeout(qrFreeProxyCandidates(), 30000, 'list_timeout').catch(() => []);
     const working = [];
     let idx = 0;
+    const stopAt = Date.now() + 75000;
     const worker = async () => {
-      while (idx < cands.length && working.length < QR_MAX_PROXIES) {
+      while (idx < cands.length && working.length < QR_MAX_PROXIES && Date.now() < stopAt) {
         const c = cands[idx++];
         const ok = await qrTestProxy(c);
         if (ok && working.indexOf(c) < 0) working.push(c);
@@ -985,6 +1042,7 @@ async function qrRefreshProxies() {
     return { tested: cands.length, working: working.length };
   } finally {
     qrRuntime.autoRefreshing = false;
+    qrRuntime.autoTried = true;
   }
 }
 
@@ -1503,7 +1561,7 @@ function renderSettings(){
   var qp = Array.isArray(qr.proxies) ? qr.proxies : [];
   html += '<div class="card"><b style="font-size:20px;">بروكسي كوريو (مصر)</b>';
   html += '<div class="muted" style="margin-top:8px;">شغال حالياً: '+esc(qr.count||0)+' بروكسي'+(qr.lastGood ? ' • آخر واحد ناجح: '+esc(qr.lastGood) : '')+'</div>';
-  html += '<div class="muted" style="margin-top:6px;">السيرفر بره مصر، ومنصة كوريو بترفض أي طلب من بره مصر. عشان الموقع يشتغل لازم بروكسي من مصر. سطر لكل بروكسي: http://host:port أو http://user:pass@host:port</div>';
+  html += '<div class="muted" style="margin-top:6px;">السيرفر بره مصر، ومنصة كوريو بترفض أي طلب من بره مصر. عشان الموقع يشتغل لازم خروج من مصر. سطر لكل بروكسي: http://host:port أو http://user:pass@host:port — أو ريليه من جهازك في مصر: relay+https://xxxx.trycloudflare.com (شغّل node relay/relay.js ثم npx cloudflared tunnel --url http://localhost:8787)</div>';
   html += '<label>قائمة البروكسي</label><textarea id="qrProx" rows="4" style="width:100%;box-sizing:border-box;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:10px;font-family:monospace;direction:ltr;">'+esc(qp.join('\n'))+'</textarea>';
   html += '<div class="muted" style="margin-top:6px;font-size:12px;">أو اضغط "تحديث تلقائي" وهو يدور على بروكسي مصري مجاني ويجربهم — المجاني بطيء وممكن يقطع، لو عايز ثبات استخدم بروكسي مدفوع.</div>';
   html += '<button style="margin-top:14px;" onclick="saveQrProxies()">حفظ</button> <button style="margin-top:14px;" onclick="refreshQrProxies()">تحديث تلقائي (مجاني)</button><div id="qrMsg"></div></div>';
