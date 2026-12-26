@@ -12,6 +12,8 @@
 
 const http = require('http');
 const https = require('https');
+const net = require('net');
+const tls = require('tls');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -32,6 +34,7 @@ function defaultState() {
     app: { versionCode: 0, versionName: '', size: 0, notes: '', uploadedAt: 0, downloadUrl: '' },
     minVersionCode: 0,
     fcmServerKey: '',
+    qrProxies: [],
     nextNotifId: 1,
     notifications: [],
     reports: [],
@@ -49,6 +52,7 @@ function loadState() {
       state.app = Object.assign({ versionCode: 0, versionName: '', size: 0, notes: '', uploadedAt: 0, downloadUrl: '' }, raw.app || {});
       state.stats = Object.assign({ downloads: 0, opensToday: 0, opensDate: '', solvedToday: 0, solvedDate: '', siteVisits: 0, siteVisitsToday: 0, siteVisitsDate: '' }, raw.stats || {});
       if (!state.fcmServerKey) state.fcmServerKey = '';
+      if (!Array.isArray(raw.qrProxies)) state.qrProxies = [];
       if (!state.nextNotifId) state.nextNotifId = 1;
       if (!Array.isArray(state.notifications)) state.notifications = [];
       if (!Array.isArray(state.reports)) state.reports = [];
@@ -482,6 +486,12 @@ function handleAdmin(req, res, u) {
         return { activeNow, opensToday, newToday, newYest, solvedToday };
       })(),
       fcmServerKey: state.fcmServerKey || '',
+      qr: {
+        count: (state.qrProxies || []).length,
+        proxies: (state.qrProxies || []).map(maskQrProxy),
+        envCount: String(process.env.QR_PROXIES || process.env.QR_PROXY || '').trim() ? 1 : 0,
+        lastGood: qrRuntime.lastGood ? maskQrProxy(qrRuntime.lastGood) : ''
+      },
       openReports: reports.filter(r => r.status === 'open' && r.needsReply).length
     });
   }
@@ -608,6 +618,29 @@ function handleAdmin(req, res, u) {
     });
   }
 
+  if (p === '/admin/api/qr-proxies' && req.method === 'POST') {
+    return readJson(req).then(body => {
+      const raw = body && body.proxies;
+      const arr = Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/);
+      const out = [];
+      arr.forEach(x => {
+        const s = String(x || '').trim();
+        if (s && parseQrProxy(s) && out.indexOf(s) < 0) out.push(s);
+      });
+      state.qrProxies = out.slice(0, QR_MAX_PROXIES);
+      qrRuntime.lastGood = '';
+      qrRuntime.autoTried = true;
+      saveState();
+      send(res, 200, { ok: true, count: state.qrProxies.length, proxies: state.qrProxies.map(maskQrProxy) });
+    });
+  }
+
+  if (p === '/admin/api/qr-proxies/refresh' && req.method === 'POST') {
+    return qrRefreshProxies()
+      .then(r => send(res, 200, Object.assign({ ok: true, count: (state.qrProxies || []).length, proxies: (state.qrProxies || []).map(maskQrProxy) }, r)))
+      .catch(e => send(res, 200, { ok: false, error: String((e && e.message) || 'refresh_failed') }));
+  }
+
   if (p === '/admin/api/fcm-key' && req.method === 'POST') {
     return readJson(req).then(body => {
       const key = str(body && body.key, 500);
@@ -630,6 +663,352 @@ function handleAdmin(req, res, u) {
   }
 
   send(res, 404, { error: 'not_found' });
+}
+
+// ---------------------------------------------------------------- Qureo proxy (CORS + Egypt egress)
+const QR_HOSTS = ['me-tp.qureo.education', 'me-portal.qureo.education'];
+const QR_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
+const QR_MAX_PROXIES = 15;
+const qrRuntime = { lastGood: '', autoRefreshing: false, autoTried: false };
+
+function parseQrProxy(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return null;
+  let scheme = 'http';
+  const m = /^(https?|socks5?):\/\//i.exec(s);
+  if (m) { scheme = m[1].toLowerCase(); s = s.slice(m[0].length); }
+  if (scheme !== 'http' && scheme !== 'https') return null;
+  let user = '', pass = '', hostport = s;
+  const at = s.lastIndexOf('@');
+  if (at >= 0) {
+    const cred = s.slice(0, at);
+    hostport = s.slice(at + 1);
+    const ci = cred.indexOf(':');
+    if (ci >= 0) { user = decodeURIComponent(cred.slice(0, ci)); pass = decodeURIComponent(cred.slice(ci + 1)); }
+    else user = decodeURIComponent(cred);
+  }
+  const parts = hostport.split(':');
+  if (parts.length < 2) return null;
+  const host = parts[0];
+  const port = parseInt(parts[1], 10) || 0;
+  if (!host || port < 1 || port > 65535) return null;
+  if (!user && parts.length >= 4) { user = parts[2]; pass = parts.slice(3).join(':'); }
+  return { host, port, user, pass, secure: scheme === 'https', raw: String(raw || '').trim() };
+}
+
+function maskQrProxy(raw) {
+  const p = parseQrProxy(raw);
+  if (!p) return String(raw || '').slice(0, 80);
+  return (p.secure ? 'https://' : 'http://') + (p.user ? p.user + ':***@' : '') + p.host + ':' + p.port;
+}
+
+function getQrProxyList() {
+  const out = [], seen = new Set();
+  const add = s => { const v = String(s || '').trim(); if (!v || seen.has(v)) return; seen.add(v); out.push(v); };
+  String(process.env.QR_PROXIES || process.env.QR_PROXY || '').split(/[\s,;]+/).forEach(add);
+  (state.qrProxies || []).forEach(add);
+  return out;
+}
+
+function qrSerializeCookies(jar) {
+  return Object.keys(jar || {}).map(k => k + '=' + jar[k]).join('; ');
+}
+
+function qrMergeCookies(jar, setCookieList) {
+  (setCookieList || []).forEach(sc => {
+    const parts = String(sc).split(';');
+    const pair = (parts[0] || '').trim();
+    const eq = pair.indexOf('=');
+    if (eq <= 0) return;
+    const name = pair.slice(0, eq).trim();
+    const val = pair.slice(eq + 1).trim();
+    if (!name) return;
+    let del = false;
+    for (let i = 1; i < parts.length; i++) {
+      const a = parts[i].trim().toLowerCase();
+      if (a === 'max-age=0' || a.indexOf('max-age=-') === 0) { del = true; break; }
+    }
+    if (del) delete jar[name]; else jar[name] = val;
+  });
+  return jar;
+}
+
+function qrConnectProxy(proxy, host, port, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const socket = net.connect(proxy.port, proxy.host);
+    let done = false;
+    const finish = (err, sock) => {
+      if (done) return;
+      done = true;
+      if (err) { try { socket.destroy(); } catch (e) {} reject(err); }
+      else resolve(sock);
+    };
+    socket.setTimeout(timeoutMs, () => finish(new Error('proxy_timeout')));
+    socket.on('error', e => finish(e));
+    socket.on('connect', () => {
+      let req = 'CONNECT ' + host + ':' + port + ' HTTP/1.1\r\nHost: ' + host + ':' + port + '\r\n';
+      if (proxy.user || proxy.pass) {
+        req += 'Proxy-Authorization: Basic ' + Buffer.from((proxy.user || '') + ':' + (proxy.pass || '')).toString('base64') + '\r\n';
+      }
+      req += '\r\n';
+      socket.write(req);
+      let buf = '';
+      const onData = d => {
+        buf += d.toString('latin1');
+        const idx = buf.indexOf('\r\n\r\n');
+        if (idx < 0) { if (buf.length > 8192) finish(new Error('proxy_bad_response')); return; }
+        socket.removeListener('data', onData);
+        const line = buf.split('\r\n')[0] || '';
+        const mm = /^HTTP\/\d(?:\.\d)?\s+(\d{3})/.exec(line);
+        const code = mm ? parseInt(mm[1], 10) : 0;
+        if (code !== 200) return finish(new Error('proxy_connect_' + code));
+        socket.setTimeout(0);
+        finish(null, socket);
+      };
+      socket.on('data', onData);
+    });
+  });
+}
+
+function qrRequestOnce(urlStr, method, headers, body, proxy, connectTimeoutMs, responseTimeoutMs) {
+  return new Promise((resolve, reject) => {
+    let u;
+    try { u = new URL(urlStr); } catch (e) { return reject(new Error('bad_url')); }
+    const start = createConnection => {
+      const reqOpts = {
+        host: u.hostname,
+        port: 443,
+        path: u.pathname + u.search,
+        method: method,
+        headers: headers,
+        agent: false,
+        createConnection: createConnection || undefined
+      };
+      const req = https.request(reqOpts, res => {
+        const chunks = [];
+        let size = 0;
+        res.on('data', c => {
+          size += c.length;
+          if (size > 6 * 1024 * 1024) { req.destroy(new Error('too_large')); return; }
+          chunks.push(c);
+        });
+        res.on('end', () => resolve({ status: res.statusCode || 0, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') }));
+        res.on('error', reject);
+      });
+      req.setTimeout(responseTimeoutMs, () => req.destroy(new Error('timeout')));
+      req.on('error', reject);
+      if (body) req.write(body);
+      req.end();
+    };
+    if (!proxy) return start(null);
+    qrConnectProxy(proxy, u.hostname, 443, connectTimeoutMs)
+      .then(socket => {
+        start(() => tls.connect({ socket: socket, servername: u.hostname }));
+      })
+      .catch(reject);
+  });
+}
+
+async function qrRequest(opts, proxy, connectTimeoutMs, responseTimeoutMs) {
+  const jar = {};
+  if (opts.cookies && typeof opts.cookies === 'object') {
+    for (const k in opts.cookies) {
+      const v = opts.cookies[k];
+      if (typeof v === 'string' && k.length <= 128) jar[k] = v;
+    }
+  }
+  let curUrl = String(opts.url || '');
+  let curMethod = String(opts.method || 'GET').toUpperCase();
+  if (['GET', 'POST', 'PUT', 'DELETE', 'PATCH'].indexOf(curMethod) < 0) curMethod = 'GET';
+  let curBody = (opts.body == null || opts.body === '') ? null : String(opts.body).slice(0, 300000);
+  const cms = connectTimeoutMs || 8000;
+  const rms = responseTimeoutMs || 25000;
+  let debug = '';
+  let lastRes = null;
+  for (let i = 0; i <= 10; i++) {
+    let u;
+    try { u = new URL(curUrl); } catch (e) { throw new Error('bad_url'); }
+    if (u.protocol !== 'https:' || QR_HOSTS.indexOf(u.hostname) < 0) throw new Error('host_not_allowed');
+    const headers = {
+      'Accept': '*/*',
+      'Accept-Encoding': 'identity',
+      'Content-Type': 'application/json',
+      'Origin': 'https://' + u.hostname,
+      'Referer': 'https://' + u.hostname + '/',
+      'User-Agent': QR_UA,
+      'X-Requested-With': 'mark.via.gp'
+    };
+    const cookieStr = qrSerializeCookies(jar);
+    if (cookieStr) headers['Cookie'] = cookieStr;
+    const hasBody = curBody != null;
+    if (hasBody) headers['Content-Length'] = Buffer.byteLength(curBody);
+    const res = await qrRequestOnce(curUrl, curMethod, headers, hasBody ? curBody : null, proxy, cms, rms);
+    lastRes = res;
+    if (res.headers['set-cookie']) qrMergeCookies(jar, res.headers['set-cookie']);
+    const loc = res.headers.location;
+    if (res.status >= 300 && res.status < 400 && loc) {
+      const locStr = String(loc);
+      const nextUrl = /^https?:\/\//i.test(locStr) ? locStr : (locStr.charAt(0) === '/' ? u.origin + locStr : new URL(locStr, curUrl).toString());
+      debug += 'R' + i + '[' + res.status + ']';
+      curUrl = nextUrl;
+      if (res.status === 301 || res.status === 302 || res.status === 303) { curMethod = 'GET'; curBody = null; }
+      continue;
+    }
+    break;
+  }
+  const body0 = lastRes ? lastRes.body : '';
+  const lower = body0.toLowerCase();
+  const xc = String((lastRes && lastRes.headers['x-cache']) || '').toLowerCase();
+  const countryBlock = !!lastRes && lastRes.status === 403 && (xc.indexOf('error from cloudfront') >= 0 || lower.indexOf('block access from your country') >= 0 || lower.indexOf('cloudfront distribution is configured') >= 0);
+  return { status: lastRes ? lastRes.status : 0, body: body0, debug: debug, countryBlock: countryBlock, cookies: jar };
+}
+
+async function qrRequestSmart(opts) {
+  let ordered = getQrProxyList().map(parseQrProxy).filter(Boolean);
+  if (qrRuntime.lastGood) {
+    const i = ordered.findIndex(p => p.raw === qrRuntime.lastGood);
+    if (i > 0) { const g = ordered.splice(i, 1)[0]; ordered.unshift(g); }
+  }
+  for (let i = ordered.length - 1; i > 0; i--) {
+    if (i === 0) break;
+    const j = 1 + Math.floor(Math.random() * i);
+    const tmp = ordered[i]; ordered[i] = ordered[j]; ordered[j] = tmp;
+  }
+  ordered = ordered.slice(0, 6);
+  const deadline = Date.now() + 40000;
+  let blocked = null;
+  let lastErr = null;
+  for (let k = 0; k < ordered.length; k++) {
+    const remain = deadline - Date.now();
+    if (remain < 4000) break;
+    try {
+      const r = await qrRequest(opts, ordered[k], Math.min(8000, remain), Math.min(25000, remain));
+      if (r.status !== 0 && !r.countryBlock) { qrRuntime.lastGood = ordered[k].raw; return r; }
+      if (r.countryBlock) blocked = r;
+      else lastErr = new Error('proxy_status_' + r.status);
+    } catch (e) { lastErr = e; }
+  }
+  try {
+    const r = await qrRequest(opts, null, 8000, 25000);
+    if (r.countryBlock && blocked) return blocked;
+    return r;
+  } catch (e) {
+    if (blocked) return blocked;
+    throw (lastErr || e);
+  }
+}
+
+function qrHttpGetText(urlStr, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const go = (u, depth) => {
+      const req = https.get(u, { headers: { 'User-Agent': QR_UA, 'Accept': '*/*' } }, res => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && depth < 3) {
+          res.resume();
+          const loc = String(res.headers.location);
+          const next = /^https?:\/\//i.test(loc) ? loc : new URL(loc, u).toString();
+          return go(next, depth + 1);
+        }
+        let data = '';
+        res.setEncoding('utf8');
+        res.on('data', c => { if (data.length < 400000) data += c; });
+        res.on('end', () => resolve(data));
+        res.on('error', reject);
+      });
+      req.setTimeout(timeoutMs, () => req.destroy(new Error('timeout')));
+      req.on('error', reject);
+    };
+    try { go(urlStr, 0); } catch (e) { reject(e); }
+  });
+}
+
+async function qrFreeProxyCandidates() {
+  const urls = [
+    'https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/countries/EG/data.txt',
+    'https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&country=eg&protocol=http&proxy_format=protocolipport&format=text',
+    'https://proxylist.geonode.com/api/proxy-list?limit=100&page=1&sort_by=lastChecked&sort_type=desc&country=EG'
+  ];
+  const texts = await Promise.all(urls.map(u => qrHttpGetText(u, 15000).catch(() => '')));
+  const found = [], seen = new Set();
+  const add = s => {
+    const v = String(s || '').trim();
+    if (!v || seen.has(v)) return;
+    const p = parseQrProxy(v);
+    if (!p) return;
+    seen.add(v);
+    found.push('http://' + p.host + ':' + p.port);
+  };
+  texts.forEach((txt, idx) => {
+    if (!txt) return;
+    if (idx === 2) {
+      const re = /"ip"\s*:\s*"([^"]+)"[\s\S]{0,400}?"port"\s*:\s*"(\d+)"/g;
+      let m;
+      while ((m = re.exec(txt))) add(m[1] + ':' + m[2]);
+      return;
+    }
+    txt.split(/[\r\n\s]+/).forEach(line => {
+      const m = /^(?:https?:\/\/)?((?:\d{1,3}\.){3}\d{1,3}):(\d{2,5})(?::\S+)?$/.exec(line.trim());
+      if (m) add(m[1] + ':' + m[2]);
+    });
+  });
+  return found.slice(0, 80);
+}
+
+async function qrTestProxy(raw) {
+  const p = parseQrProxy(raw);
+  if (!p) return false;
+  try {
+    const r = await qrRequest({ method: 'GET', url: 'https://me-tp.qureo.education/api/study/sections/5', body: null, cookies: {} }, p, 5000, 10000);
+    return r.status !== 0 && !r.countryBlock;
+  } catch (e) { return false; }
+}
+
+async function qrRefreshProxies() {
+  if (qrRuntime.autoRefreshing) return { tested: 0, working: 0, busy: true };
+  qrRuntime.autoRefreshing = true;
+  try {
+    const cands = await qrFreeProxyCandidates();
+    const working = [];
+    let idx = 0;
+    const worker = async () => {
+      while (idx < cands.length && working.length < QR_MAX_PROXIES) {
+        const c = cands[idx++];
+        const ok = await qrTestProxy(c);
+        if (ok && working.indexOf(c) < 0) working.push(c);
+      }
+    };
+    await Promise.all(Array.from({ length: 16 }, worker));
+    if (working.length) {
+      state.qrProxies = working.slice(0, QR_MAX_PROXIES);
+      saveState();
+      qrRuntime.lastGood = working[0];
+    }
+    return { tested: cands.length, working: working.length };
+  } finally {
+    qrRuntime.autoRefreshing = false;
+  }
+}
+
+function handleQr(req, res) {
+  return readJson(req, 1024 * 1024).then(async body => {
+    if (!body) return send(res, 400, { error: 'bad_json' });
+    const method = String(body.method || 'GET').toUpperCase();
+    const url = String(body.url || '');
+    let u;
+    try { u = new URL(url); } catch (e) { return send(res, 400, { error: 'bad_url' }); }
+    if (u.protocol !== 'https:' || QR_HOSTS.indexOf(u.hostname) < 0) return send(res, 400, { error: 'host_not_allowed' });
+    if (body.body != null && String(body.body).length > 300000) return send(res, 413, { error: 'body_too_large' });
+    try {
+      const out = await qrRequestSmart({ method: method, url: url, body: body.body, cookies: body.cookies });
+      if (out.countryBlock && !getQrProxyList().length && !qrRuntime.autoTried) {
+        qrRuntime.autoTried = true;
+        qrRefreshProxies().catch(() => {});
+      }
+      return send(res, 200, { status: out.status, body: out.body, debug: out.debug, countryBlock: out.countryBlock, cookies: out.cookies });
+    } catch (e) {
+      const msg = String((e && e.message) || 'proxy_error');
+      return send(res, 200, { status: 0, body: JSON.stringify({ error: msg }), debug: '', countryBlock: false, cookies: body.cookies || {} });
+    }
+  }).catch(() => { try { send(res, 400, { error: 'bad_request' }); } catch (e) {} });
 }
 
 // ---------------------------------------------------------------- routes
@@ -661,6 +1040,14 @@ const server = http.createServer((req, res) => {
     if (p === '/api/device' && req.method === 'POST') return handleDevice(req, res);
     if (p === '/api/fcm-token' && req.method === 'POST') return handleFcmToken(req, res);
     if (p === '/api/solve' && req.method === 'POST') return handleSolve(req, res);
+    if (p === '/api/qr' && req.method === 'POST') return handleQr(req, res);
+    if (p === '/api/qr/status' && req.method === 'GET') {
+      return send(res, 200, {
+        proxies: getQrProxyList().length,
+        lastGood: qrRuntime.lastGood ? maskQrProxy(qrRuntime.lastGood) : '',
+        refreshing: qrRuntime.autoRefreshing
+      });
+    }
     if (p === '/api/visit' && req.method === 'POST') return handleSiteVisit(req, res);
     if (p === '/privacy' || p === '/privacy.html') return sendHtml(res, 200, PRIVACY_HTML);
     if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }
@@ -1111,6 +1498,15 @@ function renderSettings(){
   html += '<div class="muted" style="margin-top:8px;">الحالي: '+esc(masked)+'</div>';
   html += '<label>FCM Server Key</label><input id="fcmKey" type="password" placeholder="BFVw...">';
   html += '<button style="margin-top:14px;" onclick="saveFcmKey()">حفظ</button><div id="fcmMsg"></div></div>';
+
+  var qr = (st && st.qr) ? st.qr : {};
+  var qp = Array.isArray(qr.proxies) ? qr.proxies : [];
+  html += '<div class="card"><b style="font-size:20px;">بروكسي كوريو (مصر)</b>';
+  html += '<div class="muted" style="margin-top:8px;">شغال حالياً: '+esc(qr.count||0)+' بروكسي'+(qr.lastGood ? ' • آخر واحد ناجح: '+esc(qr.lastGood) : '')+'</div>';
+  html += '<div class="muted" style="margin-top:6px;">السيرفر بره مصر، ومنصة كوريو بترفض أي طلب من بره مصر. عشان الموقع يشتغل لازم بروكسي من مصر. سطر لكل بروكسي: http://host:port أو http://user:pass@host:port</div>';
+  html += '<label>قائمة البروكسي</label><textarea id="qrProx" rows="4" style="width:100%;box-sizing:border-box;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:10px;font-family:monospace;direction:ltr;">'+esc(qp.join('\n'))+'</textarea>';
+  html += '<div class="muted" style="margin-top:6px;font-size:12px;">أو اضغط "تحديث تلقائي" وهو يدور على بروكسي مصري مجاني ويجربهم — المجاني بطيء وممكن يقطع، لو عايز ثبات استخدم بروكسي مدفوع.</div>';
+  html += '<button style="margin-top:14px;" onclick="saveQrProxies()">حفظ</button> <button style="margin-top:14px;" onclick="refreshQrProxies()">تحديث تلقائي (مجاني)</button><div id="qrMsg"></div></div>';
   return html;
 }
 function changePw(){
@@ -1133,6 +1529,28 @@ function saveFcmKey(){
     load();
   }).catch(function(e){
     msg.className='msg err'; msg.textContent='خطأ: '+e.message;
+  });
+}
+
+function refreshQrProxies(){
+  var msg = document.getElementById('qrMsg');
+  msg.className = 'msg ok'; msg.textContent = 'جاري البحث عن بروكسي مصري شغال... ممكن ياخد دقيقة';
+  api('POST','/admin/api/qr-proxies/refresh',{}).then(function(r){
+    msg.className = 'msg ok'; msg.textContent = (r.busy ? 'فيه بحث شغال بالفعل...' : ('تم: '+(r.working||0)+' بروكسي شغال من '+(r.tested||0)+' متاح'));
+    load();
+  }).catch(function(e){
+    msg.className = 'msg err'; msg.textContent = 'خطأ: ' + e.message;
+  });
+}
+function saveQrProxies(){
+  var ta = document.getElementById('qrProx');
+  var msg = document.getElementById('qrMsg');
+  msg.className = 'msg hidden';
+  api('POST','/admin/api/qr-proxies',{proxies: ta ? ta.value : ''}).then(function(r){
+    msg.className = 'msg ok'; msg.textContent = 'تم الحفظ ('+(r.count||0)+' بروكسي) ✅';
+    load();
+  }).catch(function(e){
+    msg.className = 'msg err'; msg.textContent = 'خطأ: ' + e.message;
   });
 }
 
