@@ -5,3 +5,5 @@ android/.gradle/
 android/app/build/
 android/build/
 local.properties
+hotspot/obj/
+hotspot/bin/
