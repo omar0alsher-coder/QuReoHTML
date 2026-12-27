@@ -117,7 +117,7 @@ public class GuardService extends VpnService {
                 String pkg = ai.packageName;
                 if (pkg.equals(self)) continue; // التطبيق نفسه يستخدم شبكة غير الـ VPN للقياس
                 if (blk.contains(pkg)) continue; // ده هيمشي جوه الـ VPN ونقطّعه
-                if (isGame(pkg)) continue; // اللعبة مسموحة دائمًا
+                // كل الباقي (بما فيه ببجي) يعدي مباشرة من غير VPN
                 try { b.addDisallowedApplication(pkg); } catch (Throwable ignored) {}
             }
             return b.establish();
