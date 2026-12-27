@@ -67,7 +67,8 @@ public class GuardService extends VpnService {
     private LinearLayout panelView;
     private WindowManager.LayoutParams handleLp, panelLp;
     private TextView hFps, hTemp, hPing;
-    private TextView pFps, pTemp, pPing, pRam, pStore, pBlocked;
+    private TextView pFps, pTemp, pPing, pRam, pStore, pBlocked, pStatus;
+    private volatile String fpsStatus = "جاري الفحص...";
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String fpsLayer;
     private String fpsLayerPkg;
@@ -112,14 +113,17 @@ public class GuardService extends VpnService {
             }
             b.addDnsServer("10.77.0.53");
             b.setBlocking(false);
-            String self = getPackageName();
-            for (ApplicationInfo ai : getPackageManager().getInstalledApplications(0)) {
-                String pkg = ai.packageName;
-                if (pkg.equals(self)) continue; // التطبيق نفسه يستخدم شبكة غير الـ VPN للقياس
-                if (blk.contains(pkg)) continue; // ده هيمشي جوه الـ VPN ونقطّعه
-                // كل الباقي (بما فيه ببجي) يعدي مباشرة من غير VPN
-                try { b.addDisallowedApplication(pkg); } catch (Throwable ignored) {}
+            // التطبيقات المختارة فقط هي اللي تدخل جوه الـ VPN.
+            // كل باقي التطبيقات (ببجي، تيك توك، أي حاجة) بتعدي مباشرة من غير VPN.
+            int n = 0;
+            for (String pkg : blk) {
+                if (pkg == null || pkg.equals(getPackageName()) || isGame(pkg)) continue;
+                try {
+                    b.addAllowedApplication(pkg);
+                    n++;
+                } catch (Throwable ignored) {}
             }
+            if (n == 0) return null;
             return b.establish();
         } catch (Throwable t) {
             return null;
@@ -277,11 +281,18 @@ public class GuardService extends VpnService {
             hFps = chip("FPS --", 0xFF38BDF8);
             hTemp = chip("--°C", 0xFFFBBF24);
             hPing = chip("-- ms", 0xFF34D399);
+            TextView menu = chip("☰", 0xFFFFFFFF);
+            menu.setPadding(dp(10), dp(2), dp(10), dp(2));
+            menu.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { openPanel(); }
+            });
             h.addView(hFps);
             h.addView(sep());
             h.addView(hTemp);
             h.addView(sep());
             h.addView(hPing);
+            h.addView(sep());
+            h.addView(menu);
 
             handleLp = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT,
@@ -354,6 +365,13 @@ public class GuardService extends VpnService {
         fpsLabel.setTextSize(11.5f);
         fpsLabel.setGravity(Gravity.CENTER);
         p.addView(fpsLabel, new LinearLayout.LayoutParams(sw, wc));
+        pStatus = new TextView(this);
+        pStatus.setText("");
+        pStatus.setTextColor(0xFF64748B);
+        pStatus.setTextSize(10.5f);
+        pStatus.setGravity(Gravity.CENTER);
+        pStatus.setPadding(dp(2), dp(2), dp(2), dp(2));
+        p.addView(pStatus, new LinearLayout.LayoutParams(sw, wc));
 
         pTemp = addRow(p, "الحرارة", "--");
         pPing = addRow(p, "البنج", "--");
@@ -414,10 +432,8 @@ public class GuardService extends VpnService {
     private void openPanel() {
         if (wm == null || panelView == null) return;
         try {
-            if (handleView != null && handleView.getParent() != null) wm.removeView(handleView);
-        } catch (Throwable ignored) {}
-        try {
             if (panelView.getParent() == null) wm.addView(panelView, panelLp);
+            if (handleView != null && handleView.getParent() != null) wm.removeView(handleView);
         } catch (Throwable ignored) {}
     }
 
@@ -441,7 +457,7 @@ public class GuardService extends VpnService {
         handleView = null;
         panelView = null;
         hFps = hTemp = hPing = null;
-        pFps = pTemp = pPing = pRam = pStore = pBlocked = null;
+        pFps = pTemp = pPing = pRam = pStore = pBlocked = pStatus = null;
     }
 
     private int fpsColor(int fps) {
@@ -497,6 +513,9 @@ public class GuardService extends VpnService {
         }
         if (pBlocked != null) {
             pBlocked.setText(blocked > 0 ? (blocked + " تطبيق") : "مفيش");
+        }
+        if (pStatus != null) {
+            pStatus.setText(fpsStatus);
         }
     }
 
@@ -630,10 +649,10 @@ public class GuardService extends VpnService {
     /** يجيب اسم الحزمة للتطبيق اللي في المقدمة دلوقتي (أي تطبيق مش ببجي بس). */
     private String foregroundPkg() {
         try {
-            String out = Shell.exec("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -4", 1500);
+            String out = Shell.exec("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | head -4", 4000);
             String p = parsePkg(out);
             if (p == null) {
-                out = Shell.exec("dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | head -4", 1500);
+                out = Shell.exec("dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | head -4", 4000);
                 p = parsePkg(out);
             }
             return p;
@@ -642,16 +661,22 @@ public class GuardService extends VpnService {
         }
     }
 
+    private static String shortPkg(String pkg) {
+        if (pkg == null) return "";
+        String[] parts = pkg.split("\\.");
+        return parts.length > 0 ? parts[parts.length - 1] : pkg;
+    }
+
     private int readFps() {
-        if (!Shell.available()) return -1;
+        if (!Shell.available()) { fpsStatus = "FPS محتاج روت أو شيزوكو شغال"; return -1; }
         try {
             String fg = foregroundPkg();
             if (fg != null && !fg.equals(getPackageName())) fgPkg = fg;
             fg = fgPkg;
-            if (fg == null || fg.equals(getPackageName())) return -1;
+            if (fg == null || fg.equals(getPackageName())) { fpsStatus = "افتح أي تطبيق يظهر الفريم"; return -1; }
             if (fpsLayer == null || !fg.equals(fpsLayerPkg)) {
-                String list = Shell.exec("dumpsys SurfaceFlinger --list", 1800);
-                if (list == null) return -1;
+                String list = Shell.exec("dumpsys SurfaceFlinger --list", 4000);
+                if (list == null) { fpsStatus = "تعذر قراءة قائمة الطبقات"; return -1; }
                 String best = null;
                 int bestScore = Integer.MIN_VALUE;
                 for (String line : list.split("\n")) {
@@ -666,16 +691,17 @@ public class GuardService extends VpnService {
                         best = l;
                     }
                 }
-                if (best == null) return -1;
+                if (best == null) { fpsStatus = "لا توجد طبقة عرض لـ " + shortPkg(fg); return -1; }
                 fpsLayer = best;
                 fpsLayerPkg = fg;
                 fpsFail = 0;
             }
-            String out = Shell.exec("dumpsys SurfaceFlinger --latency " + shQuote(fpsLayer), 1800);
-            if (out == null) return -1;
+            String out = Shell.exec("dumpsys SurfaceFlinger --latency " + shQuote(fpsLayer), 4000);
+            if (out == null) { fpsStatus = "تعذر قراءة الفريمات"; return -1; }
             String[] lines = out.split("\n");
             if (lines.length < 5) {
                 fpsLayer = null;
+                fpsStatus = "الطبقة مش بتدي فريمات";
                 return -1;
             }
             long now = System.nanoTime();
@@ -699,7 +725,9 @@ public class GuardService extends VpnService {
                 return -1;
             }
             fpsFail = 0;
-            return Math.min(count, 144);
+            int v = Math.min(count, 144);
+            fpsStatus = shortPkg(fg) + " • FPS " + v;
+            return v;
         } catch (Throwable t) {
             return -1;
         }

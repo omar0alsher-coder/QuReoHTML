@@ -78,18 +78,24 @@ public class AppPickerActivity extends Activity {
         Set<String> blocked = getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getStringSet(KEY_BLOCKED, new HashSet<String>());
         List<String> sort = new ArrayList<String>();
-        List<String> rawPkgs = new ArrayList<String>();
+        java.util.Set<String> seen = new HashSet<String>();
         try {
-            List<ApplicationInfo> apps = pm.getInstalledApplications(0);
-            for (ApplicationInfo ai : apps) {
-                if (ai == null || ai.packageName == null) continue;
-                String p = ai.packageName;
-                if (p.equals(getPackageName())) continue;
-                if (isGame(p)) continue;
+            // تطبيقات الشاشة الرئيسية فقط (اللي ليها أيقونة ويمكن فتحها)
+            android.content.Intent main = new android.content.Intent(android.content.Intent.ACTION_MAIN, null);
+            main.addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+            List<android.content.pm.ResolveInfo> ris = pm.queryIntentActivities(main, 0);
+            for (android.content.pm.ResolveInfo ri : ris) {
+                if (ri == null || ri.activityInfo == null) continue;
+                String p = ri.activityInfo.packageName;
+                if (p == null || p.equals(getPackageName()) || isGame(p)) continue;
+                if (seen.contains(p)) continue;
                 String l;
-                try { l = ai.loadLabel(pm).toString(); } catch (Throwable t) { l = p; }
+                try {
+                    CharSequence cs = ri.loadLabel(pm);
+                    l = cs == null ? p : cs.toString();
+                } catch (Throwable t) { l = p; }
                 if (l == null || l.trim().isEmpty()) l = p;
-                rawPkgs.add(p);
+                seen.add(p);
                 sort.add(l + "\u0000" + p);
             }
         } catch (Throwable ignored) {}

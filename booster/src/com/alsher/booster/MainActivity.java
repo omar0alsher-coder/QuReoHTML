@@ -753,26 +753,29 @@ public class MainActivity extends Activity {
         return "تعذر قياس البنج — تأكد من الاتصال بالإنترنت";
     }
 
+    private static String[] appendGame(String[] arr, String g) {
+        String[] out = new String[arr.length + 1];
+        System.arraycopy(arr, 0, out, 0, arr.length);
+        out[arr.length] = g;
+        return out;
+    }
+
     private void launchGame() {
         PackageManager pm = getPackageManager();
-        // 1) البحث في كل الحزم المثبتة عن أي نسخة من ببجي
+        // 1) النسخة الأصلية أولاً: com.tencent.ig
+        String[] games = {"com.tencent.ig", "com.pubg.krmobile", "com.reveny.native", "com.tencent.tmgp.pubgmhd"};
+        // 2) لو مش موجودة، أي نسخة تانية من ببجي
         try {
             List<android.content.pm.PackageInfo> list = pm.getInstalledPackages(0);
             for (android.content.pm.PackageInfo pi : list) {
                 String g = pi.packageName;
                 if (!isGame(g)) continue;
-                try {
-                    Intent i = pm.getLaunchIntentForPackage(g);
-                    if (i != null) {
-                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(i);
-                        toast("تم فتح ببجي — القائمة الجانبية ظاهرة فوق");
-                        return;
-                    }
-                } catch (Throwable ignored) {}
+                boolean known = false;
+                for (String k : games) if (k.equals(g)) known = true;
+                if (known) continue;
+                games = appendGame(games, g);
             }
         } catch (Throwable ignored) {}
-        String[] games = {"com.tencent.ig", "com.pubg.krmobile", "com.reveny.native", "com.tencent.tmgp.pubgmhd"};
         for (String g : games) {
             try {
                 Intent i = pm.getLaunchIntentForPackage(g);
