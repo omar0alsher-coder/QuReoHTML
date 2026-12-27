@@ -1562,7 +1562,7 @@ function renderSettings(){
   html += '<div class="card"><b style="font-size:20px;">بروكسي كوريو (مصر)</b>';
   html += '<div class="muted" style="margin-top:8px;">شغال حالياً: '+esc(qr.count||0)+' بروكسي'+(qr.lastGood ? ' • آخر واحد ناجح: '+esc(qr.lastGood) : '')+'</div>';
   html += '<div class="muted" style="margin-top:6px;">السيرفر بره مصر، ومنصة كوريو بترفض أي طلب من بره مصر. عشان الموقع يشتغل لازم خروج من مصر. سطر لكل بروكسي: http://host:port أو http://user:pass@host:port — أو ريليه من جهازك في مصر: relay+https://xxxx.trycloudflare.com (شغّل node relay/relay.js ثم npx cloudflared tunnel --url http://localhost:8787)</div>';
-  html += '<label>قائمة البروكسي</label><textarea id="qrProx" rows="4" style="width:100%;box-sizing:border-box;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:10px;font-family:monospace;direction:ltr;">'+esc(qp.join('\n'))+'</textarea>';
+  html += '<label>قائمة البروكسي</label><textarea id="qrProx" rows="4" style="width:100%;box-sizing:border-box;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:10px;font-family:monospace;direction:ltr;">'+esc(qp.join(String.fromCharCode(10)))+'</textarea>';
   html += '<div class="muted" style="margin-top:6px;font-size:12px;">أو اضغط "تحديث تلقائي" وهو يدور على بروكسي مصري مجاني ويجربهم — المجاني بطيء وممكن يقطع، لو عايز ثبات استخدم بروكسي مدفوع.</div>';
   html += '<button style="margin-top:14px;" onclick="saveQrProxies()">حفظ</button> <button style="margin-top:14px;" onclick="refreshQrProxies()">تحديث تلقائي (مجاني)</button><div id="qrMsg"></div></div>';
   return html;
