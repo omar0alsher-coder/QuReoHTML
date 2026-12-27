@@ -10,7 +10,7 @@ import android.graphics.Typeface;
 import android.view.View;
 
 /**
- * دائرة نسبة (CPU / GPU) بتغيير لون حسب وضع الأداء.
+ * دائرة نسبة (CPU / GPU) بتصميم XBOOST: قوس سميك متوهج وتدرج لوني حسب الوضع.
  */
 public class GaugeView extends View {
 
@@ -69,28 +69,31 @@ public class GaugeView extends View {
     protected void onDraw(Canvas cv) {
         float w = getWidth(), h = getHeight();
         float cx = w / 2f, cy = h / 2f;
-        float r = Math.min(w, h) / 2f - dp(7);
+        float r = Math.min(w, h) / 2f - dp(6);
         if (r <= dp(4)) return;
-        float sw = Math.max(dp(6), r * 0.16f);
+        float sw = Math.max(dp(8), r * 0.19f);
 
         // قرص داخلي غامق
-        fill.setColor(0x40000000);
-        cv.drawCircle(cx, cy, r - sw * 0.6f, fill);
-        fill.setColor(0x10FFFFFF);
-        cv.drawCircle(cx, cy, r - sw * 0.6f - dp(1), fill);
+        fill.setColor(0xFF0B111C);
+        cv.drawCircle(cx, cy, r - sw * 0.55f, fill);
+        fill.setColor(0x12FFFFFF);
+        cv.drawCircle(cx, cy, r - sw * 0.55f - dp(1), fill);
 
         // حلقة الخلفية
         track.setStrokeWidth(sw);
-        track.setColor(0x26FFFFFF);
+        track.setColor(0x1FFFFFFF);
         cv.drawCircle(cx, cy, r, track);
 
         rect.set(cx - r, cy - r, cx + r, cy + r);
         float sweep = value > 0 ? 360f * value / 100f : 0f;
 
         if (sweep > 0.5f) {
-            // هالة تحت القوس
-            glow.setStrokeWidth(sw * 1.8f);
-            glow.setColor(withAlpha(c2, 42));
+            // هالة متوهجة تحت القوس (طبقتين)
+            glow.setStrokeWidth(sw * 2.0f);
+            glow.setColor(withAlpha(c1, 26));
+            cv.drawArc(rect, -90f, sweep, false, glow);
+            glow.setStrokeWidth(sw * 1.5f);
+            glow.setColor(withAlpha(c2, 48));
             cv.drawArc(rect, -90f, sweep, false, glow);
         }
 
@@ -104,18 +107,18 @@ public class GaugeView extends View {
         if (sweep > 0.5f) cv.drawArc(rect, -90f, sweep, false, arc);
 
         // حلقة داخلية رفيعة
-        track.setStrokeWidth(dp(1.2f));
-        track.setColor(withAlpha(c2, 55));
+        track.setStrokeWidth(dp(1.4f));
+        track.setColor(withAlpha(c2, 70));
         cv.drawCircle(cx, cy, r - sw * 0.95f, track);
 
         // النص
         pct.setColor(value >= 0 ? 0xFFFFFFFF : 0xFF9AA7BD);
-        pct.setTextSize(r * 0.48f);
+        pct.setTextSize(r * 0.46f);
         String t = value >= 0 ? (Math.round(value) + "%") : "--";
-        cv.drawText(t, cx, cy + r * 0.10f, pct);
+        cv.drawText(t, cx, cy + r * 0.02f, pct);
 
         lbl.setColor(0xFFB9C4D6);
-        lbl.setTextSize(r * 0.21f);
-        cv.drawText(label, cx, cy + r * 0.44f, lbl);
+        lbl.setTextSize(r * 0.19f);
+        cv.drawText(label, cx, cy + r * 0.42f, lbl);
     }
 }

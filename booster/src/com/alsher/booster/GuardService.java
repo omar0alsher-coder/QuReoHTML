@@ -56,6 +56,7 @@ public class GuardService extends VpnService {
     private ParcelFileDescriptor tun;
     private Thread tunThread;
     private Thread metricThread;
+    private Thread fpsThread;
     private volatile boolean metricRun = false;
 
     private OverlayPanel overlay;
@@ -71,6 +72,7 @@ public class GuardService extends VpnService {
 
     private volatile int lastFps = -1, lastTemp = -1, lastPing = -1;
     private volatile int cpuPct = -1, gpuPct = -1;
+    private final Set<String> badLayers = new HashSet<String>();
     private long lastCpuTotal = -1, lastCpuIdle = -1;
     private volatile boolean recording = false;
 
@@ -364,50 +366,119 @@ public class GuardService extends VpnService {
     private void startMetrics() {
         if (metricRun) return;
         metricRun = true;
+        // خيط مستقل للـ CPU/GPU/الحرارة/البنج
         metricThread = new Thread(new Runnable() {
             public void run() {
+                long lastPingAt = 0;
                 while (metricRun) {
                     long t0 = System.currentTimeMillis();
-                    int p = Ping.measure(GuardService.this);
-                    int temp = temperature();
-                    int fps = readFps();
+                    if (t0 - lastPingAt > 3000) {
+                        lastPing = Ping.measure(GuardService.this);
+                        lastPingAt = t0;
+                    }
+                    lastTemp = temperature();
                     int[] cg = cpuGpu();
-                    lastPing = p;
-                    lastTemp = temp;
-                    lastFps = fps;
                     cpuPct = cg[0];
                     gpuPct = cg[1];
-                    final int fFps = lastFps, fTemp = lastTemp, fCpu = cpuPct, fGpu = gpuPct;
-                    final String fStatus = fpsStatus;
                     OverlayPanel op = overlay;
-                    if (op != null) {
-                        op.update(fFps, fTemp, fCpu, fGpu, fStatus);
-                    }
+                    if (op != null) op.update(lastFps, lastTemp, cpuPct, gpuPct, fpsStatus);
                     long spent = System.currentTimeMillis() - t0;
-                    long wait = Math.max(200, 1000 - spent);
+                    long wait = Math.max(150, 1000 - spent);
                     try { Thread.sleep(wait); } catch (InterruptedException e) { break; }
                 }
             }
         });
         metricThread.setDaemon(true);
         metricThread.start();
+        // خيط مستقل للـ FPS عشان الأوامر التقيلة متعطلش تحديث الـ CPU/GPU
+        fpsThread = new Thread(new Runnable() {
+            public void run() {
+                while (metricRun) {
+                    long t0 = System.currentTimeMillis();
+                    lastFps = readFps();
+                    OverlayPanel op = overlay;
+                    if (op != null) op.update(lastFps, lastTemp, cpuPct, gpuPct, fpsStatus);
+                    long spent = System.currentTimeMillis() - t0;
+                    long wait = Math.max(150, 1000 - spent);
+                    try { Thread.sleep(wait); } catch (InterruptedException e) { break; }
+                }
+            }
+        });
+        fpsThread.setDaemon(true);
+        fpsThread.start();
+    }
+
+    private static long firstNumber(String s) {
+        if (s == null) return -1;
+        int i = 0, n = s.length();
+        while (i < n && !Character.isDigit(s.charAt(i))) i++;
+        if (i >= n) return -1;
+        long v = 0;
+        while (i < n && Character.isDigit(s.charAt(i))) {
+            v = v * 10 + (s.charAt(i) - '0');
+            i++;
+        }
+        return v;
+    }
+
+    /** يفهم قيم الـ GPU من أشكال مختلفة: "45%" أو "123 456" أو "37". */
+    private static int parseGpuLoad(String val) {
+        if (val == null) return -1;
+        String s = val.trim();
+        if (s.isEmpty()) return -1;
+        int pct = s.indexOf('%');
+        if (pct > 0) {
+            long v = firstNumber(s.substring(0, pct));
+            if (v >= 0) return (int) Math.max(0, Math.min(100, v));
+        }
+        String[] p = s.split("\\s+");
+        long a = firstNumber(p[0]);
+        if (p.length >= 2) {
+            long b = firstNumber(p[1]);
+            if (a >= 0 && b > 0) {
+                if (a <= 100 && b >= 1000) {
+                    // gpubusy: busy total (أرقام كبيرة)
+                    return (int) Math.max(0, Math.min(100, Math.round(100.0 * a / b)));
+                }
+                if (a > 100 && b > 0) {
+                    return (int) Math.max(0, Math.min(100, Math.round(100.0 * a / b)));
+                }
+            }
+        }
+        if (a >= 0 && a <= 100) return (int) a;
+        return -1;
     }
 
     /** نسبة استهلاك المعالج والـ GPU الحقيقية من الجهاز (عبر شيزوكو/روت). */
     private int[] cpuGpu() {
         int cpu = -1, gpu = -1;
-        String out = null;
-        if (Shell.available()) {
-            out = Shell.exec("cat /proc/stat | head -1; echo @@G; "
-                    + "cat /sys/class/kgsl/kgsl-3d0/gpubusy 2>/dev/null; "
-                    + "cat /sys/kernel/gpu/gpu_busy 2>/dev/null; "
-                    + "cat /sys/class/misc/mali0/device/utilisation 2>/dev/null; "
-                    + "cat /sys/devices/platform/gpu.0/load 2>/dev/null", 2500);
-        }
+        if (!Shell.available()) return new int[]{-1, -1};
+        String cmd = "cat /proc/stat | head -1; echo @@G; "
+                + "for f in /sys/class/kgsl/kgsl-3d0/gpubusy "
+                + "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage "
+                + "/sys/class/kgsl/kgsl-3d0/devfreq/gpu_load "
+                + "/sys/class/kgsl/kgsl-3d0/utilization "
+                + "/sys/kernel/gpu/gpu_busy /sys/kernel/gpu/gpu_busy_percentage "
+                + "/sys/kernel/gpu/gpu_loading "
+                + "/sys/kernel/ged/hal/gpu_utilization "
+                + "/sys/kernel/debug/ged/hal/gpu_utilization "
+                + "/sys/class/misc/mali0/device/utilisation "
+                + "/sys/devices/platform/gpu.0/load "
+                + "/sys/module/ged/parameters/gpu_loading; do "
+                + "v=$(cat $f 2>/dev/null | tr '\\n' ' '); [ -n \"$v\" ] && echo \"L|$f|$v\"; done; echo @@F; "
+                + "for f in /sys/class/kgsl/kgsl-3d0/gpuclk /sys/class/kgsl/kgsl-3d0/max_gpuclk "
+                + "/sys/class/kgsl/kgsl-3d0/devfreq/cur_freq /sys/class/kgsl/kgsl-3d0/devfreq/max_freq "
+                + "/sys/class/devfreq/*gpu*/cur_freq /sys/class/devfreq/*gpu*/max_freq "
+                + "/sys/kernel/gpu/gpu_freq /sys/kernel/gpu/gpu_max_clock "
+                + "/sys/kernel/ged/hal/current_freq /sys/kernel/ged/hal/max_freq; do "
+                + "v=$(cat $f 2>/dev/null | head -1); [ -n \"$v\" ] && echo \"F|$f|$v\"; done; echo @@E";
+        String out = Shell.exec(cmd, 3500);
         if (out == null) return new int[]{-1, -1};
-        int g = out.indexOf("@@G");
-        String statPart = g >= 0 ? out.substring(0, g) : out;
-        String gpuPart = g >= 0 ? out.substring(g + 3) : "";
+        int gIdx = out.indexOf("@@G");
+        int fIdx = out.indexOf("@@F");
+        String statPart = gIdx >= 0 ? out.substring(0, gIdx) : out;
+        String loadPart = gIdx >= 0 ? out.substring(gIdx + 3, fIdx > gIdx ? fIdx : out.length()) : "";
+        String freqPart = fIdx >= 0 ? out.substring(fIdx + 3) : "";
         for (String raw : statPart.split("\n")) {
             String line = raw.trim();
             if (!line.startsWith("cpu ")) continue;
@@ -427,29 +498,39 @@ public class GuardService extends VpnService {
             lastCpuIdle = idle;
             break;
         }
-        for (String raw : gpuPart.split("\n")) {
+        // 1) نسبة استخدام GPU مباشرة لو موجودة
+        for (String raw : loadPart.split("\n")) {
             String line = raw.trim();
-            if (line.isEmpty() || line.startsWith("@@")) continue;
-            int pct = line.indexOf('%');
-            if (pct > 0) {
-                StringBuilder num = new StringBuilder();
-                for (int i = pct - 1; i >= 0 && Character.isDigit(line.charAt(i)); i--) num.insert(0, line.charAt(i));
-                if (num.length() > 0) {
-                    gpu = (int) Math.max(0, Math.min(100, parseLongSafe(num.toString())));
-                    break;
+            if (!line.startsWith("L|")) continue;
+            int a = line.indexOf('|'), b = line.indexOf('|', a + 1);
+            if (a < 0 || b < 0) continue;
+            int v = parseGpuLoad(line.substring(b + 1).trim());
+            if (v >= 0) { gpu = v; break; }
+        }
+        // 2) احتياطي: نسبة تردد الـ GPU الحالي من الأقصى (بيتحرك مع اللعب فعليًا)
+        if (gpu < 0) {
+            Map<String, long[]> fam = new LinkedHashMap<String, long[]>();
+            for (String raw : freqPart.split("\n")) {
+                String line = raw.trim();
+                if (!line.startsWith("F|")) continue;
+                int a = line.indexOf('|'), b = line.indexOf('|', a + 1);
+                if (a < 0 || b < 0) continue;
+                String path = line.substring(a + 1, b);
+                long v = firstNumber(line.substring(b + 1));
+                if (v <= 0) continue;
+                int sl = path.lastIndexOf('/');
+                String dir = sl > 0 ? path.substring(0, sl) : path;
+                long[] arr = fam.get(dir);
+                if (arr == null) { arr = new long[]{-1, -1}; fam.put(dir, arr); }
+                if (path.toLowerCase(Locale.US).contains("max")) {
+                    if (arr[1] < 0) arr[1] = v;
+                } else if (arr[0] < 0) {
+                    arr[0] = v;
                 }
             }
-            String[] p = line.split("\\s+");
-            if (p.length >= 2) {
-                long a = parseLongSafe(p[0]), b = parseLongSafe(p[1]);
-                if (a >= 0 && b > 0) {
-                    gpu = (int) Math.min(100, Math.round(100.0 * a / b));
-                    break;
-                }
-            } else if (p.length == 1) {
-                long v = parseLongSafe(p[0]);
-                if (v >= 0 && v <= 100) {
-                    gpu = (int) v;
+            for (long[] arr : fam.values()) {
+                if (arr[0] > 0 && arr[1] > 0) {
+                    gpu = (int) Math.max(0, Math.min(100, Math.round(100.0 * arr[0] / arr[1])));
                     break;
                 }
             }
@@ -542,17 +623,26 @@ public class GuardService extends VpnService {
             return -1;
         }
         try {
-            String fg = foregroundPkg();
-            if (fg != null && !fg.equals(getPackageName())) fgPkg = fg;
-            fg = fgPkg;
-            if (fg == null || fg.equals(getPackageName())) { fpsStatus = "افتح أي تطبيق يظهر الفريم"; return -1; }
-            int v = readFpsTimeStats(fg);
-            if (v == -2) v = readFpsLatency(fg);
+            int v = readFpsTimeStats();
+            if (v == -2) v = readFpsLatency();
             return v >= 0 ? v : -1;
         } catch (Throwable t) {
             fpsStatus = "خطأ في قياس الفريمات";
             return -1;
         }
+    }
+
+    /** يستخرج اسم الحزمة من اسم طبقة SurfaceFlinger لو موجود. */
+    private static String pkgFromLayer(String name) {
+        if (name == null) return null;
+        int br = name.indexOf('[');
+        String s = br >= 0 ? name.substring(br + 1) : name;
+        int slash = s.indexOf('/');
+        if (slash > 0) s = s.substring(0, slash);
+        int sp = s.indexOf(' ');
+        if (sp > 0) s = s.substring(0, sp);
+        if (s.matches("[A-Za-z0-9_.]+")) return s;
+        return null;
     }
 
     private static class LayerStat {
@@ -621,15 +711,14 @@ public class GuardService extends VpnService {
      * الطريقة الأساسية: SurfaceFlinger TimeStats. شغالة على أندرويد 12 وفوق عن طريق شل/شيزوكو
      * (dumpsys SurfaceFlinger --timestats). بترجع -2 لو الطريقة نفسها مش مدعومة عندنا.
      */
-    private int readFpsTimeStats(String fg) {
+    private int readFpsTimeStats() {
         if (!tsEnabledTried) {
             tsEnabledTried = true;
-            String en = Shell.exec("dumpsys SurfaceFlinger --timestats -enable -clear -maxlayers 64", 5000);
-            tsEnabled = en != null;
+            tsEnabled = Shell.exec("dumpsys SurfaceFlinger --timestats -enable", 6000) != null;
         }
-        String out = Shell.exec("dumpsys SurfaceFlinger --timestats -dump -maxlayers 64; dumpsys SurfaceFlinger --timestats -clear -enable -maxlayers 64", 6000);
+        String out = Shell.exec("dumpsys SurfaceFlinger --timestats -dump -maxlayers 32; dumpsys SurfaceFlinger --timestats -clear -enable", 8000);
         if (out == null || out.trim().isEmpty()) {
-            fpsStatus = "شيزوكو مقدرش يشغل أمر الفريمات" + (Shell.lastError.isEmpty() ? "" : " (" + Shell.lastError + ")");
+            fpsStatus = "تعذر قراءة الفريمات" + (Shell.lastError.isEmpty() ? "" : " (" + Shell.lastError + ")");
             return -2;
         }
         Map<String, LayerStat> all = parseTimeStats(out);
@@ -642,74 +731,72 @@ public class GuardService extends VpnService {
         for (LayerStat s : all.values()) {
             if (s.name == null || isSystemLayer(s.name)) continue;
             if (s.name.contains(getPackageName())) continue;
-            if (!s.name.contains(fg)) continue;
+            if (s.frames <= 0) continue;
             int score = 0;
             if (s.name.contains("SurfaceView")) score += 2;
-            if (s.name.contains("BLAST")) score += 1;
-            if (best == null || score > bestScore
-                    || (score == bestScore && s.frames > best.frames)) {
+            else if (s.name.contains("BLAST")) score += 1;
+            if (best == null || score > bestScore || (score == bestScore && s.frames > best.frames)) {
                 best = s;
                 bestScore = score;
             }
         }
         if (best == null) {
-            // أحيانًا اسم الطبقة مش بيحتوي على اسم الحزمة (مثل بعض الألعاب)
-            for (LayerStat s : all.values()) {
-                if (s.name == null || isSystemLayer(s.name)) continue;
-                if (s.name.contains(getPackageName())) continue;
-                if (!s.name.contains("SurfaceView") && !s.name.contains("BLAST")) continue;
-                if (best == null || s.frames > best.frames) best = s;
-            }
-        }
-        if (best == null) {
-            fpsStatus = "مفيش طبقة فريمات لـ " + shortPkg(fg);
+            fpsStatus = "مفيش فريمات جديدة";
             return -1;
         }
         double avg = best.avg();
-        if (avg <= 0 && best.frames > 0) {
+        if (avg <= 0) {
             // لو فيه فريمات بس المتوسط مش موجود، نجرب الطريقة القديمة
             return -2;
         }
-        if (avg <= 0 && best.frames == 0) {
-            fpsStatus = shortPkg(fg) + " • مفيش فريمات جديدة";
-            return -1;
-        }
         int v = (int) Math.round(avg);
         if (v > 240) v = 240;
-        if (v < 0) v = 0;
-        fpsStatus = shortPkg(fg) + " • " + v + " FPS (timestats)";
-        return v > 0 ? v : -1;
+        if (v <= 0) return -1;
+        String pkg = pkgFromLayer(best.name);
+        fpsStatus = (pkg != null ? shortPkg(pkg) : "الشاشة") + " • " + v + " FPS";
+        return v;
+    }
+
+    private void markBadLayer() {
+        if (fpsLayer != null) badLayers.add(fpsLayer);
+        fpsLayer = null;
+        fpsLayerPkg = null;
+        fpsFail = 0;
     }
 
     /** احتياطي للأجهزة القديمة: SurfaceFlinger --latency. */
-    private int readFpsLatency(String fg) {
+    private int readFpsLatency() {
         try {
-            if (fpsLayer == null || !fg.equals(fpsLayerPkg)) {
+            if (fpsLayer == null) {
                 String list = Shell.exec("dumpsys SurfaceFlinger --list", 4000);
                 if (list == null) { fpsStatus = "تعذر قراءة قائمة الطبقات"; return -1; }
                 String best = null;
                 int bestScore = Integer.MIN_VALUE;
                 for (String line : list.split("\n")) {
                     String l = line.trim();
-                    if (l.isEmpty() || !l.contains(fg)) continue;
+                    if (l.length() < 4) continue;
+                    if (isSystemLayer(l)) continue;
+                    if (l.contains(getPackageName())) continue;
+                    if (badLayers.contains(l)) continue;
                     int score = 0;
                     if (l.contains("SurfaceView")) score += 2;
                     else if (l.contains("BLAST")) score += 1;
-                    if (l.contains("Background") || l.contains("NavigationBar") || l.contains("StatusBar")) score -= 3;
-                    if (score >= bestScore) {
-                        bestScore = score;
-                        best = l;
-                    }
+                    if (score > bestScore) { bestScore = score; best = l; }
                 }
-                if (best == null) { fpsStatus = "لا توجد طبقة عرض لـ " + shortPkg(fg); return -1; }
+                if (best == null && !badLayers.isEmpty()) {
+                    badLayers.clear();
+                    return readFpsLatency();
+                }
+                if (best == null) { fpsStatus = "مفيش طبقة فريمات"; return -1; }
                 fpsLayer = best;
-                fpsLayerPkg = fg;
+                fpsLayerPkg = pkgFromLayer(best);
                 fpsFail = 0;
             }
             String out = Shell.exec("dumpsys SurfaceFlinger --latency " + shQuote(fpsLayer), 4000);
             if (out == null) { fpsStatus = "تعذر قراءة الفريمات"; return -1; }
             String[] lines = out.split("\n");
             if (lines.length < 5) {
+                markBadLayer();
                 fpsStatus = "الطبقة مش بتدي فريمات";
                 return -1;
             }
@@ -727,15 +814,12 @@ public class GuardService extends VpnService {
             }
             if (count <= 0) {
                 fpsFail++;
-                if (fpsFail >= 3) {
-                    fpsLayer = null;
-                    fpsFail = 0;
-                }
+                if (fpsFail >= 3) markBadLayer();
                 return -1;
             }
             fpsFail = 0;
             int v = Math.min(count, 144);
-            fpsStatus = shortPkg(fg) + " • " + v + " FPS (latency)";
+            fpsStatus = (fpsLayerPkg != null ? shortPkg(fpsLayerPkg) : "الشاشة") + " • " + v + " FPS";
             return v;
         } catch (Throwable t) {
             return -1;
@@ -771,6 +855,9 @@ public class GuardService extends VpnService {
         Thread m = metricThread;
         metricThread = null;
         if (m != null) try { m.interrupt(); } catch (Throwable ignored) {}
+        Thread f = fpsThread;
+        fpsThread = null;
+        if (f != null) try { f.interrupt(); } catch (Throwable ignored) {}
         recording = false;
         stopVpn();
         hideOverlay();

@@ -34,7 +34,7 @@ import java.util.Set;
 
 /**
  * الشريط الجانبي + اللوحة (تصميم زي XBOOST):
- * شريط صغير في جنب الشاشة، تسحبه أو تضغط عليه تطلع اللوحة.
+ * شريط صغير هادي في جنب الشاشة، تسحبه لأي مكان، وتضغط عليه تطلع اللوحة.
  */
 public class OverlayPanel {
 
@@ -53,6 +53,8 @@ public class OverlayPanel {
     private static final String KEY_MODE = "panel_mode";
     private static final String KEY_BRIGHT = "panel_bright";
     private static final String KEY_BLOCKED = "blocked";
+    private static final String KEY_HX = "handle_x";
+    private static final String KEY_HY = "handle_y";
 
     private static final String[] PREFILL = {
             "com.google.android.youtube", "com.zhiliaoapp.musically", "com.ss.android.ugc.trill",
@@ -67,7 +69,7 @@ public class OverlayPanel {
             {0xFF38F06A, 0xFF9BFF6A}
     };
     private static final String[] MODE_NAME = {"الأداء", "متوازن", "توفير الطاقة"};
-    private static final String[] RAIL_ICON = {"▦", "⚡", "🛡", "🎮"};
+    private static final String[] RAIL_ICON = {"▦", "✦", "⊘", "◈"};
     private static final String[] RAIL_NAME = {"الميزات\nالأساسية", "أدوات الوصول\nالسريع", "مكافحة التدخل", "ألعاب إضافية"};
 
     private final Context ctx;
@@ -161,10 +163,10 @@ public class OverlayPanel {
 
     private View divider() {
         View v = new View(ctx);
-        v.setBackgroundColor(0x1FFFFFFF);
+        v.setBackgroundColor(0x14FFFFFF);
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
-        l.topMargin = dp(6);
-        l.bottomMargin = dp(6);
+        l.topMargin = dp(8);
+        l.bottomMargin = dp(8);
         v.setLayoutParams(l);
         return v;
     }
@@ -185,41 +187,79 @@ public class OverlayPanel {
         if (handle != null) return;
         initWindow();
         try {
-            // الشريط الصغير في جنب الشاشة
+            final int sw = ctx.getResources().getDisplayMetrics().widthPixels;
+            final int sh = ctx.getResources().getDisplayMetrics().heightPixels;
+            final int hw = dp(22);
+
+            // الشريط الهادي في جنب الشاشة (زي الصورة)
             LinearLayout h = new LinearLayout(ctx);
             h.setOrientation(LinearLayout.VERTICAL);
-            h.setGravity(Gravity.CENTER);
-            h.setBackground(round(0xE60A0F18, 14, 0x66FFFFFF, 1));
-            h.setPadding(dp(4), dp(10), dp(4), dp(10));
+            h.setGravity(Gravity.CENTER_HORIZONTAL);
+            h.setBackground(round(0xB8070B12, 16, 0x14FFFFFF, 1));
+            h.setPadding(dp(2), dp(9), dp(2), dp(9));
             handleDot = new View(ctx);
             handleDot.setBackground(round(accent2(), 99, 0, 0));
-            h.addView(handleDot, new LinearLayout.LayoutParams(dp(4), dp(32)));
-            TextView arrow = tv("❯", 12, 0xFFE2E8F0, true);
+            h.addView(handleDot, new LinearLayout.LayoutParams(dp(3), dp(26)));
+            TextView arrow = tv("‹", 15, 0xFFE8EEF7, true);
+            arrow.setGravity(Gravity.CENTER);
+            arrow.setIncludeFontPadding(false);
             LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            aLp.topMargin = dp(4);
+            aLp.topMargin = dp(3);
             h.addView(arrow, aLp);
 
+            final int defX = 0;
+            final int defY = Math.max(0, sh / 2 - dp(30));
+            int sx = defX, sy = defY;
+            try {
+                SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                sx = sp.getInt(KEY_HX, defX);
+                sy = sp.getInt(KEY_HY, defY);
+            } catch (Throwable ignored) {}
+            sx = Math.max(0, Math.min(sw - hw, sx));
+            sy = Math.max(0, Math.min(sh - dp(60), sy));
+
             handleLp = new WindowManager.LayoutParams(
-                    dp(26), ViewGroup.LayoutParams.WRAP_CONTENT, wtype, wflags, PixelFormat.TRANSLUCENT);
-            handleLp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
-            handleLp.x = 0;
-            handleLp.y = 0;
+                    hw, ViewGroup.LayoutParams.WRAP_CONTENT, wtype, wflags, PixelFormat.TRANSLUCENT);
+            handleLp.gravity = Gravity.TOP | Gravity.START;
+            handleLp.x = sx;
+            handleLp.y = sy;
 
             h.setOnTouchListener(new View.OnTouchListener() {
                 float downX, downY;
+                int startX, startY;
                 boolean moved;
                 public boolean onTouch(View v, MotionEvent e) {
                     switch (e.getActionMasked()) {
                         case MotionEvent.ACTION_DOWN:
                             downX = e.getRawX();
                             downY = e.getRawY();
+                            startX = handleLp.x;
+                            startY = handleLp.y;
                             moved = false;
                             return true;
                         case MotionEvent.ACTION_MOVE:
-                            if (Math.abs(e.getRawX() - downX) > dp(10) || Math.abs(e.getRawY() - downY) > dp(10)) moved = true;
+                            float dx = e.getRawX() - downX;
+                            float dy = e.getRawY() - downY;
+                            if (!moved && (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6))) moved = true;
+                            if (moved) {
+                                int maxX = sw - hw;
+                                int maxY = Math.max(0, sh - v.getHeight());
+                                handleLp.x = Math.max(0, Math.min(maxX, startX + (int) dx));
+                                handleLp.y = Math.max(0, Math.min(maxY, startY + (int) dy));
+                                try { wm.updateViewLayout(v, handleLp); } catch (Throwable ignored) {}
+                            }
                             return true;
                         case MotionEvent.ACTION_UP:
-                            if (!moved || (e.getRawX() - downX) > dp(12)) open();
+                        case MotionEvent.ACTION_CANCEL:
+                            if (moved) {
+                                try {
+                                    ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                                            .putInt(KEY_HX, handleLp.x)
+                                            .putInt(KEY_HY, handleLp.y).apply();
+                                } catch (Throwable ignored) {}
+                            } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
+                                open();
+                            }
                             return true;
                     }
                     return false;
@@ -314,20 +354,24 @@ public class OverlayPanel {
         LinearLayout root = new LinearLayout(ctx);
         root.setOrientation(LinearLayout.HORIZONTAL);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        root.setBackground(round(0xF20A0E17, 22, 0x33FFFFFF, 1));
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xFF121A28, 0xFF070A11});
+        bg.setCornerRadius(dp(24));
+        bg.setStroke(Math.max(1, dp(1)), 0x26FFFFFF);
+        root.setBackground(bg);
         root.setClipToOutline(true);
 
         // محتوى الصفحات (يمين اللوحة مع RTL، وبجانبه الشريط)
         LinearLayout content = new LinearLayout(ctx);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(10), dp(10), dp(10), dp(10));
+        content.setPadding(dp(12), dp(10), dp(12), dp(12));
         root.addView(content, lp(0, MATCH, 1f));
 
         // الهيدر: اللوجو + الساعة + إغلاق
         LinearLayout head = new LinearLayout(ctx);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView logo = tv("ALSHER AI", 13, accent2(), true);
+        TextView logo = tv("ALSHER AI", 14, accent2(), true);
         logo.setTypeface(Typeface.create(Typeface.DEFAULT_BOLD, Typeface.ITALIC));
         logo.setLetterSpacing(0.08f);
         head.addView(logo, lp(WRAP, WRAP));
@@ -361,29 +405,29 @@ public class OverlayPanel {
         gamesPage.setVisibility(View.GONE);
         sc.addView(host);
         LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(MATCH, 0, 1f);
-        scLp.topMargin = dp(4);
+        scLp.topMargin = dp(8);
         content.addView(sc, scLp);
 
         // الشريط الجانبي (على يمين اللوحة مع RTL)
         LinearLayout rail = new LinearLayout(ctx);
         rail.setOrientation(LinearLayout.VERTICAL);
         rail.setGravity(Gravity.CENTER_HORIZONTAL);
-        rail.setPadding(dp(3), dp(12), dp(3), dp(10));
-        rail.setBackground(round(0x10FFFFFF, 18, 0, 0));
+        rail.setPadding(dp(4), dp(14), dp(4), dp(10));
+        rail.setBackground(round(0x0DFFFFFF, 20, 0, 0));
         for (int i = 0; i < 4; i++) {
             final int idx = i;
             LinearLayout item = new LinearLayout(ctx);
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
-            item.setPadding(dp(2), dp(9), dp(2), dp(9));
-            TextView icon = tv(RAIL_ICON[i], 15, 0xFF9AA7BD, false);
+            item.setPadding(dp(2), dp(10), dp(2), dp(10));
+            TextView icon = tv(RAIL_ICON[i], 17, 0xFF9AA7BD, true);
             icon.setGravity(Gravity.CENTER);
             item.addView(icon, lp(WRAP, WRAP));
             TextView name = tv(RAIL_NAME[i], 8.5f, 0xFF9AA7BD, false);
             name.setGravity(Gravity.CENTER);
             name.setMaxLines(2);
             LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(WRAP, WRAP);
-            nlp.topMargin = dp(3);
+            nlp.topMargin = dp(4);
             item.addView(name, nlp);
             item.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { showPage(idx); }
@@ -404,11 +448,18 @@ public class OverlayPanel {
             public void onClick(View v) { cb.onStop(); }
         });
         rail.addView(stop, lp(dp(40), dp(40)));
-        root.addView(rail, lp(dp(70), MATCH));
+        root.addView(rail, lp(dp(66), MATCH));
 
         applyMode();
         showPage(0);
         return root;
+    }
+
+    /** خانة أيقونة مربعة بحواف مدورة (زي XBOOST). */
+    private FrameLayout iconTile(int sizeDp, float radiusDp) {
+        FrameLayout tile = new FrameLayout(ctx);
+        tile.setBackground(round(0x14FFFFFF, (int) radiusDp, 0x1FFFFFFF, 1));
+        return tile;
     }
 
     private LinearLayout buildMainPage() {
@@ -435,11 +486,11 @@ public class OverlayPanel {
         LinearLayout fpsRow = new LinearLayout(ctx);
         fpsRow.setOrientation(LinearLayout.HORIZONTAL);
         fpsRow.setGravity(Gravity.CENTER_VERTICAL);
-        tvFps = tv("FPS --", 15, accent2(), true);
+        tvFps = tv("FPS --", 19, accent2(), true);
         fpsRow.addView(tvFps, lp(WRAP, WRAP));
         View fsp = new View(ctx);
         fpsRow.addView(fsp, lp(0, dp(1), 1f));
-        tvTemp = tv("🌡 --", 10, 0xFFFBBF24, false);
+        tvTemp = tv("🌡 --", 11, 0xFFFBBF24, false);
         fpsRow.addView(tvTemp, lp(WRAP, WRAP));
         pg.addView(fpsRow, lp(MATCH, WRAP));
 
@@ -459,16 +510,16 @@ public class OverlayPanel {
         gaugeCpu.setLabel("CPU");
         gaugeGpu = new GaugeView(ctx);
         gaugeGpu.setLabel("GPU");
-        LinearLayout.LayoutParams g1 = new LinearLayout.LayoutParams(0, dp(104), 1f);
+        LinearLayout.LayoutParams g1 = new LinearLayout.LayoutParams(0, dp(120), 1f);
         g1.leftMargin = dp(2);
         g1.rightMargin = dp(2);
-        LinearLayout.LayoutParams g2 = new LinearLayout.LayoutParams(0, dp(104), 1f);
+        LinearLayout.LayoutParams g2 = new LinearLayout.LayoutParams(0, dp(120), 1f);
         g2.leftMargin = dp(2);
         g2.rightMargin = dp(2);
         gauges.addView(gaugeCpu, g1);
         gauges.addView(gaugeGpu, g2);
         LinearLayout.LayoutParams gaLp = new LinearLayout.LayoutParams(MATCH, WRAP);
-        gaLp.topMargin = dp(4);
+        gaLp.topMargin = dp(6);
         pg.addView(gauges, gaLp);
 
         // أزرار الأوضاع
@@ -477,9 +528,9 @@ public class OverlayPanel {
         modes.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         for (int i = 0; i < 3; i++) {
             final int idx = i;
-            TextView tab = tv(MODE_NAME[i], 9.5f, 0xFF9AA7BD, true);
+            TextView tab = tv(MODE_NAME[i], 10, 0xFF9AA7BD, true);
             tab.setGravity(Gravity.CENTER);
-            tab.setPadding(dp(2), dp(7), dp(2), dp(7));
+            tab.setPadding(dp(2), dp(8), dp(2), dp(8));
             tab.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     mode = idx;
@@ -496,7 +547,7 @@ public class OverlayPanel {
             modeTabs[i] = tab;
         }
         LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(MATCH, WRAP);
-        mLp.topMargin = dp(6);
+        mLp.topMargin = dp(8);
         pg.addView(modes, mLp);
 
         pg.addView(divider());
@@ -512,15 +563,17 @@ public class OverlayPanel {
             LinearLayout item = new LinearLayout(ctx);
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
-            item.setPadding(dp(2), dp(4), dp(2), dp(4));
-            TextView ic = tv(icons[i], 17, 0xFFE5EDF8, false);
+            item.setPadding(dp(1), dp(2), dp(1), dp(2));
+            FrameLayout tile = iconTile(46, 14);
+            TextView ic = tv(icons[i], 19, 0xFFE5EDF8, false);
             ic.setGravity(Gravity.CENTER);
-            item.addView(ic, lp(WRAP, WRAP));
+            tile.addView(ic, new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER));
+            item.addView(tile, lp(dp(46), dp(46)));
             TextView lb = tv(names[i], 8, 0xFFAAB4C5, false);
             lb.setGravity(Gravity.CENTER);
             lb.setMaxLines(1);
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(WRAP, WRAP);
-            blp.topMargin = dp(2);
+            blp.topMargin = dp(4);
             item.addView(lb, blp);
             item.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -536,8 +589,8 @@ public class OverlayPanel {
                 }
             });
             LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(0, WRAP, 1f);
-            alp.leftMargin = dp(1);
-            alp.rightMargin = dp(1);
+            alp.leftMargin = dp(2);
+            alp.rightMargin = dp(2);
             acts.addView(item, alp);
             if (i == 2) {
                 recIcon = ic;
@@ -698,7 +751,7 @@ public class OverlayPanel {
         for (int k = 0; k < 4; k++) {
             boolean act = k == i;
             railLabels[k].setTextColor(act ? accent2() : 0xFF9AA7BD);
-            railBoxes[k].setBackground(act ? round(withAlpha(accent(), 0x26), 12, withAlpha(accent(), 0x66), 1) : null);
+            railBoxes[k].setBackground(act ? round(withAlpha(accent(), 0x26), 14, withAlpha(accent(), 0x66), 1) : null);
         }
         if (i == 1) {
             ensureAppsLoaded();
@@ -723,8 +776,8 @@ public class OverlayPanel {
             boolean sel = i == mode;
             modeTabs[i].setTextColor(sel ? b : 0xFF9AA7BD);
             modeTabs[i].setBackground(sel
-                    ? round(withAlpha(a, 0x26), 8, a, 1)
-                    : round(0x12FFFFFF, 8, 0x22FFFFFF, 1));
+                    ? round(withAlpha(a, 0x30), 9, a, 1)
+                    : round(0x12FFFFFF, 9, 0x22FFFFFF, 1));
         }
     }
 
@@ -795,39 +848,42 @@ public class OverlayPanel {
         if (quickRow == null) return;
         final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
         quickRow.removeAllViews();
-        TextView plus = tv("+", 22, 0xFFCBD5E1, false);
+        FrameLayout plusTile = iconTile(50, 15);
+        TextView plus = tv("+", 24, 0xFFCBD5E1, false);
         plus.setGravity(Gravity.CENTER);
-        plus.setBackground(round(0x14FFFFFF, 12, 0x55FFFFFF, 1));
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(46), dp(46));
+        plusTile.addView(plus, new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER));
+        plusTile.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showPage(1); }
+        });
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(50), dp(50));
         plp.leftMargin = dp(2);
         plp.rightMargin = dp(5);
         plp.topMargin = dp(2);
         plp.bottomMargin = dp(2);
-        plus.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { showPage(1); }
-        });
-        quickRow.addView(plus, plp);
+        quickRow.addView(plusTile, plp);
         PackageManager pm = ctx.getPackageManager();
         for (final String pkg : quickApps()) {
             Drawable d = null;
             try { d = pm.getApplicationIcon(pkg); } catch (Throwable ignored) {}
             if (d == null) continue;
+            FrameLayout tile = iconTile(50, 15);
             ImageView iv = new ImageView(ctx);
             iv.setImageDrawable(d);
             iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             iv.setPadding(dp(1), dp(1), dp(1), dp(1));
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(46), dp(46));
+            tile.addView(iv, new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER));
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(50), dp(50));
             ilp.leftMargin = dp(3);
             ilp.rightMargin = dp(3);
             ilp.topMargin = dp(2);
             ilp.bottomMargin = dp(2);
-            iv.setOnClickListener(new View.OnClickListener() {
+            tile.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { cb.onLaunchApp(pkg); }
             });
-            iv.setOnLongClickListener(new View.OnLongClickListener() {
+            tile.setOnLongClickListener(new View.OnLongClickListener() {
                 public boolean onLongClick(View v) { showPage(1); return true; }
             });
-            quickRow.addView(iv, ilp);
+            quickRow.addView(tile, ilp);
         }
     }
 
