@@ -432,6 +432,14 @@ public class MainActivity extends Activity {
     }
 
     private void openAppPicker() {
+        try {
+            startActivity(new Intent(this, AppPickerActivity.class));
+        } catch (Throwable t) {
+            toast("تعذر فتح صفحة اختيار التطبيقات");
+        }
+    }
+
+    private void unusedOldPicker() {
         final PackageManager pm = getPackageManager();
         List<ResolveInfo> ris;
         try {
@@ -746,14 +754,32 @@ public class MainActivity extends Activity {
     }
 
     private void launchGame() {
+        PackageManager pm = getPackageManager();
+        // 1) البحث في كل الحزم المثبتة عن أي نسخة من ببجي
+        try {
+            List<android.content.pm.PackageInfo> list = pm.getInstalledPackages(0);
+            for (android.content.pm.PackageInfo pi : list) {
+                String g = pi.packageName;
+                if (!isGame(g)) continue;
+                try {
+                    Intent i = pm.getLaunchIntentForPackage(g);
+                    if (i != null) {
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                        toast("تم فتح ببجي — القائمة الجانبية ظاهرة فوق");
+                        return;
+                    }
+                } catch (Throwable ignored) {}
+            }
+        } catch (Throwable ignored) {}
         String[] games = {"com.tencent.ig", "com.pubg.krmobile", "com.reveny.native", "com.tencent.tmgp.pubgmhd"};
         for (String g : games) {
             try {
-                Intent i = getPackageManager().getLaunchIntentForPackage(g);
+                Intent i = pm.getLaunchIntentForPackage(g);
                 if (i != null) {
                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     startActivity(i);
-                    toast("تم فتح ببجي — شريط البنج و FPS ظاهر فوق");
+                    toast("تم فتح ببجي — القائمة الجانبية ظاهرة فوق");
                     return;
                 }
             } catch (Throwable ignored) {}
