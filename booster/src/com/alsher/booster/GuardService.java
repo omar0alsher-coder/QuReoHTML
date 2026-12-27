@@ -32,9 +32,13 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileReader;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -74,6 +78,8 @@ public class GuardService extends VpnService {
     private String fpsLayerPkg;
     private volatile String fgPkg;
     private int fpsFail = 0;
+    private boolean tsEnabled = false;
+    private boolean tsEnabledTried = false;
     private int lastFps = -1, lastTemp = -1, lastPing = -1;
 
     @Override
@@ -668,12 +674,153 @@ public class GuardService extends VpnService {
     }
 
     private int readFps() {
-        if (!Shell.available()) { fpsStatus = "FPS محتاج روت أو شيزوكو شغال"; return -1; }
+        if (!Shell.available()) {
+            fpsStatus = "FPS محتاج روت أو شيزوكو شغال" + (Shell.lastError.isEmpty() ? "" : " (" + Shell.lastError + ")");
+            return -1;
+        }
         try {
             String fg = foregroundPkg();
             if (fg != null && !fg.equals(getPackageName())) fgPkg = fg;
             fg = fgPkg;
             if (fg == null || fg.equals(getPackageName())) { fpsStatus = "افتح أي تطبيق يظهر الفريم"; return -1; }
+            int v = readFpsTimeStats(fg);
+            if (v == -2) v = readFpsLatency(fg);
+            return v >= 0 ? v : -1;
+        } catch (Throwable t) {
+            fpsStatus = "خطأ في قياس الفريمات";
+            return -1;
+        }
+    }
+
+    private static class LayerStat {
+        String name;
+        long frames = 0;
+        double avgWeighted = 0;
+        long avgWeight = 0;
+        double avg() { return avgWeight > 0 ? avgWeighted / avgWeight : -1; }
+    }
+
+    private static long parseLongSafe(String s) {
+        try { return Long.parseLong(s.trim()); } catch (Throwable t) { return -1; }
+    }
+
+    private static double parseDoubleSafe(String s) {
+        try { return Double.parseDouble(s.trim()); } catch (Throwable t) { return -1; }
+    }
+
+    private static boolean isSystemLayer(String n) {
+        if (n == null) return true;
+        String l = n.toLowerCase(Locale.US);
+        return l.startsWith("background") || l.contains("statusbar") || l.contains("status bar")
+                || l.contains("navigationbar") || l.contains("navbar") || l.contains("toast")
+                || l.contains("wallpaper") || l.contains("inputmethod") || l.contains("launcher")
+                || l.contains("systemui") || l.contains("notification") || l.contains("dim layer");
+    }
+
+    private Map<String, LayerStat> parseTimeStats(String out) {
+        Map<String, LayerStat> map = new LinkedHashMap<String, LayerStat>();
+        LayerStat cur = null;
+        for (String raw : out.split("\n")) {
+            String line = raw.trim();
+            if (line.startsWith("layerName")) {
+                int eq = line.indexOf('=');
+                if (eq < 0) { cur = null; continue; }
+                String name = line.substring(eq + 1).trim();
+                cur = map.get(name);
+                if (cur == null) {
+                    cur = new LayerStat();
+                    cur.name = name;
+                    map.put(name, cur);
+                }
+            } else if (cur != null) {
+                if (line.startsWith("totalFrames")) {
+                    int eq = line.indexOf('=');
+                    if (eq > 0) {
+                        long f = parseLongSafe(line.substring(eq + 1));
+                        if (f > 0) cur.frames += f;
+                    }
+                } else if (line.startsWith("averageFPS")) {
+                    int eq = line.indexOf('=');
+                    if (eq > 0) {
+                        double a = parseDoubleSafe(line.substring(eq + 1));
+                        if (a > 0) {
+                            cur.avgWeighted += a * Math.max(1, cur.frames);
+                            cur.avgWeight += Math.max(1, cur.frames);
+                        }
+                    }
+                }
+            }
+        }
+        return map;
+    }
+
+    /**
+     * الطريقة الأساسية: SurfaceFlinger TimeStats. شغالة على أندرويد 12 وفوق عن طريق شل/شيزوكو
+     * (dumpsys SurfaceFlinger --timestats). بترجع -2 لو الطريقة نفسها مش مدعومة عندنا.
+     */
+    private int readFpsTimeStats(String fg) {
+        if (!tsEnabledTried) {
+            tsEnabledTried = true;
+            String en = Shell.exec("dumpsys SurfaceFlinger --timestats -enable -clear -maxlayers 64", 5000);
+            tsEnabled = en != null;
+        }
+        String out = Shell.exec("dumpsys SurfaceFlinger --timestats -dump -maxlayers 64; dumpsys SurfaceFlinger --timestats -clear -enable -maxlayers 64", 6000);
+        if (out == null || out.trim().isEmpty()) {
+            fpsStatus = "شيزوكو مقدرش يشغل أمر الفريمات" + (Shell.lastError.isEmpty() ? "" : " (" + Shell.lastError + ")");
+            return -2;
+        }
+        Map<String, LayerStat> all = parseTimeStats(out);
+        if (all.isEmpty()) {
+            // بعض الأجهزة القديمة مش بتدعم timestats — نجرب الطريقة القديمة
+            return -2;
+        }
+        LayerStat best = null;
+        int bestScore = Integer.MIN_VALUE;
+        for (LayerStat s : all.values()) {
+            if (s.name == null || isSystemLayer(s.name)) continue;
+            if (s.name.contains(getPackageName())) continue;
+            if (!s.name.contains(fg)) continue;
+            int score = 0;
+            if (s.name.contains("SurfaceView")) score += 2;
+            if (s.name.contains("BLAST")) score += 1;
+            if (best == null || score > bestScore
+                    || (score == bestScore && s.frames > best.frames)) {
+                best = s;
+                bestScore = score;
+            }
+        }
+        if (best == null) {
+            // أحيانًا اسم الطبقة مش بيحتوي على اسم الحزمة (مثل بعض الألعاب)
+            for (LayerStat s : all.values()) {
+                if (s.name == null || isSystemLayer(s.name)) continue;
+                if (s.name.contains(getPackageName())) continue;
+                if (!s.name.contains("SurfaceView") && !s.name.contains("BLAST")) continue;
+                if (best == null || s.frames > best.frames) best = s;
+            }
+        }
+        if (best == null) {
+            fpsStatus = "مفيش طبقة فريمات لـ " + shortPkg(fg);
+            return -1;
+        }
+        double avg = best.avg();
+        if (avg <= 0 && best.frames > 0) {
+            // لو فيه فريمات بس المتوسط مش موجود، نجرب الطريقة القديمة
+            return -2;
+        }
+        if (avg <= 0 && best.frames == 0) {
+            fpsStatus = shortPkg(fg) + " • مفيش فريمات جديدة";
+            return -1;
+        }
+        int v = (int) Math.round(avg);
+        if (v > 240) v = 240;
+        if (v < 0) v = 0;
+        fpsStatus = shortPkg(fg) + " • " + v + " FPS (timestats)";
+        return v > 0 ? v : -1;
+    }
+
+    /** احتياطي للأجهزة القديمة: SurfaceFlinger --latency. */
+    private int readFpsLatency(String fg) {
+        try {
             if (fpsLayer == null || !fg.equals(fpsLayerPkg)) {
                 String list = Shell.exec("dumpsys SurfaceFlinger --list", 4000);
                 if (list == null) { fpsStatus = "تعذر قراءة قائمة الطبقات"; return -1; }
@@ -726,7 +873,7 @@ public class GuardService extends VpnService {
             }
             fpsFail = 0;
             int v = Math.min(count, 144);
-            fpsStatus = shortPkg(fg) + " • FPS " + v;
+            fpsStatus = shortPkg(fg) + " • " + v + " FPS (latency)";
             return v;
         } catch (Throwable t) {
             return -1;

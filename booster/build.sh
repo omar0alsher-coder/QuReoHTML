@@ -21,5 +21,5 @@ if [ ! -f ../debug.keystore ]; then
   keytool -genkeypair -keystore ../debug.keystore -storetype JKS -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
 fi
 "$BT/apksigner" sign --ks ../debug.keystore --ks-pass pass:android --key-pass pass:android --out bin/ALsherBooster.apk bin/aligned.apk
-cp bin/ALsherBooster.apk ../releases/alsher-booster-1.3.apk
-echo "تم: $(cd .. && pwd)/releases/alsher-booster-1.3.apk"
+cp bin/ALsherBooster.apk ../releases/alsher-booster-1.4.apk
+echo "تم: $(cd .. && pwd)/releases/alsher-booster-1.4.apk"

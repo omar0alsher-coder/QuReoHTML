@@ -15,6 +15,7 @@ import rikka.shizuku.ShizukuRemoteProcess;
 public class Shell {
 
     private static Boolean rootCache = null;
+    public static volatile String lastError = "";
 
     public static boolean isRooted() {
         if (rootCache != null) return rootCache;
@@ -57,6 +58,7 @@ public class Shell {
         if (shizukuReady()) {
             return runShizuku(cmd, timeoutMs);
         }
+        lastError = "شيزوكو مش متاح";
         return null;
     }
 
@@ -125,18 +127,24 @@ public class Shell {
             Method m = Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
             m.setAccessible(true);
             Process p = (Process) m.invoke(null, new String[]{"sh", "-c", cmd}, null, null);
-            if (p == null) return null;
+            if (p == null) {
+                lastError = "شيزوكو رجع فاضي";
+                return null;
+            }
             if (p instanceof ShizukuRemoteProcess) {
                 boolean ok = ((ShizukuRemoteProcess) p).waitForTimeout(timeoutMs, TimeUnit.MILLISECONDS);
                 if (!ok) {
                     try { p.destroy(); } catch (Throwable ignored) {}
+                    lastError = "شيزوكو بطئ";
                     return null;
                 }
             }
-            String out = readStream(p.getInputStream(), 800);
+            String out = readStream(p.getInputStream(), 2000);
             try { p.destroy(); } catch (Throwable ignored) {}
             return out;
         } catch (Throwable t) {
+            lastError = "شيزوكو: " + t.getClass().getSimpleName()
+                    + (t.getMessage() != null ? " " + t.getMessage() : "");
             return null;
         }
     }
