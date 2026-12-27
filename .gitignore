@@ -7,3 +7,5 @@ android/build/
 local.properties
 hotspot/obj/
 hotspot/bin/
+booster/obj/
+booster/bin/
