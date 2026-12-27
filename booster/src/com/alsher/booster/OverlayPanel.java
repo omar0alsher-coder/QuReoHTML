@@ -1,0 +1,1049 @@
+package com.alsher.booster;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.PixelFormat;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * الشريط الجانبي + اللوحة (تصميم زي XBOOST):
+ * شريط صغير في جنب الشاشة، تسحبه أو تضغط عليه تطلع اللوحة.
+ */
+public class OverlayPanel {
+
+    public interface Callback {
+        void onClean();
+        void onScreenshot();
+        void onRecord(boolean start);
+        void onBrightness(int value);
+        void onLaunchApp(String pkg);
+        void onPickBlocked();
+        void onStop();
+    }
+
+    private static final String PREFS = "booster";
+    private static final String KEY_QUICK = "quick_apps";
+    private static final String KEY_MODE = "panel_mode";
+    private static final String KEY_BRIGHT = "panel_bright";
+    private static final String KEY_BLOCKED = "blocked";
+
+    private static final String[] PREFILL = {
+            "com.google.android.youtube", "com.zhiliaoapp.musically", "com.ss.android.ugc.trill",
+            "com.whatsapp", "com.instagram.android", "org.telegram.messenger",
+            "com.facebook.katana", "com.android.chrome", "com.snapchat.android", "com.facebook.orca"
+    };
+
+    // ألوان الأوضاع: الأداء (برتقالي) / متوازن (أزرق) / توفير الطاقة (أخضر)
+    private static final int[][] MODE_C = {
+            {0xFFFF8A1F, 0xFFFFC94A},
+            {0xFF2BC8FF, 0xFF7BE4FF},
+            {0xFF38F06A, 0xFF9BFF6A}
+    };
+    private static final String[] MODE_NAME = {"الأداء", "متوازن", "توفير الطاقة"};
+    private static final String[] RAIL_ICON = {"▦", "⚡", "🛡", "🎮"};
+    private static final String[] RAIL_NAME = {"الميزات\nالأساسية", "أدوات الوصول\nالسريع", "مكافحة التدخل", "ألعاب إضافية"};
+
+    private final Context ctx;
+    private final Callback cb;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private WindowManager wm;
+    private int wtype, wflags;
+
+    private View handle, panel;
+    private WindowManager.LayoutParams handleLp, panelLp;
+    private View handleDot;
+
+    private int mode = 0;
+    private int page = 0;
+
+    private TextView tvClock, tvFps, tvTemp, tvStatus;
+    private GaugeView gaugeCpu, gaugeGpu;
+    private final TextView[] modeTabs = new TextView[3];
+    private final TextView[] railLabels = new TextView[4];
+    private final LinearLayout[] railBoxes = new LinearLayout[4];
+    private LinearLayout quickRow;
+    private LinearLayout mainPage, appsPage, blockedPage, gamesPage;
+    private LinearLayout pickedRow, gridBox, gamesBox;
+    private TextView blockedText, recIcon, recLabel;
+    private View brightRow;
+    private SeekBar brightSeek;
+    private boolean recording = false;
+
+    private boolean appsLoading = false, appsLoaded = false, gamesBuilt = false;
+    private final List<String> allLabels = new ArrayList<String>();
+    private final List<String> allPkgs = new ArrayList<String>();
+    private Drawable[] allIcons = new Drawable[0];
+
+    public OverlayPanel(Context ctx, Callback cb) {
+        this.ctx = ctx;
+        this.cb = cb;
+        try {
+            mode = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_MODE, 0);
+            if (mode < 0 || mode > 2) mode = 0;
+        } catch (Throwable ignored) {}
+    }
+
+    // ---------------- helpers ----------------
+
+    private int dp(float v) {
+        return (int) (v * ctx.getResources().getDisplayMetrics().density);
+    }
+
+    private GradientDrawable round(int color, int radiusDp, int strokeColor, int strokeDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(radiusDp));
+        if (strokeColor != 0) g.setStroke(Math.max(1, dp(strokeDp)), strokeColor);
+        return g;
+    }
+
+    private GradientDrawable grad(int c1, int c2, int radiusDp) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{c1, c2});
+        g.setCornerRadius(dp(radiusDp));
+        return g;
+    }
+
+    private static int withAlpha(int color, int alpha) {
+        return (color & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
+    }
+
+    private int accent() {
+        return MODE_C[mode][0];
+    }
+
+    private int accent2() {
+        return MODE_C[mode][1];
+    }
+
+    private TextView tv(String s, float sp, int color, boolean bold) {
+        TextView t = new TextView(ctx);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    private LinearLayout.LayoutParams lp(int w, int h) {
+        return new LinearLayout.LayoutParams(w, h);
+    }
+
+    private LinearLayout.LayoutParams lp(int w, int h, float weight) {
+        return new LinearLayout.LayoutParams(w, h, weight);
+    }
+
+    private View divider() {
+        View v = new View(ctx);
+        v.setBackgroundColor(0x1FFFFFFF);
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
+        l.topMargin = dp(6);
+        l.bottomMargin = dp(6);
+        v.setLayoutParams(l);
+        return v;
+    }
+
+    // ---------------- show / hide ----------------
+
+    private void initWindow() {
+        if (wm != null) return;
+        wm = (WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
+        wtype = Build.VERSION.SDK_INT >= 26
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+        wflags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+    }
+
+    public void show() {
+        if (handle != null) return;
+        initWindow();
+        try {
+            // الشريط الصغير في جنب الشاشة
+            LinearLayout h = new LinearLayout(ctx);
+            h.setOrientation(LinearLayout.VERTICAL);
+            h.setGravity(Gravity.CENTER);
+            h.setBackground(round(0xE60A0F18, 14, 0x66FFFFFF, 1));
+            h.setPadding(dp(4), dp(10), dp(4), dp(10));
+            handleDot = new View(ctx);
+            handleDot.setBackground(round(accent2(), 99, 0, 0));
+            h.addView(handleDot, new LinearLayout.LayoutParams(dp(4), dp(32)));
+            TextView arrow = tv("❯", 12, 0xFFE2E8F0, true);
+            LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            aLp.topMargin = dp(4);
+            h.addView(arrow, aLp);
+
+            handleLp = new WindowManager.LayoutParams(
+                    dp(26), ViewGroup.LayoutParams.WRAP_CONTENT, wtype, wflags, PixelFormat.TRANSLUCENT);
+            handleLp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
+            handleLp.x = 0;
+            handleLp.y = 0;
+
+            h.setOnTouchListener(new View.OnTouchListener() {
+                float downX, downY;
+                boolean moved;
+                public boolean onTouch(View v, MotionEvent e) {
+                    switch (e.getActionMasked()) {
+                        case MotionEvent.ACTION_DOWN:
+                            downX = e.getRawX();
+                            downY = e.getRawY();
+                            moved = false;
+                            return true;
+                        case MotionEvent.ACTION_MOVE:
+                            if (Math.abs(e.getRawX() - downX) > dp(10) || Math.abs(e.getRawY() - downY) > dp(10)) moved = true;
+                            return true;
+                        case MotionEvent.ACTION_UP:
+                            if (!moved || (e.getRawX() - downX) > dp(12)) open();
+                            return true;
+                    }
+                    return false;
+                }
+            });
+            handle = h;
+            wm.addView(handle, handleLp);
+
+            panel = buildPanel();
+            panelLp = new WindowManager.LayoutParams(
+                    panelWidth(), panelHeight(), wtype, wflags, PixelFormat.TRANSLUCENT);
+            panelLp.gravity = Gravity.TOP | Gravity.START;
+            panelLp.x = dp(6);
+            panelLp.y = dp(12);
+        } catch (Throwable t) {
+            handle = null;
+            panel = null;
+        }
+    }
+
+    private int panelWidth() {
+        int sw = ctx.getResources().getDisplayMetrics().widthPixels;
+        return Math.min(dp(308), (int) (sw * 0.86));
+    }
+
+    private int panelHeight() {
+        int sh = ctx.getResources().getDisplayMetrics().heightPixels;
+        return Math.max(dp(200), sh - dp(24));
+    }
+
+    public void open() {
+        if (wm == null || panel == null) return;
+        try {
+            if (panel.getParent() == null) wm.addView(panel, panelLp);
+            if (handle != null && handle.getParent() != null) wm.removeView(handle);
+            refreshQuickRow();
+            showPage(page);
+            updateClock();
+            ui.removeCallbacks(clockTick);
+            ui.postDelayed(clockTick, 20000);
+        } catch (Throwable ignored) {}
+    }
+
+    public void close() {
+        if (wm == null) return;
+        try {
+            if (panel != null && panel.getParent() != null) wm.removeView(panel);
+        } catch (Throwable ignored) {}
+        try {
+            if (handle != null && handle.getParent() == null) wm.addView(handle, handleLp);
+        } catch (Throwable ignored) {}
+    }
+
+    public void hide() {
+        ui.removeCallbacks(clockTick);
+        try {
+            if (wm != null) {
+                if (panel != null && panel.getParent() != null) wm.removeView(panel);
+                if (handle != null && handle.getParent() != null) wm.removeView(handle);
+            }
+        } catch (Throwable ignored) {}
+        panel = null;
+        handle = null;
+    }
+
+    private final Runnable clockTick = new Runnable() {
+        public void run() {
+            updateClock();
+            ui.postDelayed(this, 20000);
+        }
+    };
+
+    private void updateClock() {
+        if (tvClock == null) return;
+        try {
+            Calendar c = Calendar.getInstance();
+            int h24 = c.get(Calendar.HOUR_OF_DAY);
+            int m = c.get(Calendar.MINUTE);
+            boolean pm = h24 >= 12;
+            int h = h24 % 12;
+            if (h == 0) h = 12;
+            tvClock.setText(h + ":" + (m < 10 ? "0" + m : String.valueOf(m)) + (pm ? " م" : " ص"));
+        } catch (Throwable ignored) {}
+    }
+
+    // ---------------- panel build ----------------
+
+    private View buildPanel() {
+        final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
+        final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+
+        LinearLayout root = new LinearLayout(ctx);
+        root.setOrientation(LinearLayout.HORIZONTAL);
+        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        root.setBackground(round(0xF20A0E17, 22, 0x33FFFFFF, 1));
+        root.setClipToOutline(true);
+
+        // محتوى الصفحات (يمين اللوحة مع RTL، وبجانبه الشريط)
+        LinearLayout content = new LinearLayout(ctx);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(10), dp(10), dp(10), dp(10));
+        root.addView(content, lp(0, MATCH, 1f));
+
+        // الهيدر: اللوجو + الساعة + إغلاق
+        LinearLayout head = new LinearLayout(ctx);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView logo = tv("ALSHER AI", 13, accent2(), true);
+        logo.setTypeface(Typeface.create(Typeface.DEFAULT_BOLD, Typeface.ITALIC));
+        logo.setLetterSpacing(0.08f);
+        head.addView(logo, lp(WRAP, WRAP));
+        View sp = new View(ctx);
+        head.addView(sp, lp(0, dp(1), 1f));
+        tvClock = tv("", 9.5f, 0xFF9AA7BD, false);
+        head.addView(tvClock, lp(WRAP, WRAP));
+        TextView close = tv("✕", 12, 0xFF8A94A6, true);
+        close.setPadding(dp(8), 0, dp(4), 0);
+        close.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { close(); }
+        });
+        head.addView(close, lp(WRAP, WRAP));
+        content.addView(head, lp(MATCH, WRAP));
+
+        // سكرول لكل الصفحات
+        ScrollView sc = new ScrollView(ctx);
+        sc.setVerticalScrollBarEnabled(false);
+        sc.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        FrameLayout host = new FrameLayout(ctx);
+        mainPage = buildMainPage();
+        appsPage = buildAppsPage();
+        blockedPage = buildBlockedPage();
+        gamesPage = buildGamesPage();
+        host.addView(mainPage);
+        host.addView(appsPage);
+        host.addView(blockedPage);
+        host.addView(gamesPage);
+        appsPage.setVisibility(View.GONE);
+        blockedPage.setVisibility(View.GONE);
+        gamesPage.setVisibility(View.GONE);
+        sc.addView(host);
+        LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(MATCH, 0, 1f);
+        scLp.topMargin = dp(4);
+        content.addView(sc, scLp);
+
+        // الشريط الجانبي (على يمين اللوحة مع RTL)
+        LinearLayout rail = new LinearLayout(ctx);
+        rail.setOrientation(LinearLayout.VERTICAL);
+        rail.setGravity(Gravity.CENTER_HORIZONTAL);
+        rail.setPadding(dp(3), dp(12), dp(3), dp(10));
+        rail.setBackground(round(0x10FFFFFF, 18, 0, 0));
+        for (int i = 0; i < 4; i++) {
+            final int idx = i;
+            LinearLayout item = new LinearLayout(ctx);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER);
+            item.setPadding(dp(2), dp(9), dp(2), dp(9));
+            TextView icon = tv(RAIL_ICON[i], 15, 0xFF9AA7BD, false);
+            icon.setGravity(Gravity.CENTER);
+            item.addView(icon, lp(WRAP, WRAP));
+            TextView name = tv(RAIL_NAME[i], 8.5f, 0xFF9AA7BD, false);
+            name.setGravity(Gravity.CENTER);
+            name.setMaxLines(2);
+            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(WRAP, WRAP);
+            nlp.topMargin = dp(3);
+            item.addView(name, nlp);
+            item.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { showPage(idx); }
+            });
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(MATCH, WRAP);
+            ilp.topMargin = dp(2);
+            ilp.bottomMargin = dp(2);
+            rail.addView(item, ilp);
+            railBoxes[i] = item;
+            railLabels[i] = name;
+        }
+        View rsp = new View(ctx);
+        rail.addView(rsp, lp(1, 0, 1f));
+        TextView stop = tv("⏻", 17, 0xFF94A3B8, false);
+        stop.setGravity(Gravity.CENTER);
+        stop.setPadding(dp(8), dp(8), dp(8), dp(8));
+        stop.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { cb.onStop(); }
+        });
+        rail.addView(stop, lp(dp(40), dp(40)));
+        root.addView(rail, lp(dp(70), MATCH));
+
+        applyMode();
+        showPage(0);
+        return root;
+    }
+
+    private LinearLayout buildMainPage() {
+        final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
+        final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+
+        LinearLayout pg = new LinearLayout(ctx);
+        pg.setOrientation(LinearLayout.VERTICAL);
+
+        // صف التطبيقات + زر +
+        HorizontalScrollView qs = new HorizontalScrollView(ctx);
+        qs.setHorizontalScrollBarEnabled(false);
+        qs.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        quickRow = new LinearLayout(ctx);
+        quickRow.setOrientation(LinearLayout.HORIZONTAL);
+        quickRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        quickRow.setGravity(Gravity.CENTER_VERTICAL);
+        qs.addView(quickRow);
+        pg.addView(qs, lp(MATCH, WRAP));
+
+        pg.addView(divider());
+
+        // FPS + الحرارة
+        LinearLayout fpsRow = new LinearLayout(ctx);
+        fpsRow.setOrientation(LinearLayout.HORIZONTAL);
+        fpsRow.setGravity(Gravity.CENTER_VERTICAL);
+        tvFps = tv("FPS --", 15, accent2(), true);
+        fpsRow.addView(tvFps, lp(WRAP, WRAP));
+        View fsp = new View(ctx);
+        fpsRow.addView(fsp, lp(0, dp(1), 1f));
+        tvTemp = tv("🌡 --", 10, 0xFFFBBF24, false);
+        fpsRow.addView(tvTemp, lp(WRAP, WRAP));
+        pg.addView(fpsRow, lp(MATCH, WRAP));
+
+        tvStatus = tv("", 8, 0xFF6B7A90, false);
+        tvStatus.setMaxLines(1);
+        tvStatus.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        stLp.topMargin = dp(2);
+        pg.addView(tvStatus, stLp);
+
+        // دوائر CPU و GPU
+        LinearLayout gauges = new LinearLayout(ctx);
+        gauges.setOrientation(LinearLayout.HORIZONTAL);
+        gauges.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        gauges.setGravity(Gravity.CENTER);
+        gaugeCpu = new GaugeView(ctx);
+        gaugeCpu.setLabel("CPU");
+        gaugeGpu = new GaugeView(ctx);
+        gaugeGpu.setLabel("GPU");
+        LinearLayout.LayoutParams g1 = new LinearLayout.LayoutParams(0, dp(104), 1f);
+        g1.leftMargin = dp(2);
+        g1.rightMargin = dp(2);
+        LinearLayout.LayoutParams g2 = new LinearLayout.LayoutParams(0, dp(104), 1f);
+        g2.leftMargin = dp(2);
+        g2.rightMargin = dp(2);
+        gauges.addView(gaugeCpu, g1);
+        gauges.addView(gaugeGpu, g2);
+        LinearLayout.LayoutParams gaLp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        gaLp.topMargin = dp(4);
+        pg.addView(gauges, gaLp);
+
+        // أزرار الأوضاع
+        LinearLayout modes = new LinearLayout(ctx);
+        modes.setOrientation(LinearLayout.HORIZONTAL);
+        modes.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        for (int i = 0; i < 3; i++) {
+            final int idx = i;
+            TextView tab = tv(MODE_NAME[i], 9.5f, 0xFF9AA7BD, true);
+            tab.setGravity(Gravity.CENTER);
+            tab.setPadding(dp(2), dp(7), dp(2), dp(7));
+            tab.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    mode = idx;
+                    try {
+                        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_MODE, mode).apply();
+                    } catch (Throwable ignored) {}
+                    applyMode();
+                }
+            });
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, WRAP, 1f);
+            tlp.leftMargin = dp(2);
+            tlp.rightMargin = dp(2);
+            modes.addView(tab, tlp);
+            modeTabs[i] = tab;
+        }
+        LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        mLp.topMargin = dp(6);
+        pg.addView(modes, mLp);
+
+        pg.addView(divider());
+
+        // أزرار سريعة: تنظيف الذاكرة / لقطة شاشة / تسجيل شاشة / السطوع
+        LinearLayout acts = new LinearLayout(ctx);
+        acts.setOrientation(LinearLayout.HORIZONTAL);
+        acts.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        String[] icons = {"🧹", "📷", "⏺", "☀"};
+        String[] names = {"تنظيف الذاكرة", "لقطة شاشة", "تسجيل الشاشة", "السطوع"};
+        for (int i = 0; i < 4; i++) {
+            final int idx = i;
+            LinearLayout item = new LinearLayout(ctx);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER);
+            item.setPadding(dp(2), dp(4), dp(2), dp(4));
+            TextView ic = tv(icons[i], 17, 0xFFE5EDF8, false);
+            ic.setGravity(Gravity.CENTER);
+            item.addView(ic, lp(WRAP, WRAP));
+            TextView lb = tv(names[i], 8, 0xFFAAB4C5, false);
+            lb.setGravity(Gravity.CENTER);
+            lb.setMaxLines(1);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(WRAP, WRAP);
+            blp.topMargin = dp(2);
+            item.addView(lb, blp);
+            item.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (idx == 0) cb.onClean();
+                    else if (idx == 1) cb.onScreenshot();
+                    else if (idx == 2) {
+                        recording = !recording;
+                        cb.onRecord(recording);
+                        setRecording(recording);
+                    } else {
+                        if (brightRow != null) brightRow.setVisibility(brightRow.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+                    }
+                }
+            });
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(0, WRAP, 1f);
+            alp.leftMargin = dp(1);
+            alp.rightMargin = dp(1);
+            acts.addView(item, alp);
+            if (i == 2) {
+                recIcon = ic;
+                recLabel = lb;
+            }
+        }
+        pg.addView(acts, lp(MATCH, WRAP));
+
+        // شريط السطوع
+        LinearLayout br = new LinearLayout(ctx);
+        br.setOrientation(LinearLayout.HORIZONTAL);
+        br.setGravity(Gravity.CENTER_VERTICAL);
+        TextView bl = tv("☀", 11, 0xFFFBBF24, false);
+        br.addView(bl, lp(WRAP, WRAP));
+        brightSeek = new SeekBar(ctx);
+        brightSeek.setMax(255);
+        try {
+            int bv = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_BRIGHT, 128);
+            brightSeek.setProgress(Math.max(0, Math.min(255, bv)));
+        } catch (Throwable ignored) {}
+        brightSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar s, int p, boolean fromUser) {}
+            public void onStartTrackingTouch(SeekBar s) {}
+            public void onStopTrackingTouch(SeekBar s) {
+                try {
+                    ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_BRIGHT, s.getProgress()).apply();
+                } catch (Throwable ignored) {}
+                cb.onBrightness(s.getProgress());
+            }
+        });
+        br.addView(brightSeek, lp(0, WRAP, 1f));
+        brightRow = br;
+        brightRow.setVisibility(View.GONE);
+        pg.addView(br, lp(MATCH, WRAP));
+
+        return pg;
+    }
+
+    private LinearLayout buildAppsPage() {
+        final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
+        final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+
+        LinearLayout pg = new LinearLayout(ctx);
+        pg.setOrientation(LinearLayout.VERTICAL);
+
+        TextView title = tv("التطبيقات", 12, 0xFFFFFFFF, true);
+        title.setGravity(Gravity.END);
+        pg.addView(title, lp(MATCH, WRAP));
+
+        HorizontalScrollView ps = new HorizontalScrollView(ctx);
+        ps.setHorizontalScrollBarEnabled(false);
+        ps.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        pickedRow = new LinearLayout(ctx);
+        pickedRow.setOrientation(LinearLayout.HORIZONTAL);
+        pickedRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        pickedRow.setGravity(Gravity.CENTER_VERTICAL);
+        pickedRow.setPadding(0, dp(6), 0, dp(6));
+        ps.addView(pickedRow);
+        pg.addView(ps, lp(WRAP, WRAP));
+
+        pg.addView(divider());
+
+        gridBox = new LinearLayout(ctx);
+        gridBox.setOrientation(LinearLayout.VERTICAL);
+        pg.addView(gridBox, lp(MATCH, WRAP));
+
+        TextView hint = tv("اضغط على أيقونة التطبيق لإضافته", 8.5f, 0xFF7C8FAE, false);
+        hint.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        hlp.topMargin = dp(8);
+        pg.addView(hint, hlp);
+
+        TextView done = tv("تم", 11, 0xFFFFFFFF, true);
+        done.setGravity(Gravity.CENTER);
+        done.setBackground(grad(0xFF22C55E, 0xFF4ADE80, 14));
+        done.setPadding(0, dp(8), 0, dp(8));
+        done.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showPage(0); }
+        });
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(130), WRAP);
+        dlp.topMargin = dp(8);
+        dlp.gravity = Gravity.CENTER_HORIZONTAL;
+        pg.addView(done, dlp);
+
+        return pg;
+    }
+
+    private LinearLayout buildBlockedPage() {
+        final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
+        final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+
+        LinearLayout pg = new LinearLayout(ctx);
+        pg.setOrientation(LinearLayout.VERTICAL);
+
+        TextView title = tv("مكافحة التدخل", 12, 0xFFFFFFFF, true);
+        title.setGravity(Gravity.END);
+        pg.addView(title, lp(MATCH, WRAP));
+
+        blockedText = tv("", 10, 0xFFD5DEEB, false);
+        blockedText.setGravity(Gravity.END);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        blp.topMargin = dp(10);
+        pg.addView(blockedText, blp);
+
+        TextView pick = tv("اختيار التطبيقات الممنوعة من النت", 10, 0xFFFFFFFF, true);
+        pick.setGravity(Gravity.CENTER);
+        pick.setBackground(grad(0xFF2563EB, 0xFF06B6D4, 12));
+        pick.setPadding(dp(8), dp(10), dp(8), dp(10));
+        pick.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { cb.onPickBlocked(); }
+        });
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        plp.topMargin = dp(12);
+        pg.addView(pick, plp);
+
+        TextView note = tv("التطبيقات اللي تختارها يتقطع عنها النت فعليًا وقت التحسين، وببجي بياخد نت عادي.", 8.5f, 0xFF7C8FAE, false);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        nlp.topMargin = dp(10);
+        pg.addView(note, nlp);
+
+        return pg;
+    }
+
+    private LinearLayout buildGamesPage() {
+        final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
+        final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+
+        LinearLayout pg = new LinearLayout(ctx);
+        pg.setOrientation(LinearLayout.VERTICAL);
+
+        TextView title = tv("ألعاب إضافية", 12, 0xFFFFFFFF, true);
+        title.setGravity(Gravity.END);
+        pg.addView(title, lp(MATCH, WRAP));
+
+        gamesBox = new LinearLayout(ctx);
+        gamesBox.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        glp.topMargin = dp(8);
+        pg.addView(gamesBox, glp);
+
+        TextView note = tv("اضغط على أي لعبة تفتح في إطار منبثق صغير.", 8.5f, 0xFF7C8FAE, false);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        nlp.topMargin = dp(10);
+        pg.addView(note, nlp);
+
+        return pg;
+    }
+
+    // ---------------- pages ----------------
+
+    private void showPage(int i) {
+        page = i;
+        if (mainPage == null) return;
+        mainPage.setVisibility(i == 0 ? View.VISIBLE : View.GONE);
+        appsPage.setVisibility(i == 1 ? View.VISIBLE : View.GONE);
+        blockedPage.setVisibility(i == 2 ? View.VISIBLE : View.GONE);
+        gamesPage.setVisibility(i == 3 ? View.VISIBLE : View.GONE);
+        for (int k = 0; k < 4; k++) {
+            boolean act = k == i;
+            railLabels[k].setTextColor(act ? accent2() : 0xFF9AA7BD);
+            railBoxes[k].setBackground(act ? round(withAlpha(accent(), 0x26), 12, withAlpha(accent(), 0x66), 1) : null);
+        }
+        if (i == 1) {
+            ensureAppsLoaded();
+            refreshPickedRow();
+        } else if (i == 2) {
+            refreshBlockedPage();
+        } else if (i == 3) {
+            buildGames();
+        }
+    }
+
+    private void applyMode() {
+        int a = accent(), b = accent2();
+        if (gaugeCpu != null) {
+            gaugeCpu.setAccent(a, b);
+            gaugeGpu.setAccent(a, b);
+        }
+        if (tvFps != null) tvFps.setTextColor(b);
+        if (handleDot != null) handleDot.setBackground(round(b, 99, 0, 0));
+        for (int i = 0; i < 3; i++) {
+            if (modeTabs[i] == null) continue;
+            boolean sel = i == mode;
+            modeTabs[i].setTextColor(sel ? b : 0xFF9AA7BD);
+            modeTabs[i].setBackground(sel
+                    ? round(withAlpha(a, 0x26), 8, a, 1)
+                    : round(0x12FFFFFF, 8, 0x22FFFFFF, 1));
+        }
+    }
+
+    private void refreshBlockedPage() {
+        if (blockedText == null) return;
+        int n = 0;
+        try {
+            Set<String> s = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .getStringSet(KEY_BLOCKED, new HashSet<String>());
+            n = s == null ? 0 : s.size();
+        } catch (Throwable ignored) {}
+        blockedText.setText(n == 0 ? "مفيش تطبيقات ممنوعة من النت حاليًا" : ("ممنوع من النت: " + n + " تطبيق"));
+    }
+
+    // ---------------- quick apps ----------------
+
+    private List<String> quickApps() {
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String s = sp.getString(KEY_QUICK, null);
+        if (s == null) {
+            List<String> pre = new ArrayList<String>();
+            PackageManager pm = ctx.getPackageManager();
+            for (String p : PREFILL) {
+                try {
+                    if (pm.getLaunchIntentForPackage(p) != null) pre.add(p);
+                } catch (Throwable ignored) {}
+                if (pre.size() >= 5) break;
+            }
+            saveQuick(pre);
+            return pre;
+        }
+        List<String> out = new ArrayList<String>();
+        if (!s.isEmpty()) {
+            for (String p : s.split(",")) {
+                if (!p.trim().isEmpty()) out.add(p.trim());
+            }
+        }
+        return out;
+    }
+
+    private void saveQuick(List<String> list) {
+        StringBuilder sb = new StringBuilder();
+        for (String p : list) {
+            if (sb.length() > 0) sb.append(',');
+            sb.append(p);
+        }
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_QUICK, sb.toString()).apply();
+    }
+
+    private void addQuick(String pkg) {
+        List<String> list = quickApps();
+        if (list.contains(pkg)) return;
+        list.add(pkg);
+        saveQuick(list);
+        refreshQuickRow();
+        refreshPickedRow();
+    }
+
+    private void removeQuick(String pkg) {
+        List<String> list = quickApps();
+        if (!list.remove(pkg)) return;
+        saveQuick(list);
+        refreshQuickRow();
+        refreshPickedRow();
+    }
+
+    private void refreshQuickRow() {
+        if (quickRow == null) return;
+        final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+        quickRow.removeAllViews();
+        TextView plus = tv("+", 22, 0xFFCBD5E1, false);
+        plus.setGravity(Gravity.CENTER);
+        plus.setBackground(round(0x14FFFFFF, 12, 0x55FFFFFF, 1));
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(46), dp(46));
+        plp.leftMargin = dp(2);
+        plp.rightMargin = dp(5);
+        plp.topMargin = dp(2);
+        plp.bottomMargin = dp(2);
+        plus.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showPage(1); }
+        });
+        quickRow.addView(plus, plp);
+        PackageManager pm = ctx.getPackageManager();
+        for (final String pkg : quickApps()) {
+            Drawable d = null;
+            try { d = pm.getApplicationIcon(pkg); } catch (Throwable ignored) {}
+            if (d == null) continue;
+            ImageView iv = new ImageView(ctx);
+            iv.setImageDrawable(d);
+            iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            iv.setPadding(dp(1), dp(1), dp(1), dp(1));
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(46), dp(46));
+            ilp.leftMargin = dp(3);
+            ilp.rightMargin = dp(3);
+            ilp.topMargin = dp(2);
+            ilp.bottomMargin = dp(2);
+            iv.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { cb.onLaunchApp(pkg); }
+            });
+            iv.setOnLongClickListener(new View.OnLongClickListener() {
+                public boolean onLongClick(View v) { showPage(1); return true; }
+            });
+            quickRow.addView(iv, ilp);
+        }
+    }
+
+    private void refreshPickedRow() {
+        if (pickedRow == null) return;
+        final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+        pickedRow.removeAllViews();
+        List<String> list = quickApps();
+        PackageManager pm = ctx.getPackageManager();
+        if (list.isEmpty()) {
+            TextView t = tv("اضغط على أيقونة تطبيق تحت لإضافته", 8.5f, 0xFF7C8FAE, false);
+            pickedRow.addView(t);
+            return;
+        }
+        for (final String pkg : list) {
+            Drawable d = null;
+            try { d = pm.getApplicationIcon(pkg); } catch (Throwable ignored) {}
+            FrameLayout cell = new FrameLayout(ctx);
+            ImageView iv = new ImageView(ctx);
+            iv.setImageDrawable(d);
+            iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(dp(42), dp(42));
+            ilp.gravity = Gravity.CENTER;
+            cell.addView(iv, ilp);
+            TextView minus = tv("−", 11, 0xFFFFFFFF, true);
+            minus.setGravity(Gravity.CENTER);
+            minus.setBackground(round(0xFFEF4444, 99, 0, 0));
+            minus.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { removeQuick(pkg); }
+            });
+            FrameLayout.LayoutParams mlp = new FrameLayout.LayoutParams(dp(17), dp(17));
+            mlp.gravity = Gravity.TOP | Gravity.START;
+            cell.addView(minus, mlp);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(46), dp(46));
+            clp.leftMargin = dp(3);
+            clp.rightMargin = dp(3);
+            pickedRow.addView(cell, clp);
+        }
+    }
+
+    private void ensureAppsLoaded() {
+        if (appsLoaded || appsLoading) return;
+        appsLoading = true;
+        final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+        if (gridBox != null) {
+            gridBox.removeAllViews();
+            gridBox.addView(tv("جاري تحميل التطبيقات...", 9, 0xFF7C8FAE, false));
+        }
+        new Thread(new Runnable() {
+            public void run() {
+                final PackageManager pm = ctx.getPackageManager();
+                List<String> sort = new ArrayList<String>();
+                Set<String> seen = new HashSet<String>();
+                try {
+                    Intent main = new Intent(Intent.ACTION_MAIN, null);
+                    main.addCategory(Intent.CATEGORY_LAUNCHER);
+                    List<ResolveInfo> ris = pm.queryIntentActivities(main, 0);
+                    for (ResolveInfo ri : ris) {
+                        if (ri == null || ri.activityInfo == null) continue;
+                        String p = ri.activityInfo.packageName;
+                        if (p == null || p.equals(ctx.getPackageName())) continue;
+                        if (seen.contains(p)) continue;
+                        String l;
+                        try {
+                            CharSequence cs = ri.loadLabel(pm);
+                            l = cs == null ? p : cs.toString();
+                        } catch (Throwable t) { l = p; }
+                        seen.add(p);
+                        sort.add(l + "\u0000" + p);
+                    }
+                } catch (Throwable ignored) {}
+                Collections.sort(sort, String.CASE_INSENSITIVE_ORDER);
+                final List<String> labels = new ArrayList<String>();
+                final List<String> pkgs = new ArrayList<String>();
+                for (String s : sort) {
+                    int idx = s.indexOf('\u0000');
+                    labels.add(s.substring(0, idx));
+                    pkgs.add(s.substring(idx + 1));
+                }
+                final Drawable[] icons = new Drawable[pkgs.size()];
+                for (int i = 0; i < pkgs.size(); i++) {
+                    try { icons[i] = pm.getApplicationIcon(pkgs.get(i)); } catch (Throwable ignored) {}
+                }
+                ui.post(new Runnable() {
+                    public void run() {
+                        allLabels.clear();
+                        allLabels.addAll(labels);
+                        allPkgs.clear();
+                        allPkgs.addAll(pkgs);
+                        allIcons = icons;
+                        appsLoaded = true;
+                        appsLoading = false;
+                        buildAppsGrid();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void buildAppsGrid() {
+        if (gridBox == null) return;
+        final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
+        final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+        gridBox.removeAllViews();
+        final int cols = 4;
+        LinearLayout row = null;
+        for (int i = 0; i < allPkgs.size(); i++) {
+            final String pkg = allPkgs.get(i);
+            if (i % cols == 0) {
+                row = new LinearLayout(ctx);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(MATCH, WRAP);
+                rlp.topMargin = dp(3);
+                gridBox.addView(row, rlp);
+            }
+            LinearLayout cell = new LinearLayout(ctx);
+            cell.setGravity(Gravity.CENTER);
+            ImageView iv = new ImageView(ctx);
+            iv.setImageDrawable(allIcons[i]);
+            iv.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            iv.setPadding(dp(3), dp(3), dp(3), dp(3));
+            iv.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { addQuick(pkg); }
+            });
+            cell.addView(iv, new LinearLayout.LayoutParams(dp(46), dp(46)));
+            row.addView(cell, new LinearLayout.LayoutParams(0, WRAP, 1f));
+        }
+        if (row != null) {
+            int rem = allPkgs.size() % cols;
+            if (rem != 0) {
+                for (int k = 0; k < cols - rem; k++) {
+                    View sp = new View(ctx);
+                    row.addView(sp, new LinearLayout.LayoutParams(0, dp(1), 1f));
+                }
+            }
+        }
+    }
+
+    // ---------------- extra games ----------------
+
+    private void buildGames() {
+        if (gamesBox == null || gamesBuilt) return;
+        gamesBuilt = true;
+        final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
+        final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+        gamesBox.removeAllViews();
+        PackageManager pm = ctx.getPackageManager();
+        final List<String> gp = new ArrayList<String>();
+        final List<String> gl = new ArrayList<String>();
+        Set<String> seen = new HashSet<String>();
+        try {
+            Intent main = new Intent(Intent.ACTION_MAIN, null);
+            main.addCategory(Intent.CATEGORY_LAUNCHER);
+            List<ResolveInfo> ris = pm.queryIntentActivities(main, 0);
+            for (ResolveInfo ri : ris) {
+                if (ri == null || ri.activityInfo == null) continue;
+                String p = ri.activityInfo.packageName;
+                if (p == null || seen.contains(p) || !GuardService.isGame(p)) continue;
+                seen.add(p);
+                gp.add(p);
+                try { gl.add(ri.loadLabel(pm).toString()); } catch (Throwable t) { gl.add(p); }
+            }
+        } catch (Throwable ignored) {}
+        if (gp.isEmpty()) {
+            gamesBox.addView(tv("مفيش ألعاب تانية مثبتة على الجهاز", 9, 0xFF7C8FAE, false));
+            return;
+        }
+        for (int i = 0; i < gp.size(); i++) {
+            final String pkg = gp.get(i);
+            LinearLayout r = new LinearLayout(ctx);
+            r.setOrientation(LinearLayout.HORIZONTAL);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setPadding(dp(6), dp(6), dp(6), dp(6));
+            Drawable d = null;
+            try { d = pm.getApplicationIcon(pkg); } catch (Throwable ignored) {}
+            ImageView iv = new ImageView(ctx);
+            iv.setImageDrawable(d);
+            r.addView(iv, new LinearLayout.LayoutParams(dp(34), dp(34)));
+            TextView name = tv(gl.get(i), 10, 0xFFE5EDF8, false);
+            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, WRAP, 1f);
+            nlp.leftMargin = dp(8);
+            nlp.rightMargin = dp(8);
+            r.addView(name, nlp);
+            TextView go = tv("فتح", 9, 0xFFFFFFFF, true);
+            go.setPadding(dp(10), dp(4), dp(10), dp(4));
+            go.setBackground(round(0x332BC8FF, 8, 0x802BC8FF, 1));
+            r.addView(go, new LinearLayout.LayoutParams(WRAP, WRAP));
+            r.setBackground(round(0x12FFFFFF, 10, 0, 0));
+            r.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { cb.onLaunchApp(pkg); }
+            });
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(MATCH, WRAP);
+            rlp.topMargin = dp(5);
+            gamesBox.addView(r, rlp);
+        }
+    }
+
+    // ---------------- metrics ----------------
+
+    public void setRecording(boolean rec) {
+        recording = rec;
+        if (recIcon != null) recIcon.setTextColor(rec ? 0xFFFF4D4D : 0xFFE5EDF8);
+        if (recLabel != null) recLabel.setText(rec ? "إيقاف التسجيل" : "تسجيل الشاشة");
+    }
+
+    public void update(final int fps, final int temp, final int cpu, final int gpu, final String status) {
+        ui.post(new Runnable() {
+            public void run() {
+                if (panel == null) return;
+                if (tvFps != null) tvFps.setText(fps > 0 ? ("FPS " + fps) : "FPS --");
+                if (tvTemp != null) tvTemp.setText(temp > 0 ? ("🌡 " + temp + "°") : "🌡 --");
+                if (gaugeCpu != null) gaugeCpu.setValue(cpu);
+                if (gaugeGpu != null) gaugeGpu.setValue(gpu);
+                if (tvStatus != null) tvStatus.setText(status == null ? "" : status);
+            }
+        });
+    }
+}

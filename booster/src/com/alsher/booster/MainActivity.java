@@ -240,6 +240,22 @@ public class MainActivity extends Activity {
             }
         });
 
+        // فتح اللوحة العائمة فوق التطبيق
+        Button btnPanel = new Button(this);
+        btnPanel.setText("فتح اللوحة الجانبية");
+        btnPanel.setTextSize(14);
+        btnPanel.setTextColor(0xFFFFFFFF);
+        btnPanel.setAllCaps(false);
+        btnPanel.setTypeface(Typeface.DEFAULT_BOLD);
+        btnPanel.setBackground(roundGrad(0xFF0EA5E9, 0xFF6366F1, 16));
+        btnPanel.setPadding(dp(14), dp(10), dp(14), dp(10));
+        LinearLayout.LayoutParams pnLp = new LinearLayout.LayoutParams(sw, wc);
+        pnLp.topMargin = dp(10);
+        root.addView(btnPanel, pnLp);
+        btnPanel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { openPanelNow(); }
+        });
+
         // Blocked apps card
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -436,6 +452,24 @@ public class MainActivity extends Activity {
             startActivity(new Intent(this, AppPickerActivity.class));
         } catch (Throwable t) {
             toast("تعذر فتح صفحة اختيار التطبيقات");
+        }
+    }
+
+    private void openPanelNow() {
+        if (!Settings.canDrawOverlays(this)) {
+            toast("فعّل «الظهور فوق التطبيقات» ثم اضغط مرة تانية");
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Throwable t) {
+                try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)); } catch (Throwable ignored) {}
+            }
+            return;
+        }
+        try {
+            startService(new Intent(this, GuardService.class).setAction(GuardService.ACTION_PANEL));
+        } catch (Throwable t) {
+            toast("تعذر فتح اللوحة");
         }
     }
 

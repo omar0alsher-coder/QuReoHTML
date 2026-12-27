@@ -8,32 +8,22 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
-import android.graphics.PixelFormat;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.net.VpnService;
 import android.os.Build;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
-import android.os.StatFs;
 import android.provider.Settings;
-import android.view.Gravity;
-import android.view.MotionEvent;
-import android.view.View;
-import android.view.ViewGroup;
-import android.view.WindowManager;
-import android.widget.LinearLayout;
-import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileReader;
-import java.util.ArrayList;
+import java.text.SimpleDateFormat;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,13 +34,14 @@ import java.util.Set;
 /**
  * خدمة واحدة بتعمل:
  * 1) VPN محلي يمنع التطبيقات المختارة من الإنترنت (كل باكت بيتشال).
- * 2) قائمة عائمة على جنب الشاشة فيها FPS والحرارة والبنج والرامات والمساحة (قيم حقيقية من الجهاز).
- *    FPS يشتغل مع أي تطبيق مفتوح في المقدمة.
+ * 2) شريط جانبي + لوحة تحكم فوق أي تطبيق فيها FPS والحرارة و CPU و GPU
+ *    وأزرار تنظيف الذاكرة ولقطة شاشة وتسجيل شاشة والسطوع وفتح التطبيقات في إطار منبثق.
  */
 public class GuardService extends VpnService {
 
     public static final String ACTION_START = "com.alsher.booster.START";
     public static final String ACTION_STOP = "com.alsher.booster.STOP";
+    public static final String ACTION_PANEL = "com.alsher.booster.PANEL";
     public static final String EXTRA_BLOCKED = "blocked";
     public static final String EXTRA_OVERLAY = "overlay";
 
@@ -66,21 +57,22 @@ public class GuardService extends VpnService {
     private Thread tunThread;
     private Thread metricThread;
     private volatile boolean metricRun = false;
-    private WindowManager wm;
-    private LinearLayout handleView;
-    private LinearLayout panelView;
-    private WindowManager.LayoutParams handleLp, panelLp;
-    private TextView hFps, hTemp, hPing;
-    private TextView pFps, pTemp, pPing, pRam, pStore, pBlocked, pStatus;
-    private volatile String fpsStatus = "جاري الفحص...";
+
+    private OverlayPanel overlay;
     private final Handler ui = new Handler(Looper.getMainLooper());
+
+    private volatile String fpsStatus = "جاري الفحص...";
     private String fpsLayer;
     private String fpsLayerPkg;
     private volatile String fgPkg;
     private int fpsFail = 0;
     private boolean tsEnabled = false;
     private boolean tsEnabledTried = false;
-    private int lastFps = -1, lastTemp = -1, lastPing = -1;
+
+    private volatile int lastFps = -1, lastTemp = -1, lastPing = -1;
+    private volatile int cpuPct = -1, gpuPct = -1;
+    private long lastCpuTotal = -1, lastCpuIdle = -1;
+    private volatile boolean recording = false;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -90,15 +82,22 @@ public class GuardService extends VpnService {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null) return START_NOT_STICKY;
-        if (ACTION_STOP.equals(intent.getAction())) {
+        String action = intent.getAction();
+        if (ACTION_STOP.equals(action)) {
             shutdown();
             return START_NOT_STICKY;
         }
-        String[] blocked = intent.getStringArrayExtra(EXTRA_BLOCKED);
-        boolean overlay = intent.getBooleanExtra(EXTRA_OVERLAY, true);
         running = true;
         try { startForeground(NOTIF_ID, buildNotif()); } catch (Throwable ignored) {}
-        if (overlay) showOverlay(); else hideOverlay();
+        if (ACTION_PANEL.equals(action)) {
+            showOverlay();
+            startMetrics();
+            if (overlay != null) overlay.open();
+            return START_STICKY;
+        }
+        String[] blocked = intent.getStringArrayExtra(EXTRA_BLOCKED);
+        boolean overlayWanted = intent.getBooleanExtra(EXTRA_OVERLAY, true);
+        if (overlayWanted) showOverlay(); else hideOverlay();
         startMetrics();
         if (blocked != null && blocked.length > 0) startVpn(blocked);
         else stopVpn();
@@ -136,7 +135,7 @@ public class GuardService extends VpnService {
         }
     }
 
-    private static boolean isGame(String pkg) {
+    public static boolean isGame(String pkg) {
         return pkg.equals("com.tencent.ig") || pkg.startsWith("com.tencent.ig")
                 || pkg.equals("com.pubg.krmobile") || pkg.equals("com.reveny.native")
                 || pkg.equals("com.tencent.tmgp.pubgmhd") || pkg.startsWith("com.tencent.tmgp.pubg")
@@ -192,337 +191,172 @@ public class GuardService extends VpnService {
         if (t != null) try { t.interrupt(); } catch (Throwable ignored) {}
     }
 
-    // ---------------- overlay (side panel) ----------------
+    // ---------------- overlay (side bar + panel) ----------------
 
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density);
-    }
-
-    private GradientDrawable roundBg(int color, int radiusDp, int strokeColor) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(color);
-        g.setCornerRadius(dp(radiusDp));
-        if (strokeColor != 0) g.setStroke(dp(1), strokeColor);
-        return g;
-    }
-
-    private GradientDrawable grad(int c1, int c2, int radiusDp) {
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{c1, c2});
-        g.setCornerRadius(dp(radiusDp));
-        return g;
-    }
-
-    private TextView chip(String text, int color) {
-        TextView t = new TextView(this);
-        t.setText(text);
-        t.setTextColor(color);
-        t.setTextSize(14);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(dp(8), dp(2), dp(8), dp(2));
-        return t;
-    }
-
-    private View sep() {
-        View v = new View(this);
-        v.setBackgroundColor(0x3338BDF8);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(1), dp(14));
-        lp.leftMargin = dp(8);
-        lp.rightMargin = dp(8);
-        v.setLayoutParams(lp);
-        return v;
-    }
-
-    private void attachDrag(final View view, final WindowManager.LayoutParams lp, final Runnable onTap) {
-        view.setOnTouchListener(new View.OnTouchListener() {
-            float dx, dy, sx, sy;
-            int x0, y0;
-            boolean moved;
-            public boolean onTouch(View v, MotionEvent e) {
-                switch (e.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN:
-                        dx = e.getRawX();
-                        dy = e.getRawY();
-                        sx = dx;
-                        sy = dy;
-                        x0 = lp.x;
-                        y0 = lp.y;
-                        moved = false;
-                        return true;
-                    case MotionEvent.ACTION_MOVE:
-                        if (Math.abs(e.getRawX() - sx) > dp(8) || Math.abs(e.getRawY() - sy) > dp(8)) moved = true;
-                        if (moved) {
-                            // gravity END: الزيادة في x بتتحرك ناحية اليمين فبنعكس الاتجاه
-                            lp.x = x0 - (int) (e.getRawX() - dx);
-                            lp.y = y0 + (int) (e.getRawY() - dy);
-                            try { if (wm != null && view.getParent() != null) wm.updateViewLayout(view, lp); } catch (Throwable ignored) {}
-                        }
-                        return true;
-                    case MotionEvent.ACTION_UP:
-                        if (!moved && onTap != null) onTap.run();
-                        return true;
-                }
-                return false;
+    private void toastUi(final String s) {
+        ui.post(new Runnable() {
+            public void run() {
+                try { Toast.makeText(getApplicationContext(), s, Toast.LENGTH_SHORT).show(); } catch (Throwable ignored) {}
             }
         });
     }
 
     private void showOverlay() {
-        if (handleView != null) return;
+        if (overlay != null) return;
         if (!Settings.canDrawOverlays(this)) return;
         try {
-            wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-            int type = Build.VERSION.SDK_INT >= 26
-                    ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                    : WindowManager.LayoutParams.TYPE_PHONE;
-            int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
-
-            // المقبض الصغير: FPS | الحرارة | البنج
-            LinearLayout h = new LinearLayout(this);
-            h.setOrientation(LinearLayout.HORIZONTAL);
-            h.setGravity(Gravity.CENTER_VERTICAL);
-            h.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-            h.setBackground(roundBg(0xF00A1122, 24, 0x9934D399));
-            h.setPadding(dp(10), dp(7), dp(10), dp(7));
-            hFps = chip("FPS --", 0xFF38BDF8);
-            hTemp = chip("--°C", 0xFFFBBF24);
-            hPing = chip("-- ms", 0xFF34D399);
-            TextView menu = chip("☰", 0xFFFFFFFF);
-            menu.setPadding(dp(10), dp(2), dp(10), dp(2));
-            menu.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { openPanel(); }
+            overlay = new OverlayPanel(this, new OverlayPanel.Callback() {
+                public void onClean() { doClean(); }
+                public void onScreenshot() { doScreenshot(); }
+                public void onRecord(boolean start) { doRecord(start); }
+                public void onBrightness(int value) { doBrightness(value); }
+                public void onLaunchApp(String pkg) { launchPopup(pkg); }
+                public void onPickBlocked() {
+                    if (overlay != null) overlay.close();
+                    try {
+                        Intent i = new Intent(GuardService.this, AppPickerActivity.class);
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (Throwable ignored) {}
+                }
+                public void onStop() { shutdown(); }
             });
-            h.addView(hFps);
-            h.addView(sep());
-            h.addView(hTemp);
-            h.addView(sep());
-            h.addView(hPing);
-            h.addView(sep());
-            h.addView(menu);
-
-            handleLp = new WindowManager.LayoutParams(
-                    WindowManager.LayoutParams.WRAP_CONTENT,
-                    WindowManager.LayoutParams.WRAP_CONTENT,
-                    type, flags, PixelFormat.TRANSLUCENT);
-            handleLp.gravity = Gravity.TOP | Gravity.END;
-            handleLp.x = dp(6);
-            handleLp.y = dp(120);
-            attachDrag(h, handleLp, new Runnable() {
-                public void run() { openPanel(); }
-            });
-            handleView = h;
-            wm.addView(handleView, handleLp);
-
-            // القائمة الجانبية
-            panelView = buildPanel(type, flags);
+            overlay.show();
         } catch (Throwable t) {
-            handleView = null;
-            panelView = null;
+            overlay = null;
         }
-    }
-
-    private LinearLayout buildPanel(int type, int flags) {
-        int wc = ViewGroup.LayoutParams.WRAP_CONTENT;
-        int sw = ViewGroup.LayoutParams.MATCH_PARENT;
-
-        LinearLayout p = new LinearLayout(this);
-        p.setOrientation(LinearLayout.VERTICAL);
-        p.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        p.setBackground(roundBg(0xF2070C1A, 20, 0x8038BDF8));
-        p.setPadding(dp(14), dp(12), dp(14), dp(14));
-
-        // Header: title (drag) + minimize
-        LinearLayout head = new LinearLayout(this);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = new TextView(this);
-        title.setText("ALSHER BOOSTER");
-        title.setTextColor(0xFFFFFFFF);
-        title.setTextSize(13);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setLetterSpacing(0.08f);
-        head.addView(title, new LinearLayout.LayoutParams(0, wc, 1f));
-        TextView close = new TextView(this);
-        close.setText("✕");
-        close.setTextColor(0xFF94A3B8);
-        close.setTextSize(15);
-        close.setTypeface(Typeface.DEFAULT_BOLD);
-        close.setPadding(dp(8), dp(2), dp(8), dp(2));
-        close.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { closePanel(); }
-        });
-        head.addView(close, new LinearLayout.LayoutParams(wc, wc));
-        p.addView(head, new LinearLayout.LayoutParams(sw, wc));
-
-        // FPS big
-        pFps = new TextView(this);
-        pFps.setText("--");
-        pFps.setTextColor(0xFF38BDF8);
-        pFps.setTextSize(30);
-        pFps.setTypeface(Typeface.DEFAULT_BOLD);
-        pFps.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams fLp = new LinearLayout.LayoutParams(sw, wc);
-        fLp.topMargin = dp(4);
-        p.addView(pFps, fLp);
-        TextView fpsLabel = new TextView(this);
-        fpsLabel.setText("FPS");
-        fpsLabel.setTextColor(0xFF7C8FAE);
-        fpsLabel.setTextSize(11.5f);
-        fpsLabel.setGravity(Gravity.CENTER);
-        p.addView(fpsLabel, new LinearLayout.LayoutParams(sw, wc));
-        pStatus = new TextView(this);
-        pStatus.setText("");
-        pStatus.setTextColor(0xFF64748B);
-        pStatus.setTextSize(10.5f);
-        pStatus.setGravity(Gravity.CENTER);
-        pStatus.setPadding(dp(2), dp(2), dp(2), dp(2));
-        p.addView(pStatus, new LinearLayout.LayoutParams(sw, wc));
-
-        pTemp = addRow(p, "الحرارة", "--");
-        pPing = addRow(p, "البنج", "--");
-        pRam = addRow(p, "الرامات", "--");
-        pStore = addRow(p, "المساحة", "--");
-        pBlocked = addRow(p, "ممنوع من النت", "--");
-
-        TextView stop = new TextView(this);
-        stop.setText("إيقاف التحسين");
-        stop.setTextColor(0xFFFFFFFF);
-        stop.setTextSize(13.5f);
-        stop.setTypeface(Typeface.DEFAULT_BOLD);
-        stop.setGravity(Gravity.CENTER);
-        stop.setBackground(grad(0xFFDC2626, 0xFF9F1239, 12));
-        stop.setPadding(dp(10), dp(9), dp(10), dp(9));
-        stop.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { shutdown(); }
-        });
-        LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(sw, wc);
-        sLp.topMargin = dp(10);
-        p.addView(stop, sLp);
-
-        panelLp = new WindowManager.LayoutParams(
-                dp(215), WindowManager.LayoutParams.WRAP_CONTENT,
-                type, flags, PixelFormat.TRANSLUCENT);
-        panelLp.gravity = Gravity.TOP | Gravity.END;
-        panelLp.x = dp(6);
-        panelLp.y = dp(120);
-        attachDrag(title, panelLp, null);
-        attachDrag(fpsLabel, panelLp, null);
-        return p;
-    }
-
-    private TextView addRow(LinearLayout parent, String name, String value) {
-        int wc = ViewGroup.LayoutParams.WRAP_CONTENT;
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView n = new TextView(this);
-        n.setText(name);
-        n.setTextColor(0xFF94A3B8);
-        n.setTextSize(12.5f);
-        row.addView(n, new LinearLayout.LayoutParams(0, wc, 1f));
-        TextView v = new TextView(this);
-        v.setText(value);
-        v.setTextColor(0xFFE5F0FF);
-        v.setTextSize(13f);
-        v.setTypeface(Typeface.DEFAULT_BOLD);
-        row.addView(v, new LinearLayout.LayoutParams(wc, wc));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, wc);
-        lp.topMargin = dp(8);
-        parent.addView(row, lp);
-        return v;
-    }
-
-    private void openPanel() {
-        if (wm == null || panelView == null) return;
-        try {
-            if (panelView.getParent() == null) wm.addView(panelView, panelLp);
-            if (handleView != null && handleView.getParent() != null) wm.removeView(handleView);
-        } catch (Throwable ignored) {}
-    }
-
-    private void closePanel() {
-        if (wm == null) return;
-        try {
-            if (panelView != null && panelView.getParent() != null) wm.removeView(panelView);
-        } catch (Throwable ignored) {}
-        try {
-            if (handleView != null && handleView.getParent() == null) wm.addView(handleView, handleLp);
-        } catch (Throwable ignored) {}
     }
 
     private void hideOverlay() {
-        try {
-            if (wm != null) {
-                if (handleView != null && handleView.getParent() != null) wm.removeView(handleView);
-                if (panelView != null && panelView.getParent() != null) wm.removeView(panelView);
+        if (overlay != null) {
+            try { overlay.hide(); } catch (Throwable ignored) {}
+            overlay = null;
+        }
+    }
+
+    // ---------------- actions ----------------
+
+    private void doClean() {
+        new Thread(new Runnable() {
+            public void run() {
+                String out = Shell.available() ? Shell.exec("am kill-all", 3500) : null;
+                boolean ok = false;
+                if (out != null) {
+                    String low = out.toLowerCase(Locale.US);
+                    ok = !low.contains("exception") && !low.contains("error") && !low.contains("denied");
+                }
+                int n = 0;
+                try {
+                    ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                    List<ApplicationInfo> apps = getPackageManager().getInstalledApplications(0);
+                    for (ApplicationInfo ai : apps) {
+                        if (ai == null || ai.packageName == null) continue;
+                        if (ai.packageName.equals(getPackageName()) || isGame(ai.packageName)) continue;
+                        try { am.killBackgroundProcesses(ai.packageName); n++; } catch (Throwable ignored) {}
+                    }
+                } catch (Throwable ignored) {}
+                toastUi(ok ? "تم تنظيف الذاكرة" : "تم تفريغ الذاكرة (" + n + " تطبيق)");
             }
-        } catch (Throwable ignored) {}
-        handleView = null;
-        panelView = null;
-        hFps = hTemp = hPing = null;
-        pFps = pTemp = pPing = pRam = pStore = pBlocked = pStatus = null;
+        }).start();
     }
 
-    private int fpsColor(int fps) {
-        if (fps <= 0) return 0xFF38BDF8;
-        return fps >= 50 ? 0xFF34D399 : (fps >= 30 ? 0xFFFBBF24 : 0xFFF87171);
+    private void doScreenshot() {
+        new Thread(new Runnable() {
+            public void run() {
+                if (!Shell.available()) { toastUi("لقطة الشاشة محتاجة روت أو شيزوكو"); return; }
+                String ts = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+                String path = "/sdcard/Pictures/ALsher_" + ts + ".png";
+                String out = Shell.exec("mkdir -p /sdcard/Pictures; screencap -p " + path + "; ls -l " + path, 6000);
+                boolean ok = out != null && out.contains(".png");
+                if (ok) {
+                    try {
+                        sendBroadcast(new Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE,
+                                android.net.Uri.fromFile(new File(path))));
+                    } catch (Throwable ignored) {}
+                    toastUi("تم أخذ لقطة شاشة — " + path);
+                } else {
+                    toastUi("تعذر أخذ لقطة الشاشة");
+                }
+            }
+        }).start();
     }
 
-    private int tempColor(int temp) {
-        if (temp <= 0) return 0xFFFBBF24;
-        return temp >= 43 ? 0xFFF87171 : (temp >= 39 ? 0xFFFBBF24 : 0xFF34D399);
+    private void doRecord(final boolean start) {
+        new Thread(new Runnable() {
+            public void run() {
+                if (!Shell.available()) { toastUi("تسجيل الشاشة محتاج روت أو شيزوكو"); return; }
+                if (start) {
+                    String ts = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+                    String path = "/sdcard/Movies/ALsher_" + ts + ".mp4";
+                    String out = Shell.exec("mkdir -p /sdcard/Movies; (screenrecord --time-limit 180 " + path
+                            + " >/dev/null 2>&1 &); echo ok", 3000);
+                    if (out != null && out.contains("ok")) {
+                        toastUi("بدأ تسجيل الشاشة (180 ثانية كحد أقصى)");
+                    } else {
+                        recording = false;
+                        if (overlay != null) overlay.setRecording(false);
+                        toastUi("تعذر بدء تسجيل الشاشة");
+                    }
+                } else {
+                    Shell.exec("pkill -INT screenrecord; echo ok", 2500);
+                    toastUi("تم إيقاف التسجيل — الملف في /sdcard/Movies");
+                }
+            }
+        }).start();
     }
 
-    private int pingColor(int ping) {
-        if (ping <= 0) return 0xFF34D399;
-        return ping >= 120 ? 0xFFF87171 : (ping >= 60 ? 0xFFFBBF24 : 0xFF34D399);
+    private void doBrightness(final int value) {
+        new Thread(new Runnable() {
+            public void run() {
+                if (!Shell.available()) { toastUi("السطوع محتاج روت أو شيزوكو"); return; }
+                int v = Math.max(0, Math.min(255, value));
+                Shell.exec("settings put system screen_brightness_mode 0; settings put system screen_brightness " + v, 2500);
+            }
+        }).start();
     }
 
-    private void updateBar(final int fps, final int temp, final int ping,
-                           final float[] mem, final float[] st, final int blocked) {
-        if (hFps != null) {
-            hFps.setText(fps > 0 ? ("FPS " + fps) : "FPS --");
-            hFps.setTextColor(fpsColor(fps));
-        }
-        if (hTemp != null) {
-            hTemp.setText(temp > 0 ? (temp + "°C") : "--°C");
-            hTemp.setTextColor(tempColor(temp));
-        }
-        if (hPing != null) {
-            hPing.setText(ping > 0 ? (ping + " ms") : "-- ms");
-            hPing.setTextColor(pingColor(ping));
-        }
-        if (pFps != null) {
-            pFps.setText(fps > 0 ? String.valueOf(fps) : "--");
-            pFps.setTextColor(fpsColor(fps));
-        }
-        if (pTemp != null) {
-            pTemp.setText(temp > 0 ? (temp + "°C") : "--");
-            pTemp.setTextColor(tempColor(temp));
-        }
-        if (pPing != null) {
-            pPing.setText(ping > 0 ? (ping + " ms") : "--");
-            pPing.setTextColor(pingColor(ping));
-        }
-        if (pRam != null) {
-            pRam.setText(mem[0] > 0
-                    ? Math.round(mem[0] * 100) + "% • " + String.format(Locale.US, "%.1f / %.0f جيجا", mem[1], mem[2])
-                    : "--");
-        }
-        if (pStore != null) {
-            pStore.setText(st[0] > 0
-                    ? Math.round(st[0] * 100) + "% • " + String.format(Locale.US, "%.1f / %.0f جيجا", st[1], st[2])
-                    : "--");
-        }
-        if (pBlocked != null) {
-            pBlocked.setText(blocked > 0 ? (blocked + " تطبيق") : "مفيش");
-        }
-        if (pStatus != null) {
-            pStatus.setText(fpsStatus);
-        }
+    /** يفتح التطبيق في إطار منبثق (وضع النوافذ الصغيرة freeform) عن طريق شيزوكو/روت. */
+    private void launchPopup(final String pkg) {
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    String comp = null;
+                    Intent li = getPackageManager().getLaunchIntentForPackage(pkg);
+                    if (li != null && li.getComponent() != null) {
+                        comp = li.getComponent().getPackageName() + "/" + li.getComponent().getClassName();
+                    }
+                    if (comp == null) {
+                        Intent main = getPackageManager().getLaunchIntentForPackage(pkg);
+                        if (main == null) { toastUi("التطبيق مش متاح"); return; }
+                        main.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(main);
+                        return;
+                    }
+                    boolean ok = false;
+                    if (Shell.available()) {
+                        String out = Shell.exec("settings put global enable_freeform_support 1; "
+                                + "settings put global force_resizable_activities 1; "
+                                + "am start --windowingMode 5 -a android.intent.action.MAIN "
+                                + "-c android.intent.category.LAUNCHER -n " + comp, 5000);
+                        if (out != null) {
+                            String low = out.toLowerCase(Locale.US);
+                            ok = !low.contains("error") && !low.contains("exception")
+                                    && !low.contains("unknown option") && !low.contains("does not exist");
+                        }
+                    }
+                    if (!ok) {
+                        // احتياطي: نفتح التطبيق عادي لو الجهاز مش بيدعم النوافذ الصغيرة
+                        try {
+                            Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+                            if (i != null) {
+                                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                startActivity(i);
+                            }
+                        } catch (Throwable ignored) {}
+                    }
+                } catch (Throwable ignored) {}
+            }
+        }).start();
     }
 
     // ---------------- metrics ----------------
@@ -537,16 +371,17 @@ public class GuardService extends VpnService {
                     int p = Ping.measure(GuardService.this);
                     int temp = temperature();
                     int fps = readFps();
-                    float[] mem = memInfo();
-                    float[] st = storeInfo();
-                    int blocked = blockedCount();
+                    int[] cg = cpuGpu();
                     lastPing = p;
                     lastTemp = temp;
                     lastFps = fps;
-                    if (handleView != null || panelView != null) {
-                        ui.post(new Runnable() {
-                            public void run() { updateBar(lastFps, lastTemp, lastPing, mem, st, blocked); }
-                        });
+                    cpuPct = cg[0];
+                    gpuPct = cg[1];
+                    final int fFps = lastFps, fTemp = lastTemp, fCpu = cpuPct, fGpu = gpuPct;
+                    final String fStatus = fpsStatus;
+                    OverlayPanel op = overlay;
+                    if (op != null) {
+                        op.update(fFps, fTemp, fCpu, fGpu, fStatus);
                     }
                     long spent = System.currentTimeMillis() - t0;
                     long wait = Math.max(200, 1000 - spent);
@@ -558,40 +393,68 @@ public class GuardService extends VpnService {
         metricThread.start();
     }
 
-    private float[] memInfo() {
-        try {
-            ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
-            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-            am.getMemoryInfo(mi);
-            long total = mi.totalMem;
-            long used = total - mi.availMem;
-            if (total <= 0) return new float[]{0f, 0f, 0f};
-            return new float[]{(float) used / total, used / 1073741824f, total / 1073741824f};
-        } catch (Throwable t) {
-            return new float[]{0f, 0f, 0f};
+    /** نسبة استهلاك المعالج والـ GPU الحقيقية من الجهاز (عبر شيزوكو/روت). */
+    private int[] cpuGpu() {
+        int cpu = -1, gpu = -1;
+        String out = null;
+        if (Shell.available()) {
+            out = Shell.exec("cat /proc/stat | head -1; echo @@G; "
+                    + "cat /sys/class/kgsl/kgsl-3d0/gpubusy 2>/dev/null; "
+                    + "cat /sys/kernel/gpu/gpu_busy 2>/dev/null; "
+                    + "cat /sys/class/misc/mali0/device/utilisation 2>/dev/null; "
+                    + "cat /sys/devices/platform/gpu.0/load 2>/dev/null", 2500);
         }
-    }
-
-    private float[] storeInfo() {
-        try {
-            StatFs sf = new StatFs(Environment.getDataDirectory().getPath());
-            long total = sf.getTotalBytes();
-            long avail = sf.getAvailableBytes();
-            long used = total - avail;
-            if (total <= 0) return new float[]{0f, 0f, 0f};
-            return new float[]{(float) used / total, used / 1073741824f, total / 1073741824f};
-        } catch (Throwable t) {
-            return new float[]{0f, 0f, 0f};
+        if (out == null) return new int[]{-1, -1};
+        int g = out.indexOf("@@G");
+        String statPart = g >= 0 ? out.substring(0, g) : out;
+        String gpuPart = g >= 0 ? out.substring(g + 3) : "";
+        for (String raw : statPart.split("\n")) {
+            String line = raw.trim();
+            if (!line.startsWith("cpu ")) continue;
+            String[] p = line.split("\\s+");
+            long total = 0, idle = 0;
+            for (int i = 1; i < p.length && i <= 8; i++) {
+                long v = parseLongSafe(p[i]);
+                if (v < 0) v = 0;
+                total += v;
+                if (i == 4 || i == 5) idle += v;
+            }
+            if (lastCpuTotal > 0 && total > lastCpuTotal) {
+                long dt = total - lastCpuTotal, di = idle - lastCpuIdle;
+                if (dt > 0) cpu = (int) Math.max(0, Math.min(100, Math.round(100.0 * (dt - di) / dt)));
+            }
+            lastCpuTotal = total;
+            lastCpuIdle = idle;
+            break;
         }
-    }
-
-    private int blockedCount() {
-        try {
-            return getSharedPreferences(PREFS, MODE_PRIVATE)
-                    .getStringSet(KEY_BLOCKED, new HashSet<String>()).size();
-        } catch (Throwable t) {
-            return 0;
+        for (String raw : gpuPart.split("\n")) {
+            String line = raw.trim();
+            if (line.isEmpty() || line.startsWith("@@")) continue;
+            int pct = line.indexOf('%');
+            if (pct > 0) {
+                StringBuilder num = new StringBuilder();
+                for (int i = pct - 1; i >= 0 && Character.isDigit(line.charAt(i)); i--) num.insert(0, line.charAt(i));
+                if (num.length() > 0) {
+                    gpu = (int) Math.max(0, Math.min(100, parseLongSafe(num.toString())));
+                    break;
+                }
+            }
+            String[] p = line.split("\\s+");
+            if (p.length >= 2) {
+                long a = parseLongSafe(p[0]), b = parseLongSafe(p[1]);
+                if (a >= 0 && b > 0) {
+                    gpu = (int) Math.min(100, Math.round(100.0 * a / b));
+                    break;
+                }
+            } else if (p.length == 1) {
+                long v = parseLongSafe(p[0]);
+                if (v >= 0 && v <= 100) {
+                    gpu = (int) v;
+                    break;
+                }
+            }
         }
+        return new int[]{cpu, gpu};
     }
 
     private int temperature() {
@@ -847,7 +710,6 @@ public class GuardService extends VpnService {
             if (out == null) { fpsStatus = "تعذر قراءة الفريمات"; return -1; }
             String[] lines = out.split("\n");
             if (lines.length < 5) {
-                fpsLayer = null;
                 fpsStatus = "الطبقة مش بتدي فريمات";
                 return -1;
             }
@@ -897,7 +759,7 @@ public class GuardService extends VpnService {
                 ? new Notification.Builder(this, CH)
                 : new Notification.Builder(this);
         b.setContentTitle("ALsher Booster شغال")
-                .setContentText("القائمة الجانبية فيها البنج و FPS فوق أي تطبيق — اضغط إيقاف لإنهاء المنع")
+                .setContentText("اللوحة الجانبية فيها FPS والحرارة و CPU و GPU — اضغط إيقاف لإنهاء المنع")
                 .setSmallIcon(android.R.drawable.ic_menu_compass)
                 .setOngoing(true)
                 .addAction(0, "إيقاف", pi);
@@ -909,6 +771,7 @@ public class GuardService extends VpnService {
         Thread m = metricThread;
         metricThread = null;
         if (m != null) try { m.interrupt(); } catch (Throwable ignored) {}
+        recording = false;
         stopVpn();
         hideOverlay();
         running = false;
