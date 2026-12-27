@@ -286,8 +286,14 @@ public class OverlayPanel {
     }
 
     private int panelHeight() {
+        // مربع زي XBOOST: مش نازل لآخر الشاشة، وطويل شوية
         int sh = ctx.getResources().getDisplayMetrics().heightPixels;
-        return Math.max(dp(200), sh - dp(24));
+        int h = (int) (sh * 0.74);
+        int cap = sh - dp(110);
+        if (h > cap) h = cap;
+        int min = Math.min(dp(380), sh - dp(24));
+        if (h < min) h = min;
+        return h;
     }
 
     public void open() {
