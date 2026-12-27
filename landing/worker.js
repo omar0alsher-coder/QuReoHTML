@@ -26,6 +26,15 @@ export default {
         });
       }
     }
-    return env.ASSETS.fetch(request);
+    const asset = await env.ASSETS.fetch(request);
+    if (url.pathname.endsWith('.apk')) {
+      const h = new Headers(asset.headers);
+      h.set('Content-Type', 'application/vnd.android.package-archive');
+      const name = url.pathname.substring(url.pathname.lastIndexOf('/') + 1);
+      h.set('Content-Disposition', 'attachment; filename="' + name + '"');
+      h.set('Cache-Control', 'public, max-age=300');
+      return new Response(asset.body, { status: asset.status, headers: h });
+    }
+    return asset;
   }
 };
