@@ -9,6 +9,8 @@ import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -47,6 +49,10 @@ public class OverlayPanel {
         void onPickBlocked();
         void onStop();
         void onKillApps(String[] pkgs);
+        void onSmartCool(boolean enable);
+        void onColorInvert(boolean enable);
+        void onGraphics(String mode);
+        void onMagik();
     }
 
     private static final String PREFS = "booster";
@@ -83,6 +89,10 @@ public class OverlayPanel {
     private View handle, panel;
     private WindowManager.LayoutParams handleLp, panelLp;
     private View handleDot;
+    private View headView;
+    private ToneGenerator toneGen;
+    private boolean smartCoolOn = false;
+    private boolean invertOn = false;
 
     private int mode = 0;
     private int page = 0;
@@ -277,8 +287,18 @@ public class OverlayPanel {
             panelLp = new WindowManager.LayoutParams(
                     panelWidth(), panelHeight(), wtype, wflags, PixelFormat.TRANSLUCENT);
             panelLp.gravity = Gravity.TOP | Gravity.START;
-            panelLp.x = dp(14);
-            panelLp.y = dp(14);
+            int px = dp(14), py = dp(14);
+            try {
+                SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                px = sp.getInt("panel_x", px);
+                py = sp.getInt("panel_y", py);
+            } catch (Throwable ignored) {}
+            int sw2 = ctx.getResources().getDisplayMetrics().widthPixels;
+            int sh2 = ctx.getResources().getDisplayMetrics().heightPixels;
+            px = Math.max(0, Math.min(Math.max(0, sw2 - panelWidth()), px));
+            py = Math.max(0, Math.min(Math.max(0, sh2 - panelHeight()), py));
+            panelLp.x = px;
+            panelLp.y = py;
             if (Build.VERSION.SDK_INT >= 28) {
                 try {
                     panelLp.layoutInDisplayCutoutMode =
@@ -306,11 +326,11 @@ public class OverlayPanel {
     private int panelHeight() {
         // مربع زي XBOOST: بعيد عن حواف الشاشة ومش لازق فيها
         int sh = ctx.getResources().getDisplayMetrics().heightPixels;
-        if (landscape()) return Math.max(dp(200), sh - dp(28));
-        int h = (int) (sh * 0.74);
-        int cap = sh - dp(44);
+        if (landscape()) return Math.max(dp(200), sh - dp(80));
+        int h = (int) (sh * 0.72);
+        int cap = sh - dp(60);
         if (h > cap) h = cap;
-        int min = Math.min(dp(360), sh - dp(28));
+        int min = Math.min(dp(340), sh - dp(60));
         if (h < min) h = min;
         return h;
     }
@@ -323,6 +343,7 @@ public class OverlayPanel {
             refreshQuickRow();
             showPage(page);
             updateClock();
+            playOpenSound();
             ui.removeCallbacks(clockTick);
             ui.postDelayed(clockTick, 20000);
         } catch (Throwable ignored) {}
@@ -356,6 +377,13 @@ public class OverlayPanel {
             ui.postDelayed(this, 20000);
         }
     };
+
+    private void playOpenSound() {
+        try {
+            if (toneGen == null) toneGen = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 70);
+            toneGen.startTone(ToneGenerator.TONE_PROP_BEEP, 120);
+        } catch (Throwable ignored) {}
+    }
 
     private void updateClock() {
         if (tvClock == null) return;
@@ -394,6 +422,7 @@ public class OverlayPanel {
 
         // الهيدر: اللوجو + الساعة + إغلاق
         LinearLayout head = new LinearLayout(ctx);
+        headView = head;
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView logo = tv("ALSHER AI", 14, accent2(), true);
@@ -410,6 +439,53 @@ public class OverlayPanel {
             public void onClick(View v) { close(); }
         });
         head.addView(close, lp(WRAP, WRAP));
+        head.setOnTouchListener(new View.OnTouchListener() {
+            float downX, downY;
+            int startX, startY;
+            boolean moved;
+            public boolean onTouch(View v, MotionEvent e) {
+                if (panelLp == null || wm == null) return false;
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        if (e.getX() >= close.getX() && e.getX() <= close.getX() + close.getWidth()
+                                && e.getY() >= close.getY() && e.getY() <= close.getY() + close.getHeight()) return false;
+                        downX = e.getRawX();
+                        downY = e.getRawY();
+                        startX = panelLp.x;
+                        startY = panelLp.y;
+                        moved = false;
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        float dx = e.getRawX() - downX;
+                        float dy = e.getRawY() - downY;
+                        if (!moved && (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6))) moved = true;
+                        if (moved) {
+                            int sw = ctx.getResources().getDisplayMetrics().widthPixels;
+                            int sh = ctx.getResources().getDisplayMetrics().heightPixels;
+                            int maxX = Math.max(0, sw - panel.getWidth());
+                            int maxY = Math.max(0, sh - panel.getHeight());
+                            panelLp.x = Math.max(0, Math.min(maxX, startX + (int) dx));
+                            panelLp.y = Math.max(0, Math.min(maxY, startY + (int) dy));
+                            try { wm.updateViewLayout(panel, panelLp); } catch (Throwable ignored) {}
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        if (moved) {
+                            try {
+                                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                                        .putInt("panel_x", panelLp.x)
+                                        .putInt("panel_y", panelLp.y).apply();
+                            } catch (Throwable ignored) {}
+                        } else {
+                            // click pass-through: let children handle
+                            v.performClick();
+                        }
+                        return true;
+                }
+                return false;
+            }
+        });
         content.addView(head, lp(MATCH, WRAP));
 
         // سكرول لكل الصفحات
@@ -653,6 +729,62 @@ public class OverlayPanel {
         brightRow = br;
         brightRow.setVisibility(View.GONE);
         pg.addView(br, lp(MATCH, WRAP));
+
+        pg.addView(divider());
+
+        // ميزات إضافية: تبريد ذكي، عكس الألوان، HD، HDR، تحسين، MAGIK
+        HorizontalScrollView fs = new HorizontalScrollView(ctx);
+        fs.setHorizontalScrollBarEnabled(false);
+        fs.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout frow = new LinearLayout(ctx);
+        frow.setOrientation(LinearLayout.HORIZONTAL);
+        frow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        fs.addView(frow);
+        String[] ficons = {"❄", "🎨", "📺", "🌈", "✨", "🎮"};
+        String[] fnames = {"تبريد ذكي", "عكس الألوان", "HD", "HDR", "تحسين", "MAGIK"};
+        for (int i = 0; i < ficons.length; i++) {
+            final int idx = i;
+            LinearLayout item = new LinearLayout(ctx);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER);
+            item.setPadding(dp(2), dp(2), dp(2), dp(2));
+            FrameLayout tile = iconTile(44, 13);
+            TextView ic = tv(ficons[i], 17, 0xFFE5EDF8, false);
+            ic.setGravity(Gravity.CENTER);
+            tile.addView(ic, new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER));
+            item.addView(tile, lp(dp(44), dp(44)));
+            TextView lb = tv(fnames[i], 7.5f, 0xFFAAB4C5, false);
+            lb.setGravity(Gravity.CENTER);
+            lb.setMaxLines(1);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(WRAP, WRAP);
+            blp.topMargin = dp(3);
+            item.addView(lb, blp);
+            item.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (idx == 0) {
+                        smartCoolOn = !smartCoolOn;
+                        cb.onSmartCool(smartCoolOn);
+                        lb.setText(smartCoolOn ? "إيقاف التبريد" : "تبريد ذكي");
+                    } else if (idx == 1) {
+                        invertOn = !invertOn;
+                        cb.onColorInvert(invertOn);
+                    } else if (idx == 2) {
+                        cb.onGraphics("hd");
+                    } else if (idx == 3) {
+                        cb.onGraphics("hdr");
+                    } else if (idx == 4) {
+                        cb.onGraphics("enhance");
+                    } else {
+                        cb.onMagik();
+                    }
+                }
+            });
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(62), WRAP);
+            alp.leftMargin = dp(3);
+            alp.rightMargin = dp(3);
+            frow.addView(item, alp);
+        }
+        pg.addView(fs, lp(MATCH, WRAP));
 
         return pg;
     }

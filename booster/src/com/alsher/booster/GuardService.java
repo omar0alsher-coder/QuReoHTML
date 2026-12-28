@@ -78,6 +78,7 @@ public class GuardService extends VpnService {
     private long lastCpuTotal = -1, lastCpuIdle = -1;
     private long lastFgAt = 0, lastStatsAt = 0;
     private volatile boolean recording = false;
+    private volatile boolean coolingMode = false;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -226,6 +227,10 @@ public class GuardService extends VpnService {
                 }
                 public void onStop() { shutdown(); }
                 public void onKillApps(String[] pkgs) { doStopApps(pkgs); }
+                public void onSmartCool(boolean enable) { doSmartCool(enable); }
+                public void onColorInvert(boolean enable) { doColorInvert(enable); }
+                public void onGraphics(String mode) { doGraphics(mode); }
+                public void onMagik() { toastUi("MAGIK BOUTIN: التحكم بأزرار الصوت قيد التطوير"); }
             });
             overlay.show();
         } catch (Throwable t) {
@@ -289,6 +294,62 @@ public class GuardService extends VpnService {
                     }
                 } catch (Throwable ignored) {}
                 toastUi(ok ? "تم تنظيف الذاكرة" : "تم تفريغ الذاكرة (" + n + " تطبيق)");
+            }
+        }).start();
+    }
+
+    private void doSmartCool(final boolean enable) {
+        coolingMode = enable;
+        new Thread(new Runnable() {
+            public void run() {
+                if (enable) {
+                    doClean();
+                    try { Thread.sleep(300); } catch (Throwable ignored) {}
+                    // إيقاف جميع التطبيقات في الخلفية (ما عدا ببجي والتطبيق)
+                    try {
+                        ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                        List<ApplicationInfo> apps = getPackageManager().getInstalledApplications(0);
+                        List<String> pkgs = new ArrayList<String>();
+                        for (ApplicationInfo ai : apps) {
+                            if (ai == null || ai.packageName == null) continue;
+                            if (ai.packageName.equals(getPackageName()) || isGame(ai.packageName)) continue;
+                            pkgs.add(ai.packageName);
+                        }
+                        doStopApps(pkgs.toArray(new String[0]));
+                    } catch (Throwable ignored) {}
+                    toastUi("تم تفعيل التبريد الذكي");
+                } else {
+                    toastUi("تم إيقاف التبريد الذكي");
+                }
+            }
+        }).start();
+    }
+
+    private void doColorInvert(boolean enable) {
+        new Thread(new Runnable() {
+            public void run() {
+                if (!Shell.available()) { toastUi("عكس الألوان محتاج روت أو شيزوكو"); return; }
+                String v = enable ? "1" : "0";
+                Shell.exec("settings put secure accessibility_display_inversion_enabled " + v, 3000);
+                toastUi(enable ? "تم تفعيل عكس الألوان" : "تم إيقاف عكس الألوان");
+            }
+        }).start();
+    }
+
+    private void doGraphics(String mode) {
+        new Thread(new Runnable() {
+            public void run() {
+                if (!Shell.available()) { toastUi("تحسين الرسوميات محتاج روت أو شيزوكو"); return; }
+                if ("hd".equals(mode)) {
+                    Shell.exec("settings put system screen_resolution 1080x2400 2>/dev/null; echo ok", 2500);
+                    toastUi("تم طلب وضع HD (إذا دعم الجهاز)");
+                } else if ("hdr".equals(mode)) {
+                    Shell.exec("settings put system hdr_enable 1 2>/dev/null; settings put secure hdr_enable 1 2>/dev/null; echo ok", 2500);
+                    toastUi("تم طلب وضع HDR (إذا دعم الجهاز)");
+                } else {
+                    Shell.exec("settings put global debug.hwui.force_msaa 0 2>/dev/null; echo ok", 2500);
+                    toastUi("تم تطبيق تحسين الرسوميات");
+                }
             }
         }).start();
     }
@@ -475,10 +536,17 @@ public class GuardService extends VpnService {
                         lastPing = Ping.measure(GuardService.this);
                         lastPingAt = t0;
                     }
-                    lastTemp = temperature();
-                    int[] cg = cpuGpu();
-                    cpuPct = cg[0];
-                    gpuPct = cg[1];
+                    if (coolingMode) {
+                        lastFps = -1;
+                        cpuPct = -1;
+                        gpuPct = -1;
+                        lastTemp = temperature();
+                    } else {
+                        lastTemp = temperature();
+                        int[] cg = cpuGpu();
+                        cpuPct = cg[0];
+                        gpuPct = cg[1];
+                    }
                     OverlayPanel op = overlay;
                     if (op != null) op.update(lastFps, lastTemp, cpuPct, gpuPct, fpsStatus);
                     long spent = System.currentTimeMillis() - t0;
@@ -494,6 +562,11 @@ public class GuardService extends VpnService {
             public void run() {
                 while (metricRun) {
                     long t0 = System.currentTimeMillis();
+                    if (coolingMode) {
+                        lastFps = -1;
+                        try { Thread.sleep(2000); } catch (InterruptedException e) { break; }
+                        continue;
+                    }
                     lastFps = readFps();
                     OverlayPanel op = overlay;
                     if (op != null) op.update(lastFps, lastTemp, cpuPct, gpuPct, fpsStatus);
