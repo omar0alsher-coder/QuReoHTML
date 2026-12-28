@@ -236,7 +236,7 @@ public class SplashActivity extends Activity {
             // إصدار
             pSub.setTextSize(Math.min(w, h) * 0.026f);
             pSub.setColor(0xFF7C8FAE);
-            c.drawText("ALsher Booster 1.9", cx, h - dp2(18), pSub);
+            c.drawText("ALsher Booster 1.10", cx, h - dp2(18), pSub);
         }
 
         private int dp2(int v) {

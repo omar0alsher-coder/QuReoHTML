@@ -90,6 +90,8 @@ public class OverlayPanel {
     private WindowManager.LayoutParams handleLp, panelLp;
     private View handleDot;
     private View headView;
+    private LinearLayout sideRail;
+    private boolean sideHidden = false;
     private ToneGenerator toneGen;
     private boolean smartCoolOn = false;
     private boolean invertOn = false;
@@ -324,13 +326,13 @@ public class OverlayPanel {
     }
 
     private int panelHeight() {
-        // مربع زي XBOOST: بعيد عن حواف الشاشة ومش لازق فيها
+        // مربع مضغوط: قصير عشان لا يمتد للأسفل ويغطي أزرار اللعب
         int sh = ctx.getResources().getDisplayMetrics().heightPixels;
-        if (landscape()) return Math.max(dp(200), sh - dp(80));
-        int h = (int) (sh * 0.72);
-        int cap = sh - dp(60);
+        if (landscape()) return Math.max(dp(220), Math.min(sh - dp(120), (int)(sh * 0.78)));
+        int h = (int) (sh * 0.62);
+        int cap = sh - dp(80);
         if (h > cap) h = cap;
-        int min = Math.min(dp(340), sh - dp(60));
+        int min = Math.min(dp(300), sh - dp(80));
         if (h < min) h = min;
         return h;
     }
@@ -513,11 +515,11 @@ public class OverlayPanel {
         content.addView(sc, scLp);
 
         // الشريط الجانبي (على يمين اللوحة مع RTL)
-        LinearLayout rail = new LinearLayout(ctx);
-        rail.setOrientation(LinearLayout.VERTICAL);
-        rail.setGravity(Gravity.CENTER_HORIZONTAL);
-        rail.setPadding(dp(4), dp(14), dp(4), dp(10));
-        rail.setBackground(round(0x0DFFFFFF, 20, 0, 0));
+        sideRail = new LinearLayout(ctx);
+        sideRail.setOrientation(LinearLayout.VERTICAL);
+        sideRail.setGravity(Gravity.CENTER_HORIZONTAL);
+        sideRail.setPadding(dp(4), dp(14), dp(4), dp(10));
+        sideRail.setBackground(round(0x0DFFFFFF, 20, 0, 0));
         for (int i = 0; i < 5; i++) {
             final int idx = i;
             LinearLayout item = new LinearLayout(ctx);
@@ -539,20 +541,20 @@ public class OverlayPanel {
             LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(MATCH, WRAP);
             ilp.topMargin = dp(2);
             ilp.bottomMargin = dp(2);
-            rail.addView(item, ilp);
+            sideRail.addView(item, ilp);
             railBoxes[i] = item;
             railLabels[i] = name;
         }
         View rsp = new View(ctx);
-        rail.addView(rsp, lp(1, 0, 1f));
+        sideRail.addView(rsp, lp(1, 0, 1f));
         TextView stop = tv("⏻", 17, 0xFF94A3B8, false);
         stop.setGravity(Gravity.CENTER);
         stop.setPadding(dp(8), dp(8), dp(8), dp(8));
         stop.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { cb.onStop(); }
         });
-        rail.addView(stop, lp(dp(40), dp(40)));
-        root.addView(rail, lp(dp(66), MATCH));
+        sideRail.addView(stop, lp(dp(40), dp(40)));
+        root.addView(sideRail, lp(dp(66), MATCH));
 
         applyMode();
         showPage(0);
@@ -605,6 +607,64 @@ public class OverlayPanel {
         stLp.topMargin = dp(2);
         pg.addView(tvStatus, stLp);
 
+        // ميزات سريعة (تبريد، عكس، رسوميات، إخفاء) — في الأعلى لسهولة الوصول أثناء اللعب
+        HorizontalScrollView fsTop = new HorizontalScrollView(ctx);
+        fsTop.setHorizontalScrollBarEnabled(false);
+        fsTop.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout frowTop = new LinearLayout(ctx);
+        frowTop.setOrientation(LinearLayout.HORIZONTAL);
+        frowTop.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        fsTop.addView(frowTop);
+        String[] ficonsTop = {"❄", "🎨", "📺", "🌈", "✨", "🎮", "👁"};
+        String[] fnamesTop = {"تبريد ذكي", "عكس الألوان", "HD", "HDR", "تحسين", "MAGIK", "إخفاء"};
+        for (int i = 0; i < ficonsTop.length; i++) {
+            final int idx = i;
+            LinearLayout item = new LinearLayout(ctx);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER);
+            item.setPadding(dp(2), dp(2), dp(2), dp(2));
+            FrameLayout tile = iconTile(40, 12);
+            TextView ic = tv(ficonsTop[i], 15, 0xFFE5EDF8, false);
+            ic.setGravity(Gravity.CENTER);
+            tile.addView(ic, new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER));
+            item.addView(tile, lp(dp(40), dp(40)));
+            TextView lb = tv(fnamesTop[i], 7f, 0xFFAAB4C5, false);
+            lb.setGravity(Gravity.CENTER);
+            lb.setMaxLines(1);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(WRAP, WRAP);
+            blp.topMargin = dp(2);
+            item.addView(lb, blp);
+            item.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (idx == 0) {
+                        smartCoolOn = !smartCoolOn;
+                        cb.onSmartCool(smartCoolOn);
+                        lb.setText(smartCoolOn ? "إيقاف" : "تبريد");
+                    } else if (idx == 1) {
+                        invertOn = !invertOn;
+                        cb.onColorInvert(invertOn);
+                    } else if (idx == 2) {
+                        cb.onGraphics("hd");
+                    } else if (idx == 3) {
+                        cb.onGraphics("hdr");
+                    } else if (idx == 4) {
+                        cb.onGraphics("enhance");
+                    } else if (idx == 5) {
+                        cb.onMagik();
+                    } else {
+                        sideHidden = !sideHidden;
+                        if (sideRail != null) sideRail.setVisibility(sideHidden ? View.GONE : View.VISIBLE);
+                        lb.setText(sideHidden ? "إظهار" : "إخفاء");
+                    }
+                }
+            });
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(56), WRAP);
+            alp.leftMargin = dp(3);
+            alp.rightMargin = dp(3);
+            frowTop.addView(item, alp);
+        }
+        pg.addView(fsTop, lp(MATCH, WRAP));
+
         // دوائر CPU و GPU
         LinearLayout gauges = new LinearLayout(ctx);
         gauges.setOrientation(LinearLayout.HORIZONTAL);
@@ -614,10 +674,10 @@ public class OverlayPanel {
         gaugeCpu.setLabel("CPU");
         gaugeGpu = new GaugeView(ctx);
         gaugeGpu.setLabel("GPU");
-        LinearLayout.LayoutParams g1 = new LinearLayout.LayoutParams(0, dp(120), 1f);
+        LinearLayout.LayoutParams g1 = new LinearLayout.LayoutParams(0, dp(80), 1f);
         g1.leftMargin = dp(2);
         g1.rightMargin = dp(2);
-        LinearLayout.LayoutParams g2 = new LinearLayout.LayoutParams(0, dp(120), 1f);
+        LinearLayout.LayoutParams g2 = new LinearLayout.LayoutParams(0, dp(80), 1f);
         g2.leftMargin = dp(2);
         g2.rightMargin = dp(2);
         gauges.addView(gaugeCpu, g1);
@@ -729,62 +789,6 @@ public class OverlayPanel {
         brightRow = br;
         brightRow.setVisibility(View.GONE);
         pg.addView(br, lp(MATCH, WRAP));
-
-        pg.addView(divider());
-
-        // ميزات إضافية: تبريد ذكي، عكس الألوان، HD، HDR، تحسين، MAGIK
-        HorizontalScrollView fs = new HorizontalScrollView(ctx);
-        fs.setHorizontalScrollBarEnabled(false);
-        fs.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        LinearLayout frow = new LinearLayout(ctx);
-        frow.setOrientation(LinearLayout.HORIZONTAL);
-        frow.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        fs.addView(frow);
-        String[] ficons = {"❄", "🎨", "📺", "🌈", "✨", "🎮"};
-        String[] fnames = {"تبريد ذكي", "عكس الألوان", "HD", "HDR", "تحسين", "MAGIK"};
-        for (int i = 0; i < ficons.length; i++) {
-            final int idx = i;
-            LinearLayout item = new LinearLayout(ctx);
-            item.setOrientation(LinearLayout.VERTICAL);
-            item.setGravity(Gravity.CENTER);
-            item.setPadding(dp(2), dp(2), dp(2), dp(2));
-            FrameLayout tile = iconTile(44, 13);
-            TextView ic = tv(ficons[i], 17, 0xFFE5EDF8, false);
-            ic.setGravity(Gravity.CENTER);
-            tile.addView(ic, new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER));
-            item.addView(tile, lp(dp(44), dp(44)));
-            TextView lb = tv(fnames[i], 7.5f, 0xFFAAB4C5, false);
-            lb.setGravity(Gravity.CENTER);
-            lb.setMaxLines(1);
-            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(WRAP, WRAP);
-            blp.topMargin = dp(3);
-            item.addView(lb, blp);
-            item.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    if (idx == 0) {
-                        smartCoolOn = !smartCoolOn;
-                        cb.onSmartCool(smartCoolOn);
-                        lb.setText(smartCoolOn ? "إيقاف التبريد" : "تبريد ذكي");
-                    } else if (idx == 1) {
-                        invertOn = !invertOn;
-                        cb.onColorInvert(invertOn);
-                    } else if (idx == 2) {
-                        cb.onGraphics("hd");
-                    } else if (idx == 3) {
-                        cb.onGraphics("hdr");
-                    } else if (idx == 4) {
-                        cb.onGraphics("enhance");
-                    } else {
-                        cb.onMagik();
-                    }
-                }
-            });
-            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(62), WRAP);
-            alp.leftMargin = dp(3);
-            alp.rightMargin = dp(3);
-            frow.addView(item, alp);
-        }
-        pg.addView(fs, lp(MATCH, WRAP));
 
         return pg;
     }
