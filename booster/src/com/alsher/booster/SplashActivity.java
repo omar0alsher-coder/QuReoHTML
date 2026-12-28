@@ -3,221 +3,244 @@ package com.alsher.booster;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.SweepGradient;
-import android.graphics.Typeface;
+import android.media.MediaPlayer;
+import android.os.Build;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.os.SystemClock;
 import android.view.View;
+import android.view.Window;
 import android.view.WindowManager;
+import android.widget.ImageView;
 
 /**
- * شاشة البداية (Splash): لوجو ALSHER BOOSTER مع حلقة متوهجة وبرق وشريط تحميل،
- * وبعد ثانيتين تفتح الواجهة الرئيسية.
+ * شاشة بداية (Splash) متحركة مع صوت: خلفية متدرجة + توهج أزرق + حلقة دوارة +
+ * برق + اسم التطبيق + شعار "ألعاب قوية جدًا" + شريط تحميل. المدة 2000ms.
  */
 public class SplashActivity extends Activity {
 
     private static final long DURATION = 2000L;
-    private SplashView view;
-    private final Handler h = new Handler(Looper.getMainLooper());
-    private boolean left = false;
+    private MediaPlayer player;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        try {
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                    | WindowManager.LayoutParams.FLAG_FULLSCREEN);
-            getWindow().setStatusBarColor(0xFF05070D);
-            getWindow().setNavigationBarColor(0xFF05070D);
-        } catch (Throwable ignored) {}
-        view = new SplashView(this);
-        setContentView(view);
-        h.postDelayed(new Runnable() {
-            public void run() { go(); }
-        }, DURATION);
+        // شيل الخط الأسود عند الكاميرا: خلي الـ Splash يمتد على كامل الشاشة (حتى مناطق cutout)
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        Window w = getWindow();
+        w.setBackgroundDrawableResource(android.R.color.black);
+        if (Build.VERSION.SDK_INT >= 28) {
+            try {
+                WindowManager.LayoutParams lp = w.getAttributes();
+                lp.layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                w.setAttributes(lp);
+            } catch (Throwable ignored) {}
+        }
+        if (Build.VERSION.SDK_INT >= 21) {
+            w.setStatusBarColor(Color.TRANSPARENT);
+            w.setNavigationBarColor(Color.TRANSPARENT);
+        }
+        View decor = w.getDecorView();
+        int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+        decor.setSystemUiVisibility(flags);
+
+        setContentView(new SplashView(this));
+        playSound();
+        new Thread(new Runnable() {
+            public void run() {
+                try { Thread.sleep(DURATION); } catch (InterruptedException ignored) {}
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        try {
+                            Intent i = new Intent(SplashActivity.this, MainActivity.class);
+                            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                                    | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                            startActivity(i);
+                            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+                            finish();
+                        } catch (Throwable ignored) {}
+                    }
+                });
+            }
+        }).start();
     }
 
-    private void go() {
-        if (left || isFinishing()) return;
-        left = true;
+    private void playSound() {
         try {
-            startActivity(new Intent(SplashActivity.this, MainActivity.class));
+            player = MediaPlayer.create(this, R.raw.splash);
+            if (player != null) {
+                player.setVolume(0.9f, 0.9f);
+                player.start();
+            }
         } catch (Throwable ignored) {}
-        try { overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out); } catch (Throwable ignored) {}
-        finish();
     }
 
     @Override
     protected void onDestroy() {
-        h.removeCallbacksAndMessages(null);
-        if (view != null) view.stop();
         super.onDestroy();
+        if (player != null) {
+            try { player.release(); } catch (Throwable ignored) {}
+            player = null;
+        }
     }
 
-    static class SplashView extends View {
+    /** View مخصص (Canvas) لرسم شاشة البداية. */
+    private static class SplashView extends View {
+        private final Paint pBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pHalo = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pRing = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pCore = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pBolt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pText = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pSub = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pBar = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint pTrack = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint title = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint sub = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint boltPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path bolt = new Path();
-        private final Path clip = new Path();
+        private float t = 0f;
+        private final long start = System.currentTimeMillis();
+        private final float[] sparkX;
+        private final float[] sparkY;
+        private final float[] sparkA;
 
-        private long startAt;
-        private boolean running = false;
-
-        SplashView(Activity a) {
-            super(a);
-            stroke.setStyle(Paint.Style.STROKE);
-            stroke.setStrokeCap(Paint.Cap.ROUND);
-            fill.setStyle(Paint.Style.FILL);
-            text.setStyle(Paint.Style.FILL);
-            title.setTextAlign(Paint.Align.CENTER);
-            title.setTypeface(Typeface.DEFAULT_BOLD);
-            title.setLetterSpacing(0.14f);
-            sub.setTextAlign(Paint.Align.CENTER);
-            bar.setStyle(Paint.Style.FILL);
-            boltPaint.setStyle(Paint.Style.FILL);
-            try { setLayerType(View.LAYER_TYPE_SOFTWARE, null); } catch (Throwable ignored) {}
-            startAt = SystemClock.uptimeMillis();
-            running = true;
-        }
-
-        void stop() {
-            running = false;
-        }
-
-        private float dp(float v) {
-            return v * getResources().getDisplayMetrics().density;
-        }
-
-        private static int withAlpha(int color, int alpha) {
-            return (color & 0x00FFFFFF) | ((alpha & 0xFF) << 24);
+        SplashView(android.content.Context c) {
+            super(c);
+            pBg.setStyle(Paint.Style.FILL);
+            pHalo.setStyle(Paint.Style.FILL);
+            pRing.setStyle(Paint.Style.STROKE);
+            pRing.setStrokeWidth(6f);
+            pRing.setStrokeCap(Paint.Cap.ROUND);
+            pCore.setStyle(Paint.Style.FILL);
+            pBolt.setStyle(Paint.Style.FILL);
+            pText.setColor(Color.WHITE);
+            pText.setTextAlign(Paint.Align.CENTER);
+            pText.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            pSub.setColor(0xFFB8C4E0);
+            pSub.setTextAlign(Paint.Align.CENTER);
+            pBar.setStyle(Paint.Style.FILL);
+            pTrack.setStyle(Paint.Style.FILL);
+            pTrack.setColor(0x33FFFFFF);
+            java.util.Random r = new java.util.Random(42);
+            sparkX = new float[28];
+            sparkY = new float[28];
+            sparkA = new float[28];
+            for (int i = 0; i < 28; i++) {
+                sparkX[i] = r.nextFloat();
+                sparkY[i] = r.nextFloat();
+                sparkA[i] = r.nextFloat() * 360f;
+            }
+            new Thread(new Runnable() {
+                public void run() {
+                    while (true) {
+                        long now = System.currentTimeMillis();
+                        t = (now - start) / (float) DURATION;
+                        if (t > 1f) t = 1f;
+                        postInvalidate();
+                        if (t >= 1f) break;
+                        try { Thread.sleep(16); } catch (InterruptedException ignored) {}
+                    }
+                }
+            }).start();
         }
 
         @Override
-        protected void onDraw(Canvas cv) {
-            long now = SystemClock.uptimeMillis();
-            float w = getWidth(), h = getHeight();
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
-            float t = Math.min(1f, (now - startAt) / (float) DURATION);
-            float ease = 1f - (1f - t) * (1f - t);
-            float cx = w / 2f;
-            float cy = h * 0.40f;
-            float R = Math.min(w, h) * 0.21f;
+            // خلفية متدرجة (أزرق داكن -> أزرق)
+            pBg.setShader(new LinearGradient(0, 0, w, h,
+                    new int[]{0xFF05070D, 0xFF0A1230, 0xFF0F1B4A, 0xFF05070D},
+                    new float[]{0f, 0.35f, 0.7f, 1f}, Shader.TileMode.CLAMP));
+            c.drawRect(0, 0, w, h, pBg);
 
-            // خلفية غامقة بتدرج
-            fill.setShader(new LinearGradient(0, 0, 0, h,
-                    new int[]{0xFF081A36, 0xFF050912, 0xFF020409}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
-            cv.drawRect(0, 0, w, h, fill);
+            float cx = w / 2f, cy = h * 0.42f;
+            float R = Math.min(w, h) * 0.26f;
 
-            // توهج أزرق في النص
-            fill.setShader(new RadialGradient(cx, cy, R * 3.4f,
-                    new int[]{0x662BC8FF, 0x333B82F6, 0x00000000}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
-            cv.drawCircle(cx, cy, R * 3.4f, fill);
-            fill.setShader(null);
+            // توهج أزرق (radial)
+            pHalo.setShader(new RadialGradient(cx, cy, R * 2.2f,
+                    new int[]{0x663B82F6, 0x221D4ED8, 0x00000000},
+                    new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, R * 2.2f, pHalo);
 
-            float scale = 0.86f + 0.14f * ease;
-            float appear = Math.min(1f, t / 0.28f);
-
-            // حلقة دوارة متوهجة
-            int cyan = 0xFF2BC8FF, violet = 0xFF7C5CFF, ice = 0xFFB8F1FF;
-            float ringR = R * scale;
-            float rot = (now - startAt) * 0.22f;
-            stroke.setStrokeWidth(dp(3.2f));
-            SweepGradient sg = new SweepGradient(cx, cy, new int[]{withAlpha(cyan, 0), cyan, violet, withAlpha(violet, 0)}, null);
-            android.graphics.Matrix m = new android.graphics.Matrix();
-            m.setRotate(rot, cx, cy);
-            sg.setLocalMatrix(m);
-            stroke.setShader(sg);
-            android.graphics.RectF oval = new android.graphics.RectF(cx - ringR, cy - ringR, cx + ringR, cy + ringR);
-            cv.drawArc(oval, -90f + rot, 300f, false, stroke);
-
-            // هالة تحت الحلقة
-            stroke.setShader(null);
-            stroke.setStrokeWidth(dp(11f));
-            stroke.setColor(withAlpha(cyan, (int) (40 * appear)));
-            cv.drawCircle(cx, cy, ringR, stroke);
-
-            // حلقة خلفية رفيعة
-            stroke.setStrokeWidth(dp(1.4f));
-            stroke.setColor(0x22FFFFFF);
-            cv.drawCircle(cx, cy, ringR, stroke);
+            // حلقة دوارة (SweepGradient)
+            pRing.setShader(new SweepGradient(cx, cy,
+                    new int[]{0x003B82F6, 0xFF3B82F6, 0xFF22C55E, 0xFF3B82F6, 0x003B82F6},
+                    new float[]{0f, 0.25f, 0.5f, 0.75f, 1f}));
+            c.save();
+            c.rotate(t * 360f * 1.6f + 30f, cx, cy);
+            c.drawCircle(cx, cy, R, pRing);
+            c.restore();
 
             // قرص داخلي
-            fill.setColor(0xFF0A1526);
-            cv.drawCircle(cx, cy, ringR - dp(7f), fill);
-            fill.setColor(withAlpha(cyan, (int) (26 * appear)));
-            cv.drawCircle(cx, cy, ringR - dp(7f), fill);
-            fill.setColor(0xFF0A1526);
-            cv.drawCircle(cx, cy, ringR - dp(9f), fill);
+            pCore.setShader(new RadialGradient(cx, cy, R * 0.72f,
+                    new int[]{0xFF1E3A8A, 0xFF0B1020}, new float[]{0f, 1f}, Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, R * 0.72f, pCore);
 
-            // البرق في النص
-            float bs = ringR * 0.52f * (0.9f + 0.1f * appear);
-            bolt.reset();
-            float[][] pts = {
-                    {0.18f, -1.00f}, {-0.62f, 0.12f}, {-0.06f, 0.12f},
-                    {-0.24f, 1.00f}, {0.62f, -0.14f}, {0.06f, -0.14f}
-            };
-            for (int i = 0; i < pts.length; i++) {
-                float px = cx + pts[i][0] * bs;
-                float py = cy + pts[i][1] * bs;
-                if (i == 0) bolt.moveTo(px, py);
-                else bolt.lineTo(px, py);
-            }
+            // برق متوهج
+            pBolt.setColor(0xFFFFFFFF);
+            pBolt.setAlpha((int) (180 + 60 * Math.sin(t * Math.PI * 6)));
+            float s = R * 0.45f;
+            android.graphics.Path bolt = new android.graphics.Path();
+            bolt.moveTo(cx - s * 0.25f, cy - s * 1.1f);
+            bolt.lineTo(cx + s * 0.15f, cy - s * 0.15f);
+            bolt.lineTo(cx - s * 0.05f, cy - s * 0.15f);
+            bolt.lineTo(cx + s * 0.3f, cy + s * 1.1f);
+            bolt.lineTo(cx - s * 0.1f, cy + s * 0.2f);
+            bolt.lineTo(cx + s * 0.05f, cy + s * 0.2f);
             bolt.close();
-            boltPaint.setShader(new LinearGradient(cx, cy - bs, cx, cy + bs,
-                    new int[]{withAlpha(ice, (int) (255 * appear)), withAlpha(cyan, (int) (255 * appear)),
-                            withAlpha(violet, (int) (255 * appear))},
-                    new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
-            // توهج البرق
-            boltPaint.setShadowLayer(dp(10f), 0, 0, withAlpha(cyan, (int) (140 * appear)));
-            cv.drawPath(bolt, boltPaint);
-            boltPaint.clearShadowLayer();
-            boltPaint.setShader(null);
+            c.drawPath(bolt, pBolt);
 
-            // العنوان
-            float ta = Math.min(1f, Math.max(0f, (t - 0.12f) / 0.28f));
-            title.setColor(withAlpha(0xFFFFFFFF, (int) (255 * ta)));
-            title.setTextSize(R * 0.40f);
-            cv.drawText("ALSHER BOOSTER", cx + R * 0.40f * 0.07f, cy + R * 1.92f, title);
+            // شرارات (توهجات صغيرة)
+            for (int i = 0; i < sparkX.length; i++) {
+                float x = sparkX[i] * w;
+                float y = sparkY[i] * h;
+                float a = sparkA[i] + t * 200f;
+                float rr = 1.5f + (float) Math.sin((t * 4 + i) * 2) * 1.0f;
+                pBolt.setAlpha((int) (60 + 80 * Math.sin((t * 3 + i) * 1.7)));
+                c.drawCircle(x, y, rr, pBolt);
+            }
 
-            // نقطة توهج حوالين العنوان
-            sub.setTypeface(Typeface.DEFAULT_BOLD);
-            sub.setColor(withAlpha(cyan, (int) (255 * ta)));
-            sub.setTextSize(R * 0.26f);
-            cv.drawText("ألعاب قوية جدًا 🔥", cx, cy + R * 2.34f, sub);
+            // عنوان
+            pText.setTextSize(Math.min(w, h) * 0.072f);
+            c.drawText("ALSHER BOOSTER", cx, cy + R * 1.35f + pText.getTextSize(), pText);
 
-            text.setColor(withAlpha(0xFF8FA3C8, (int) (255 * ta)));
-            text.setTextSize(R * 0.17f);
-            cv.drawText("تسريع • منع تطبيقات • قياس حقيقي", cx, cy + R * 2.68f, text);
+            pSub.setTextSize(Math.min(w, h) * 0.042f);
+            pSub.setColor(0xFFFFB020);
+            c.drawText("ألعاب قوية جدًا  🔥", cx, cy + R * 1.35f + pText.getTextSize() + pSub.getTextSize() + dp2(6), pSub);
 
-            // شريط التحميل
-            float bw = Math.min(w * 0.62f, R * 3.6f);
-            float bh = dp(4f);
-            float by = h * 0.88f;
-            bar.setColor(0x22FFFFFF);
-            android.graphics.RectF track = new android.graphics.RectF(cx - bw / 2f, by, cx + bw / 2f, by + bh);
-            cv.drawRoundRect(track, bh / 2f, bh / 2f, bar);
-            bar.setColor(cyan);
-            android.graphics.RectF fillR = new android.graphics.RectF(cx - bw / 2f, by, cx - bw / 2f + bw * ease, by + bh);
-            if (fillR.width() > bh) cv.drawRoundRect(fillR, bh / 2f, bh / 2f, bar);
+            pSub.setColor(0xFFB8C4E0);
+            pSub.setTextSize(Math.min(w, h) * 0.032f);
+            c.drawText("تسريع • منع تطبيقات • قياس حقيقي", cx,
+                    cy + R * 1.35f + pText.getTextSize() + pSub.getTextSize() * 2 + dp2(14), pSub);
 
-            text.setTextSize(dp(10f));
-            text.setColor(0x99A7B8D0);
-            cv.drawText("ALsher Booster 1.7", cx, by + bh + dp(18f), text);
+            // شريط تحميل
+            float barW = w * 0.55f;
+            float barH = dp2(6);
+            float barX = (w - barW) / 2f;
+            float barY = h * 0.86f;
+            pTrack.setShader(null);
+            c.drawRoundRect(barX, barY, barX + barW, barY + barH, barH / 2, barH / 2, pTrack);
+            pBar.setShader(new LinearGradient(barX, barY, barX + barW * Math.min(1f, t * 1.05f), barY,
+                    new int[]{0xFF3B82F6, 0xFF22C55E}, new float[]{0f, 1f}, Shader.TileMode.CLAMP));
+            c.drawRoundRect(barX, barY, barX + barW * Math.min(1f, t * 1.05f), barY + barH, barH / 2, barH / 2, pBar);
 
-            if (running && t < 1f) postInvalidateOnAnimation();
+            // إصدار
+            pSub.setTextSize(Math.min(w, h) * 0.026f);
+            pSub.setColor(0xFF7C8FAE);
+            c.drawText("ALsher Booster 1.8", cx, h - dp2(18), pSub);
+        }
+
+        private int dp2(int v) {
+            return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
         }
     }
 }

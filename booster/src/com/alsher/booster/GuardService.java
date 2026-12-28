@@ -225,6 +225,7 @@ public class GuardService extends VpnService {
                     } catch (Throwable ignored) {}
                 }
                 public void onStop() { shutdown(); }
+                public void onKillApps(String[] pkgs) { doStopApps(pkgs); }
             });
             overlay.show();
         } catch (Throwable t) {
@@ -240,6 +241,33 @@ public class GuardService extends VpnService {
     }
 
     // ---------------- actions ----------------
+
+    private void doStopApps(final String[] pkgs) {
+        if (pkgs == null || pkgs.length == 0) { toastUi("اختار تطبيقات الأول"); return; }
+        new Thread(new Runnable() {
+            public void run() {
+                int n = 0;
+                StringBuilder cmds = new StringBuilder();
+                for (String p : pkgs) {
+                    if (p == null || p.equals(getPackageName()) || isGame(p)) continue;
+                    cmds.append("am force-stop ").append(p).append("; ");
+                    n++;
+                }
+                if (Shell.available() && cmds.length() > 0) {
+                    Shell.exec(cmds + "echo DONE", 9000);
+                }
+                int killed = 0;
+                try {
+                    ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                    for (String p : pkgs) {
+                        if (p == null || p.equals(getPackageName()) || isGame(p)) continue;
+                        try { am.killBackgroundProcesses(p); killed++; } catch (Throwable ignored) {}
+                    }
+                } catch (Throwable ignored) {}
+                toastUi("تم إيقاف " + killed + " تطبيق في الخلفية");
+            }
+        }).start();
+    }
 
     private void doClean() {
         new Thread(new Runnable() {
@@ -529,27 +557,40 @@ public class GuardService extends VpnService {
                 + "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage "
                 + "/sys/class/kgsl/kgsl-3d0/devfreq/gpu_load "
                 + "/sys/class/kgsl/kgsl-3d0/utilization "
+                + "/sys/class/kgsl/kgsl-3d0/devfreq/gpu_busy_percentage "
+                + "/sys/class/kgsl/kgsl-3d0/devfreq/gpu_utilization "
                 + "/sys/kernel/gpu/gpu_busy /sys/kernel/gpu/gpu_busy_percentage "
-                + "/sys/kernel/gpu/gpu_loading "
+                + "/sys/kernel/gpu/gpu_loading /sys/kernel/gpu/gpu_utilization "
                 + "/sys/kernel/ged/hal/gpu_utilization "
                 + "/sys/kernel/debug/ged/hal/gpu_utilization "
                 + "/sys/class/misc/mali0/device/utilisation "
                 + "/sys/devices/platform/gpu.0/load "
-                + "/sys/module/ged/parameters/gpu_loading; do "
+                + "/sys/module/ged/parameters/gpu_loading "
+                + "/sys/class/kgsl/kgsl-3d0/min_clock_mhz /sys/class/kgsl/kgsl-3d0/clock_mhz "
+                + "/sys/class/kgsl/kgsl-3d0/max_clock_mhz; do "
                 + "v=$(cat $f 2>/dev/null | tr '\\n' ' '); [ -n \"$v\" ] && echo \"L|$f|$v\"; done; echo @@F; "
                 + "for f in /sys/class/kgsl/kgsl-3d0/gpuclk /sys/class/kgsl/kgsl-3d0/max_gpuclk "
                 + "/sys/class/kgsl/kgsl-3d0/devfreq/cur_freq /sys/class/kgsl/kgsl-3d0/devfreq/max_freq "
                 + "/sys/class/devfreq/*gpu*/cur_freq /sys/class/devfreq/*gpu*/max_freq "
+                + "/sys/class/devfreq/*kgsl*/cur_freq /sys/class/devfreq/*kgsl*/max_freq "
+                + "/sys/class/devfreq/*mali*/cur_freq /sys/class/devfreq/*mali*/max_freq "
+                + "/sys/class/devfreq/*3d*/cur_freq /sys/class/devfreq/*3d*/max_freq "
                 + "/sys/kernel/gpu/gpu_freq /sys/kernel/gpu/gpu_max_clock "
-                + "/sys/kernel/ged/hal/current_freq /sys/kernel/ged/hal/max_freq; do "
-                + "v=$(cat $f 2>/dev/null | head -1); [ -n \"$v\" ] && echo \"F|$f|$v\"; done; echo @@E";
-        String out = Shell.exec(cmd, 3500);
+                + "/sys/kernel/ged/hal/current_freq /sys/kernel/ged/hal/max_freq "
+                + "/sys/class/kgsl/kgsl-3d0/clock_mhz /sys/class/kgsl/kgsl-3d0/max_clock_mhz; do "
+                + "v=$(cat $f 2>/dev/null | head -1); [ -n \"$v\" ] && echo \"F|$f|$v\"; done; echo @@D; "
+                + "for d in /sys/class/devfreq/*; do "
+                + "n=$(basename $d); c=$(cat $d/cur_freq 2>/dev/null); m=$(cat $d/max_freq 2>/dev/null); "
+                + "[ -n \"$c\" ] && echo \"D|$n|$c $m\"; done; echo @@E";
+        String out = Shell.exec(cmd, 4000);
         if (out == null) return new int[]{-1, -1};
         int gIdx = out.indexOf("@@G");
         int fIdx = out.indexOf("@@F");
+        int dIdx = out.indexOf("@@D");
         String statPart = gIdx >= 0 ? out.substring(0, gIdx) : out;
-        String loadPart = gIdx >= 0 ? out.substring(gIdx + 3, fIdx > gIdx ? fIdx : out.length()) : "";
-        String freqPart = fIdx >= 0 ? out.substring(fIdx + 3) : "";
+        String loadPart = (gIdx >= 0 && fIdx > gIdx) ? out.substring(gIdx + 3, fIdx) : "";
+        String freqPart = (fIdx >= 0 && dIdx > fIdx) ? out.substring(fIdx + 3, dIdx) : (fIdx >= 0 ? out.substring(fIdx + 3) : "");
+        String devPart = dIdx >= 0 ? out.substring(dIdx + 3) : "";
         for (String raw : statPart.split("\n")) {
             String line = raw.trim();
             if (!line.startsWith("cpu ")) continue;
@@ -593,16 +634,80 @@ public class GuardService extends VpnService {
                 String dir = sl > 0 ? path.substring(0, sl) : path;
                 long[] arr = fam.get(dir);
                 if (arr == null) { arr = new long[]{-1, -1}; fam.put(dir, arr); }
-                if (path.toLowerCase(Locale.US).contains("max")) {
+                String pl = path.toLowerCase(Locale.US);
+                if (pl.contains("max") || pl.contains("max_clock")) {
                     if (arr[1] < 0) arr[1] = v;
                 } else if (arr[0] < 0) {
                     arr[0] = v;
                 }
             }
-            for (long[] arr : fam.values()) {
-                if (arr[0] > 0 && arr[1] > 0) {
-                    gpu = (int) Math.max(0, Math.min(100, Math.round(100.0 * arr[0] / arr[1])));
-                    break;
+            // device freq fallback: pick first devfreq that looks like GPU
+            for (String raw : devPart.split("\n")) {
+                String line = raw.trim();
+                if (!line.startsWith("D|")) continue;
+                int a = line.indexOf('|'), b = line.indexOf('|', a + 1);
+                if (a < 0 || b < 0) continue;
+                String name = line.substring(a + 1, b);
+                String vals = line.substring(b + 1);
+                String[] ps = vals.trim().split("\\s+");
+                long c = firstNumber(ps.length > 0 ? ps[0] : "");
+                long m = ps.length > 1 ? firstNumber(ps[1]) : -1;
+                String nl = name.toLowerCase(Locale.US);
+                if (nl.contains("cpu") || nl.contains("ddr") || nl.contains("bus") || nl.contains("llcc")
+                        || nl.contains("mem") || nl.contains("ebi") || nl.contains("ufs")) continue;
+                if (nl.contains("gpu") || nl.contains("kgsl") || nl.contains("mali") || nl.contains("3d")
+                        || nl.contains("ged") || nl.contains("adreno")) {
+                    if (c > 0 && m > 0) {
+                        gpu = (int) Math.max(0, Math.min(100, Math.round(100.0 * c / m)));
+                        break;
+                    }
+                }
+            }
+            // if no named gpu devfreq found, take the first non-cpu one with valid values
+            if (gpu < 0) {
+                for (String raw : devPart.split("\n")) {
+                    String line = raw.trim();
+                    if (!line.startsWith("D|")) continue;
+                    int a = line.indexOf('|'), b = line.indexOf('|', a + 1);
+                    if (a < 0 || b < 0) continue;
+                    String name = line.substring(a + 1, b);
+                    String vals = line.substring(b + 1);
+                    String[] ps = vals.trim().split("\\s+");
+                    long c = firstNumber(ps.length > 0 ? ps[0] : "");
+                    long m = ps.length > 1 ? firstNumber(ps[1]) : -1;
+                    String nl = name.toLowerCase(Locale.US);
+                    if (nl.contains("cpu") || nl.contains("ddr") || nl.contains("bus") || nl.contains("llcc")
+                            || nl.contains("mem") || nl.contains("ebi") || nl.contains("ufs")) continue;
+                    if (c > 0 && m > 0 && c <= m) {
+                        gpu = (int) Math.max(0, Math.min(100, Math.round(100.0 * c / m)));
+                        break;
+                    }
+                }
+            }
+            if (gpu < 0) {
+                for (long[] arr : fam.values()) {
+                    if (arr[0] > 0 && arr[1] > 0) {
+                        gpu = (int) Math.max(0, Math.min(100, Math.round(100.0 * arr[0] / arr[1])));
+                        break;
+                    }
+                }
+            }
+            // kgsl clock_mhz fallback
+            if (gpu < 0) {
+                long cur = -1, max = -1;
+                for (String raw : freqPart.split("\n")) {
+                    String line = raw.trim();
+                    if (!line.startsWith("F|")) continue;
+                    int a = line.indexOf('|'), b = line.indexOf('|', a + 1);
+                    if (a < 0 || b < 0) continue;
+                    String path = line.substring(a + 1, b).toLowerCase(Locale.US);
+                    long v = firstNumber(line.substring(b + 1));
+                    if (v <= 0) continue;
+                    if (path.contains("clock_mhz") && path.contains("max")) { if (max < 0) max = v; }
+                    else if (path.contains("clock_mhz")) { if (cur < 0) cur = v; }
+                }
+                if (cur > 0 && max > 0) {
+                    gpu = (int) Math.max(0, Math.min(100, Math.round(100.0 * cur / max)));
                 }
             }
         }
